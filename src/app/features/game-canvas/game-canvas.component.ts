@@ -8,13 +8,13 @@ import {
   viewChild,
 } from '@angular/core';
 import type { Subscription } from 'rxjs';
-import { BuildToolService } from '../../core/services/build-tool.service';
-import { GameViewportService } from '../../core/services/game-viewport.service';
-import { OnboardingService } from '../../core/services/onboarding.service';
-import { PixiAppFactory } from '../../core/services/pixi-app-factory.service';
-import { SimEngineService } from '../../core/services/sim-engine.service';
-import { TileThumbnailService } from '../../core/services/tile-thumbnail.service';
-import { UiStateService } from '../../core/services/ui-state.service';
+import { BuildToolService } from '@app/core/services/build-tool.service';
+import { GameViewportService } from '@app/core/services/game-viewport.service';
+import { OnboardingService } from '@app/core/services/onboarding.service';
+import { PixiAppFactory } from '@app/core/services/pixi-app-factory.service';
+import { SimEngineService } from '@app/core/services/sim-engine.service';
+import { TileThumbnailService } from '@app/core/services/tile-thumbnail.service';
+import { UiStateService } from '@app/core/services/ui-state.service';
 import type { PixiGameApp } from '@render/pixi-app';
 import type { Preview } from '@render/sync/world-renderer';
 import { findEntityAt } from '@sim/core/grid';

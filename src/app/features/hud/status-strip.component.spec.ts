@@ -1,9 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { StatusStripComponent } from './status-strip.component';
-import { BuildToolService } from '../../core/services/build-tool.service';
-import { SimEngineService } from '../../core/services/sim-engine.service';
-import { UiStateService } from '../../core/services/ui-state.service';
+import { BuildToolService } from '@app/core/services/build-tool.service';
+import { SimEngineService } from '@app/core/services/sim-engine.service';
+import { UiStateService } from '@app/core/services/ui-state.service';
 import { STAGE1_MINES } from '@sim/content/stage1-layout';
 import { FILTER_COST } from '@sim/content/economy';
 import type { MineSpec } from '@sim/core/entities';

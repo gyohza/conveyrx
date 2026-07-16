@@ -7,9 +7,9 @@ import type { RecipeId } from '@sim/content/recipes';
 import { takeCost } from '@sim/content/economy';
 import type { MachineEntity, MineSpec } from '@sim/core/entities';
 import { findEntityAt } from '@sim/core/grid';
-import { SimEngineService } from '../../core/services/sim-engine.service';
-import { BuildToolService } from '../../core/services/build-tool.service';
-import { UiStateService } from '../../core/services/ui-state.service';
+import { SimEngineService } from '@app/core/services/sim-engine.service';
+import { BuildToolService } from '@app/core/services/build-tool.service';
+import { UiStateService } from '@app/core/services/ui-state.service';
 
 function colorHex(color: number): string {
   return `#${color.toString(16).padStart(6, '0')}`;

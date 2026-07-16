@@ -1,8 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { tokenizeCode } from '@render/ts-highlight';
 import type { CodeTokenKind } from '@render/ts-highlight';
-import { RxLogService } from '../../core/services/rx-log.service';
-import { UiStateService } from '../../core/services/ui-state.service';
+import { RxLogService } from '@app/core/services/rx-log.service';
+import { UiStateService } from '@app/core/services/ui-state.service';
 
 const TOKEN_CLASSES: Record<CodeTokenKind, string> = {
   keyword: 'text-purple-400',

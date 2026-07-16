@@ -1,6 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
-import { SimEngineService } from '../../core/services/sim-engine.service';
-import { UiStateService } from '../../core/services/ui-state.service';
+import { SimEngineService } from '@app/core/services/sim-engine.service';
+import { UiStateService } from '@app/core/services/ui-state.service';
 
 @Component({
   selector: 'app-top-bar',

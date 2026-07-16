@@ -6,8 +6,8 @@ import {
   hasDrainingExhaustedSource,
   isGroupHallmark,
   isMilestoneComplete,
-} from '../../content/milestones';
-import type { MilestoneContext, MilestoneDef } from '../../content/milestones';
+} from '@app/content/milestones';
+import type { MilestoneContext, MilestoneDef } from '@app/content/milestones';
 import { isInsideBase } from '@sim/core/base';
 import { isSourceConnectedToBase } from '@sim/core/routing';
 import type { GridPos } from '@sim/core/types';

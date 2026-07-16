@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CoachMarkComponent } from './coach-mark.component';
-import { BuildToolService } from '../../core/services/build-tool.service';
-import { GameViewportService } from '../../core/services/game-viewport.service';
-import { OnboardingService } from '../../core/services/onboarding.service';
-import { SimEngineService } from '../../core/services/sim-engine.service';
+import { BuildToolService } from '@app/core/services/build-tool.service';
+import { GameViewportService } from '@app/core/services/game-viewport.service';
+import { OnboardingService } from '@app/core/services/onboarding.service';
+import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { STAGE1_MINES, STAGE1_SINK_POS } from '@sim/content/stage1-layout';
 import type { PixiGameApp } from '@render/pixi-app';
 

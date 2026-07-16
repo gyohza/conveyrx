@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { TutorialLogComponent } from './tutorial-log.component';
-import { OnboardingService } from '../../core/services/onboarding.service';
-import { UiStateService } from '../../core/services/ui-state.service';
+import { OnboardingService } from '@app/core/services/onboarding.service';
+import { UiStateService } from '@app/core/services/ui-state.service';
 
 describe('TutorialLogComponent', () => {
   beforeEach(() => {

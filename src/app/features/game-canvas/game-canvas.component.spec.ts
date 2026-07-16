@@ -1,15 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameCanvasComponent } from './game-canvas.component';
-import { BuildToolService } from '../../core/services/build-tool.service';
-import { GameViewportService } from '../../core/services/game-viewport.service';
-import { OnboardingService } from '../../core/services/onboarding.service';
-import { PixiAppFactory } from '../../core/services/pixi-app-factory.service';
-import { SimEngineService } from '../../core/services/sim-engine.service';
-import { TileThumbnailService } from '../../core/services/tile-thumbnail.service';
-import { UiStateService } from '../../core/services/ui-state.service';
+import { BuildToolService } from '@app/core/services/build-tool.service';
+import { GameViewportService } from '@app/core/services/game-viewport.service';
+import { OnboardingService } from '@app/core/services/onboarding.service';
+import { PixiAppFactory } from '@app/core/services/pixi-app-factory.service';
+import { SimEngineService } from '@app/core/services/sim-engine.service';
+import { TileThumbnailService } from '@app/core/services/tile-thumbnail.service';
+import { UiStateService } from '@app/core/services/ui-state.service';
 import type { InteractionHandlers } from '@render/pixi-app';
-import { SETUP_HALLMARK_ID } from '../../content/milestones';
+import { SETUP_HALLMARK_ID } from '@app/content/milestones';
 import { SOURCE_COST } from '@sim/content/economy';
 import { STAGE1_MINES } from '@sim/content/stage1-layout';
 

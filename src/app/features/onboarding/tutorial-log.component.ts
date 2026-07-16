@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
-import { OnboardingService } from '../../core/services/onboarding.service';
-import { UiStateService } from '../../core/services/ui-state.service';
+import { OnboardingService } from '@app/core/services/onboarding.service';
+import { UiStateService } from '@app/core/services/ui-state.service';
 
 @Component({
   selector: 'app-tutorial-log',

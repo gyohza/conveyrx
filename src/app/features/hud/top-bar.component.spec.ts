@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TopBarComponent } from './top-bar.component';
-import { SimEngineService } from '../../core/services/sim-engine.service';
-import { UiStateService } from '../../core/services/ui-state.service';
+import { SimEngineService } from '@app/core/services/sim-engine.service';
+import { UiStateService } from '@app/core/services/ui-state.service';
 import { START_CASH } from '@sim/content/economy';
 
 function findButton(fixture: { nativeElement: HTMLElement }, text: string): HTMLButtonElement {

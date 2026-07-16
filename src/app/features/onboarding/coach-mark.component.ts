@@ -2,9 +2,9 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { computeBubblePlacement } from './coach-mark-placement';
 import { computeSpotlightLayout } from './coach-mark-spotlight';
 import { renderMiniMarkdown } from './mini-markdown';
-import type { MilestoneAnchor } from '../../content/milestones';
-import { GameViewportService } from '../../core/services/game-viewport.service';
-import { OnboardingService } from '../../core/services/onboarding.service';
+import type { MilestoneAnchor } from '@app/content/milestones';
+import { GameViewportService } from '@app/core/services/game-viewport.service';
+import { OnboardingService } from '@app/core/services/onboarding.service';
 
 @Component({
   selector: 'app-coach-mark',
