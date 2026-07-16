@@ -122,14 +122,14 @@ describe('OnboardingService', () => {
     expect(onboarding.shouldPauseSim()).toBe(true);
   });
 
-  it('does not pause the sim for "flowing", "source-exhausted", or "force-unsubscribe"', () => {
+  it('pauses the sim for "flowing", "source-exhausted", and "force-unsubscribe" too', () => {
     runUpToSubscribing();
     subscribeSource();
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
 
     expect(onboarding.active()?.id).toBe('flowing');
-    expect(onboarding.shouldPauseSim()).toBe(false);
+    expect(onboarding.shouldPauseSim()).toBe(true);
 
     onboarding.dismiss('flowing');
     const sourceId = Object.values(engine.state().sources)[0].id;
@@ -137,11 +137,11 @@ describe('OnboardingService', () => {
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 0, y: 1 });
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('source-exhausted');
-    expect(onboarding.shouldPauseSim()).toBe(false);
+    expect(onboarding.shouldPauseSim()).toBe(true);
 
     onboarding.dismiss('source-exhausted');
     expect(onboarding.active()?.id).toBe('force-unsubscribe');
-    expect(onboarding.shouldPauseSim()).toBe(false);
+    expect(onboarding.shouldPauseSim()).toBe(true);
   });
 
   it('does not darken the path so the player can actually watch packets flow', () => {
