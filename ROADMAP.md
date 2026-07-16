@@ -18,6 +18,14 @@ enough to plan, it lives here instead.
 - **Subscriber base**: the sell block is a walled, player-resizable region
   (`src/sim/core/base.ts`) rather than a bare tile — framed as the `.subscribe()` side-effect's
   home, not a pipeline stage.
+- **Subscriber redesign, Phase 1**: the Subscriber is now a placed entity (`{ type: 'subscriber' }`,
+  `SUBSCRIBER_COST`), not pre-seeded — dropped onto an existing pipe like `map`/`filter`/`take`.
+  Subscribing moved off each individual source and onto the endpoint itself: one shared
+  `state.subscribed` switch (`toggleSubscribe`, no `sourceId`) stands in for a single downstream
+  `.subscribe()` call. `state.base`/`state.sinks` are empty until placed; the walled-room visual and
+  its power glow (`isBasePowered`) only render once it exists. Save version bumped (v3, old saves
+  discarded rather than migrated — the shape changed too much). Phases 2 (success/error/complete
+  columns + a function palette) and 3 (movable/multiple instances) remain as scoped below.
 
 ## Operator & source progression
 
@@ -82,58 +90,26 @@ ships, since it's what makes this tier compelling:
 
 ## Other planned features
 
-**Subscriber redesign — the endpoint as a placed, configurable `.subscribe()`** — supersedes the
-older "base expansion" idea below with a much more concrete shape. Today the base is a pre-seeded,
-fixed-position walled rect that every source's `subscribed` flag independently pays into; the new
-idea reframes the whole Subscriber as something the player _builds_, more literally mirroring
-`observable.subscribe({ next, error, complete })`. Deliberately staged — build the foundation before
-any of the later shape decisions, per Dan's own call:
+**Subscriber redesign, Phase 2 — success / error / complete columns + a draggable function
+palette.** Builds on Phase 1 (shipped — see above).
 
-- **Phase 1 — placed endpoint + single power toggle (base still fixed in position).**
-  - Stop pre-seeding `state.base`; instead the Subscriber becomes an entity the player drops onto an
-    existing pipe, the same way `map`/`filter`/`take` are placed today (`canPlace`'s `machine`
-    branch in `src/sim/core/editing.ts`, including the `pipeDirection`-stub-on-erase behavior).
-  - Move the subscribe/unsubscribe toggle _off_ each individual source and onto the endpoint
-    itself — one shared switch standing in for a single downstream `.subscribe()` call, replacing
-    today's per-source `subscribed` flag (`src/sim/core/subscription.ts`, `toggleSubscribe`, every
-    upkeep-drain check keyed on `source.subscribed`). This is the single biggest semantic change in
-    the whole redesign and touches the most call sites.
-  - Visual: swap the walled-room look for a "plugged in / unplugged" power-outlet motif at the
-    endpoint.
-  - Reopens the "no entity is bigger than 1×1" limitation already flagged for Tier 5
-    (`machinePorts`/`entityPortConflict`/sprite baking all assume single-cell) — solve it once, here,
-    rather than guessing a second time later.
-  - Needs a save-migration path: `game-save.ts` currently assumes `state.base` always exists;
-    existing saves have entities already routed into a base that no longer auto-exists on load.
-  - Ripples through essentially every onboarding milestone that currently references "the
-    Subscriber" or "click your source to subscribe" (`subscriber-intro`, `source-subscribed`,
-    `force-unsubscribe`, and their copy/anchors in `src/app/content/milestones.ts`), since the thing
-    they point at and the action they describe both move.
-- **Phase 2 — success / error / complete columns + a draggable function palette.**
-  - Extend the endpoint from one sell-everything block into up to 3 independently colored columns
-    (next/error/complete), each able to host one dragged-in operator-like function via a new
-    cog/ellipsis-triggered floating palette.
-  - No drag-and-drop-a-widget interaction exists anywhere in the app yet (the closest precedent,
-    painting a line of pipes in `pixi-app.ts`'s `bindPointerEvents`, is a drag-to-paint gesture, not
-    drag-a-thing-and-drop-it) — this is new interaction plumbing, not a reuse of an existing pattern.
-  - Needs real packet classification: today nothing distinguishes "success" from "error" from
-    "complete" once a packet reaches the base — everything just sells. What actually routes a packet
-    to each column (upstream `filter` conditions? a thrown/failed recipe? `take`'s auto-unsubscribe
-    for "complete"?) is unresolved and needs its own design pass before Phase 2 starts.
-- **Phase 3 — movable / multiple subscriber instances.** Deliberately deferred (Dan's own call) until
-  1 and 2 are solid. Likely reuses the existing "reconfigure something already placed" pattern
-  (`redirectConveyor`, `resizeBaseEdge`) rather than needing new mechanics of its own.
+- Extend the endpoint from one sell-everything block into up to 3 independently colored columns
+  (next/error/complete), each able to host one dragged-in operator-like function via a new
+  cog/ellipsis-triggered floating palette.
+- No drag-and-drop-a-widget interaction exists anywhere in the app yet (the closest precedent,
+  painting a line of pipes in `pixi-app.ts`'s `bindPointerEvents`, is a drag-to-paint gesture, not
+  drag-a-thing-and-drop-it) — this is new interaction plumbing, not a reuse of an existing pattern.
+- Needs real packet classification: today nothing distinguishes "success" from "error" from
+  "complete" once a packet reaches the base — everything just sells. What actually routes a packet
+  to each column (upstream `filter` conditions? a thrown/failed recipe? `take`'s auto-unsubscribe
+  for "complete"?) is unresolved and needs its own design pass before Phase 2 starts.
+- Also reopens the "no entity is bigger than 1×1" limitation flagged for Tier 5
+  (`machinePorts`/`entityPortConflict`/sprite baking all assume single-cell), since 3 columns implies
+  a wider footprint than today's single-cell-per-slot base rect — solve it once, here.
 
-**Effort**: this is the largest single item on the roadmap so far — bigger than any operator tier —
-because Phase 1 alone changes where subscribe/unsubscribe _lives_ (a cross-cutting semantic change,
-not additive), requires a save migration, and touches roughly a dozen non-test files
-(`sim/core/{base,subscription,editing,routing,delivery}.ts`, `onboarding.service.ts`,
-`milestones.ts`, `toolbar.component.ts`, `game-canvas.component.ts`, `sim-engine.service.ts`,
-`pixi-app.ts`, `world-renderer.ts`) plus their specs. Phase 2 adds a genuinely new UI interaction
-(nothing to extend, has to be built from scratch) on top of that. Recommend treating each phase as
-its own multi-stage build (matching the existing staged-delivery convention: one stage at a time,
-tests first, a go-ahead before the next stage) rather than one continuous push — Phase 1 by itself
-is comparable in size to the entire milestone-onboarding system that already shipped.
+**Subscriber redesign, Phase 3 — movable / multiple subscriber instances.** Deliberately deferred
+(Dan's own call) until Phase 2 is solid. Likely reuses the existing "reconfigure something already
+placed" pattern (`redirectConveyor`, `resizeBaseEdge`) rather than needing new mechanics of its own.
 
 **Onboarding opt-out flag** — a user-facing setting to disable coach-marks entirely for players who
 don't want them. Blocked on confirming the milestone-onboarding coach-mark UI and Tutorials log are
