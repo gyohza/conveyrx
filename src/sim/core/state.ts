@@ -36,5 +36,7 @@ export interface SimState {
   mines: MineSpec[];
   economy: Economy;
   evalOrder: EvalStep[];
-  base: GridRect;
+  base: GridRect | null;
+  /** One shared switch standing in for a single downstream `.subscribe()` call — see subscription.ts. */
+  subscribed: boolean;
 }

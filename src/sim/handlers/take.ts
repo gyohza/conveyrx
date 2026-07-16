@@ -2,7 +2,7 @@ import { tryDeliverTo } from '../core/delivery';
 import type { SimEvent } from '../core/events';
 import { peekPort, tryPushToPort, tryTakeFromPort } from '../core/port';
 import { machinePorts, traceUpstreamSource } from '../core/routing';
-import { resetSequence } from '../core/subscription';
+import { unsubscribeAll } from '../core/subscription';
 import { translate } from '../core/types';
 import type { MachineHandler } from './registry';
 
@@ -14,7 +14,7 @@ export const takeHandler: MachineHandler = {
     const source = traceUpstreamSource(state, machine.position);
 
     /** A fresh subscribe (false -> true) restarts the take(n) count, matching RxJS's per-subscription semantics. */
-    const sourceSubscribed = source?.subscribed ?? false;
+    const sourceSubscribed = source !== undefined && state.subscribed;
     if (sourceSubscribed && !machine.internal.sourceWasSubscribed) {
       machine.internal.passed = 0;
     }
@@ -40,9 +40,8 @@ export const takeHandler: MachineHandler = {
         tryPushToPort(outputPort, waitingId);
         machine.internal.passed += 1;
 
-        if (machine.internal.passed >= machine.config.count && source && source.subscribed) {
-          source.subscribed = false;
-          resetSequence(source);
+        if (machine.internal.passed >= machine.config.count && source && state.subscribed) {
+          unsubscribeAll(state);
           events.push({ type: 'sourceUnsubscribed', sourceId: source.id });
         }
       }

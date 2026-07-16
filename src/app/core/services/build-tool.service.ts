@@ -2,7 +2,7 @@ import { Injectable, computed, signal } from '@angular/core';
 import type { BuildRequest } from '@sim/core/editing';
 import type { GridPos } from '@sim/core/types';
 
-export type ToolId = 'conveyor' | 'map' | 'filter' | 'take' | 'source' | 'erase';
+export type ToolId = 'conveyor' | 'map' | 'filter' | 'take' | 'source' | 'subscriber' | 'erase';
 
 const MACHINE_TOOLS = new Set<ToolId>(['map', 'filter', 'take']);
 
@@ -16,6 +16,7 @@ export class BuildToolService {
     if (tool && MACHINE_TOOLS.has(tool))
       return { type: 'machine', kind: tool as 'map' | 'filter' | 'take' };
     if (tool === 'source') return { type: 'source' };
+    if (tool === 'subscriber') return { type: 'subscriber' };
     return null;
   });
 

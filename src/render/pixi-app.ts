@@ -1,5 +1,6 @@
 import { Application, Container, Graphics } from 'pixi.js';
 import type { FederatedPointerEvent } from 'pixi.js';
+import { isInsideBase } from '@sim/core/base';
 import type { BaseEdge } from '@sim/core/base';
 import type { MachineKind } from '@sim/core/entities';
 import type { Direction, EntityId, GridRect } from '@sim/core/types';
@@ -7,7 +8,7 @@ import type { SimEvent } from '@sim/core/events';
 import type { SimState } from '@sim/core/state';
 import type { GridPos } from '@sim/core/types';
 import { warmGameTextures } from './sprites/game-textures';
-import { drawConveyorTile, drawMachineTile, drawSourceTile } from './sprites/shapes';
+import { drawConveyorTile, drawMachineTile, drawSinkTile, drawSourceTile } from './sprites/shapes';
 import { CELL_SIZE, WorldRenderer } from './sync/world-renderer';
 import type { Preview } from './sync/world-renderer';
 
@@ -22,6 +23,8 @@ export interface InteractionHandlers {
   onPaintEnd(): void;
   /** Fires instead of `onPaint` when the press lands on a source tile, so dragging across it can't toggle it. */
   onSourceClick(sourceId: EntityId): void;
+  /** Fires instead of `onPaint` when the press lands inside the placed Subscriber's base rect. */
+  onSubscriberClick(): void;
   /** Fires once per grid-line the pointer crosses while dragging a base wall, instead of `onPaint`. */
   onBaseEdgeDrag(edge: BaseEdge, direction: 1 | -1): void;
   isClickable(pos: GridPos): boolean;
@@ -52,7 +55,7 @@ export class PixiGameApp {
   private handlers?: InteractionHandlers;
   private gridSize = { width: 0, height: 0 };
   private sourcePositions = new Map<string, EntityId>();
-  private baseRect: GridRect = { min: { x: 0, y: 0 }, max: { x: 0, y: 0 } };
+  private baseRect: GridRect | null = null;
   private painting = false;
   private lastPaintedCell: GridPos | null = null;
   private lastHoveredCell: GridPos | null = null;
@@ -121,8 +124,8 @@ export class PixiGameApp {
     this.renderer.setPreview(preview);
   }
 
-  setSourceSubscribed(state: SimState, sourceId: EntityId, subscribed: boolean): void {
-    this.renderer.setSourceSubscribed(state, sourceId, subscribed);
+  setSubscribed(state: SimState, subscribed: boolean): void {
+    this.renderer.setSubscribed(state, subscribed);
   }
 
   setSelection(pos: GridPos | null): void {
@@ -155,7 +158,9 @@ export class PixiGameApp {
     this.updateCursor(this.lastHoveredCell, null);
   }
 
-  async extractThumbnails(): Promise<Record<MachineKind | 'conveyor' | 'source', string>> {
+  async extractThumbnails(): Promise<
+    Record<MachineKind | 'conveyor' | 'source' | 'subscriber', string>
+  > {
     const extract = async (draw: () => Graphics, clearColor?: string) => {
       const g = draw();
       const dataUrl = await this.app.renderer.extract.base64(
@@ -164,14 +169,15 @@ export class PixiGameApp {
       g.destroy();
       return dataUrl;
     };
-    const [conveyor, map, filter, take, source] = await Promise.all([
+    const [conveyor, map, filter, take, source, subscriber] = await Promise.all([
       extract(drawConveyorTile, '#76767c'),
       extract(() => drawMachineTile('map')),
       extract(() => drawMachineTile('filter')),
       extract(() => drawMachineTile('take')),
       extract(drawSourceTile),
+      extract(drawSinkTile),
     ]);
-    return { conveyor, map, filter, take, source };
+    return { conveyor, map, filter, take, source, subscriber };
   }
 
   destroy(): void {
@@ -221,6 +227,7 @@ export class PixiGameApp {
   /** Hit-tests a raw pixel point against the base's four wall lines (not cells), with a small tolerance for grabbing. */
   private hitWall(point: { x: number; y: number }): BaseEdge | null {
     const rect = this.baseRect;
+    if (!rect) return null;
     const westX = rect.min.x * CELL_SIZE;
     const eastX = (rect.max.x + 1) * CELL_SIZE;
     const northY = rect.min.y * CELL_SIZE;
@@ -248,10 +255,14 @@ export class PixiGameApp {
     const isMax = edge === 'east' || edge === 'south';
     const target = Math.floor((axis === 'x' ? point.x : point.y) / CELL_SIZE);
     for (let guard = 0; guard < 64; guard++) {
-      const current = isMax ? this.baseRect.max[axis] : this.baseRect.min[axis];
+      const rect = this.baseRect;
+      if (!rect) return;
+      const current = isMax ? rect.max[axis] : rect.min[axis];
       if (current === target) return;
       this.handlers?.onBaseEdgeDrag(edge, target > current ? 1 : -1);
-      const after = isMax ? this.baseRect.max[axis] : this.baseRect.min[axis];
+      const rectAfter = this.baseRect;
+      if (!rectAfter) return;
+      const after = isMax ? rectAfter.max[axis] : rectAfter.min[axis];
       if (after === current) return; // the step was refused; stop retrying this move
     }
   }
@@ -286,6 +297,10 @@ export class PixiGameApp {
         const sourceId = this.sourcePositions.get(cellKey(pos));
         if (sourceId !== undefined) {
           this.handlers?.onSourceClick(sourceId);
+          return; // never enters the paint-drag flow, so dragging over it can't toggle it
+        }
+        if (isInsideBase(this.baseRect, pos)) {
+          this.handlers?.onSubscriberClick();
           return; // never enters the paint-drag flow, so dragging over it can't toggle it
         }
       }
@@ -334,7 +349,9 @@ export class PixiGameApp {
     }
     const clickable =
       pos !== null &&
-      (this.sourcePositions.has(cellKey(pos)) || (this.handlers?.isClickable(pos) ?? false));
+      (this.sourcePositions.has(cellKey(pos)) ||
+        isInsideBase(this.baseRect, pos) ||
+        (this.handlers?.isClickable(pos) ?? false));
     this.app.canvas.style.cursor = clickable ? 'pointer' : 'default';
   }
 }

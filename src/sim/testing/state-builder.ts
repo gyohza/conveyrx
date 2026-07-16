@@ -33,6 +33,7 @@ export function emptyState(width = 8, height = 4, cash = 100): SimState {
     economy: { cash, research: 0, peakCash: cash, saleCount: 0 },
     evalOrder: [],
     base: { min: { x: 0, y: 0 }, max: { x: 0, y: 0 } },
+    subscribed: true,
   };
 }
 
@@ -42,7 +43,6 @@ export function addSource(
   opts?: {
     kind?: SourceKind;
     sequence?: MaterialId[];
-    subscribed?: boolean;
     outputCapacity?: number;
   },
 ): SourceEntity {
@@ -53,7 +53,6 @@ export function addSource(
     kind,
     sequence:
       opts?.sequence ?? Array.from({ length: SOURCE_KINDS[kind].sequenceLength }, () => 'carbon'),
-    subscribed: opts?.subscribed ?? true,
     cursor: 0,
     ticksSinceLastSpawn: 0,
     output: createPort(opts?.outputCapacity ?? 1),

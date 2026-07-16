@@ -51,12 +51,11 @@ describe('RxSidebarComponent', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
     const placed = engine.place({ type: 'source' }, STAGE1_MINES[0].position);
-    const sourceId = Object.keys(engine.state().sources).map(Number)[0];
     expect(placed.ok).toBe(true);
     const fixture = TestBed.createComponent(RxSidebarComponent);
     fixture.detectChanges();
 
-    engine.toggleSubscribe(sourceId);
+    engine.toggleSubscribe();
     fixture.detectChanges();
 
     const text = (fixture.nativeElement.querySelector('pre') as HTMLElement).textContent ?? '';
@@ -67,12 +66,11 @@ describe('RxSidebarComponent', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
     engine.place({ type: 'source' }, STAGE1_MINES[0].position);
-    const sourceId = Object.keys(engine.state().sources).map(Number)[0];
     const fixture = TestBed.createComponent(RxSidebarComponent);
     fixture.detectChanges();
 
-    engine.toggleSubscribe(sourceId); // on
-    engine.toggleSubscribe(sourceId); // off
+    engine.toggleSubscribe(); // on
+    engine.toggleSubscribe(); // off
     fixture.detectChanges();
 
     const text = (fixture.nativeElement.querySelector('pre') as HTMLElement).textContent ?? '';
@@ -84,11 +82,10 @@ describe('RxSidebarComponent', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
     engine.place({ type: 'source' }, STAGE1_MINES[0].position);
-    const sourceId = Object.keys(engine.state().sources).map(Number)[0];
     const fixture = TestBed.createComponent(RxSidebarComponent);
     fixture.detectChanges();
 
-    engine.toggleSubscribe(sourceId);
+    engine.toggleSubscribe();
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 5, y: 1 });
     fixture.detectChanges();
 

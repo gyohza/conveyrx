@@ -258,7 +258,7 @@ describe('poweredConveyors', () => {
 
   it('powers every conveyor in a chain fed by a subscribed source', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 }, { subscribed: true });
+    addSource(state, { x: 0, y: 3 });
     const a = addConveyor(state, { x: 1, y: 3 }, 'east');
     const b = addConveyor(state, { x: 2, y: 3 }, 'east');
     const c = addConveyor(state, { x: 3, y: 3 }, 'east');
@@ -270,7 +270,8 @@ describe('poweredConveyors', () => {
 
   it('powers nothing when the feeding source is unsubscribed', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 }, { subscribed: false });
+    state.subscribed = false;
+    addSource(state, { x: 0, y: 3 });
     addConveyor(state, { x: 1, y: 3 }, 'east');
 
     expect(poweredConveyors(state)).toEqual(new Set());
@@ -278,7 +279,7 @@ describe('poweredConveyors', () => {
 
   it('leaves an unrelated, disconnected chain unpowered', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 }, { subscribed: true });
+    addSource(state, { x: 0, y: 3 });
     addConveyor(state, { x: 1, y: 3 }, 'east');
     const stray = addConveyor(state, { x: 6, y: 6 }, 'east');
 
@@ -287,7 +288,7 @@ describe('poweredConveyors', () => {
 
   it('powers both sides of a chain split by a machine, following through its output', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 }, { subscribed: true });
+    addSource(state, { x: 0, y: 3 });
     const before = addConveyor(state, { x: 1, y: 3 }, 'east'); // feeds the machine
     addMachine(state, 'map', { x: 2, y: 3 });
     const after = addConveyor(state, { x: 3, y: 3 }, 'east'); // fed by the machine's output
@@ -300,7 +301,7 @@ describe('poweredConveyors', () => {
 
   it('does not power a chain feeding into a machine with no further output', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 }, { subscribed: true });
+    addSource(state, { x: 0, y: 3 });
     const before = addConveyor(state, { x: 1, y: 3 }, 'east'); // feeds the machine, dead-ends there
     addMachine(state, 'map', { x: 2, y: 3 });
 
@@ -309,7 +310,7 @@ describe('poweredConveyors', () => {
 
   it('stops cleanly at a sink without erroring', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 }, { subscribed: true });
+    addSource(state, { x: 0, y: 3 });
     const a = addConveyor(state, { x: 1, y: 3 }, 'east');
     addSink(state, { x: 2, y: 3 });
 
@@ -329,7 +330,7 @@ describe('isBasePowered', () => {
   it('is true when the entry conveyor is reachable from a subscribed source', () => {
     const state = emptyState();
     state.base = { min: { x: 4, y: 4 }, max: { x: 6, y: 6 } };
-    addSource(state, { x: 0, y: 4 }, { subscribed: true });
+    addSource(state, { x: 0, y: 4 });
     addConveyor(state, { x: 1, y: 4 }, 'east');
     addConveyor(state, { x: 2, y: 4 }, 'east');
     addConveyor(state, { x: 3, y: 4 }, 'east'); // points into the base at (4,4)

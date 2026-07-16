@@ -4,6 +4,15 @@ import { CONVEYOR_COST, SOURCE_COST, START_CASH } from '../content/economy';
 import { RECIPES } from '../content/recipes';
 import { STAGE1_MINES, STAGE1_SINK_POS, createStage1State } from '../content/stage1-layout';
 import { addPacket } from '../testing/state-builder';
+import type { GridRect } from './types';
+
+/** A fresh base rect around the sink, matching the shape a placed Subscriber could grow to. */
+function freshBaseRect(): GridRect {
+  return {
+    min: { x: STAGE1_SINK_POS.x - 1, y: STAGE1_SINK_POS.y - 1 },
+    max: { x: STAGE1_SINK_POS.x + 1, y: STAGE1_SINK_POS.y + 1 },
+  };
+}
 
 const CONVEYOR_EAST = { type: 'conveyor', direction: 'east' } as const;
 const CONVEYOR_WEST = { type: 'conveyor', direction: 'west' } as const;
@@ -127,7 +136,6 @@ describe('grid editing', () => {
       expect(placed).toMatchObject({
         kind: 'from',
         sequence: mine.sequence,
-        subscribed: false,
       });
       expect(placed).not.toHaveProperty('direction');
     });
@@ -142,6 +150,7 @@ describe('grid editing', () => {
 
     it('rejects building anywhere inside the base — the subscribe body has one entry, not interior piping', () => {
       const state = createStage1State();
+      state.base = freshBaseRect();
 
       const interiorCell = { x: state.base.min.x, y: state.base.min.y };
       expect(place(state, CONVEYOR_EAST, interiorCell)).toEqual({
@@ -152,6 +161,7 @@ describe('grid editing', () => {
 
     it('allows a conveyor just outside the base to feed it, as the single entry point', () => {
       const state = createStage1State();
+      state.base = freshBaseRect();
       const entryPos = { x: state.base.min.x - 1, y: STAGE1_SINK_POS.y };
 
       const result = place(state, CONVEYOR_EAST, entryPos);
@@ -161,6 +171,7 @@ describe('grid editing', () => {
 
     it('rejects a second conveyor entry once the base already has one', () => {
       const state = createStage1State();
+      state.base = freshBaseRect();
       const firstEntry = { x: state.base.min.x - 1, y: STAGE1_SINK_POS.y };
       place(state, CONVEYOR_EAST, firstEntry);
       const secondEntry = { x: STAGE1_SINK_POS.x, y: state.base.max.y + 1 };
@@ -172,6 +183,7 @@ describe('grid editing', () => {
 
     it('allows a conveyor next to the base that does not point into it', () => {
       const state = createStage1State();
+      state.base = freshBaseRect();
       const besideBase = { x: state.base.min.x - 1, y: STAGE1_SINK_POS.y };
 
       const result = place(state, CONVEYOR_SOUTH, besideBase);
@@ -181,6 +193,7 @@ describe('grid editing', () => {
 
     it('rejects a machine or source in the one-cell buffer ring around the base — pipes only', () => {
       const state = createStage1State();
+      state.base = freshBaseRect();
       state.economy.cash = 100;
       const ringPos = { x: state.base.min.x, y: state.base.max.y + 1 };
 
@@ -192,6 +205,7 @@ describe('grid editing', () => {
 
     it('still allows a conveyor to occupy the buffer ring', () => {
       const state = createStage1State();
+      state.base = freshBaseRect();
       const ringPos = { x: state.base.min.x, y: state.base.max.y + 1 };
 
       expect(canPlace(state, CONVEYOR_EAST, ringPos)).toEqual({ ok: true });
@@ -199,6 +213,7 @@ describe('grid editing', () => {
 
     it('does not restrict placement two or more cells from the base', () => {
       const state = createStage1State();
+      state.base = freshBaseRect();
       state.economy.cash = 100;
       const farPos = { x: state.base.min.x - 2, y: state.base.min.y };
       place(state, CONVEYOR_EAST, farPos);
@@ -421,6 +436,9 @@ describe('grid editing', () => {
 
     it('refuses to erase the sink, the one remaining map anchor', () => {
       const state = createStage1State();
+      state.economy.cash = 100;
+      place(state, CONVEYOR_EAST, STAGE1_SINK_POS);
+      place(state, { type: 'subscriber' }, STAGE1_SINK_POS);
 
       expect(erase(state, STAGE1_SINK_POS)).toEqual({ ok: false, reason: 'protected' });
     });
@@ -472,6 +490,8 @@ describe('grid editing', () => {
       place(state, CONVEYOR_EAST, CENTER_WEST);
       place(state, CONVEYOR_EAST, CENTER);
       place(state, MAP, CENTER);
+      place(state, CONVEYOR_EAST, STAGE1_SINK_POS);
+      place(state, { type: 'subscriber' }, STAGE1_SINK_POS);
       const cashAfterBuilding = state.economy.cash;
 
       const result = clearAll(state);
@@ -559,6 +579,7 @@ describe('grid editing', () => {
 
     it('refuses a redirect that would create a second base entry', () => {
       const state = createStage1State();
+      state.base = freshBaseRect();
       const firstEntry = { x: state.base.min.x - 1, y: STAGE1_SINK_POS.y };
       place(state, CONVEYOR_EAST, firstEntry); // the base's one entry
       const other = { x: STAGE1_SINK_POS.x, y: state.base.max.y + 1 };

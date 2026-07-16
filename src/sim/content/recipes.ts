@@ -11,5 +11,5 @@ export interface RecipeDef {
 }
 
 export const RECIPES: Record<RecipeId, RecipeDef> = {
-  crystallize: { id: 'crystallize', label: 'Crystallize', from: 'carbon', to: 'diamond', cost: 35 },
+  crystallize: { id: 'crystallize', label: 'Crystallize', from: 'carbon', to: 'diamond', cost: 70 },
 };

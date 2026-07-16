@@ -146,8 +146,8 @@ export function poweredConveyors(state: SimState): Set<EntityId> {
     }
   }
 
+  if (!state.subscribed) return powered;
   for (const source of Object.values(state.sources)) {
-    if (!source.subscribed) continue;
     const { outSide } = machinePorts(state, source.position);
     if (outSide) follow(source.position, outSide);
   }

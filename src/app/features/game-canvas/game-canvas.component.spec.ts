@@ -27,7 +27,7 @@ function buildFakeApp() {
       rebuildStatic: vi.fn(),
       setPreview: vi.fn(),
       setSelection: vi.fn(),
-      setSourceSubscribed: vi.fn(),
+      setSubscribed: vi.fn(),
       refreshCursor: vi.fn(),
       extractThumbnails: vi.fn().mockResolvedValue({
         conveyor: 'data:conveyor',
@@ -35,6 +35,7 @@ function buildFakeApp() {
         filter: 'data:filter',
         take: 'data:take',
         source: 'data:source',
+        subscriber: 'data:subscriber',
       }),
       setInteractionHandlers: vi.fn((h: InteractionHandlers) => (handlers.current = h)),
       gridCellRect: vi.fn().mockReturnValue(null),
@@ -98,6 +99,7 @@ describe('GameCanvasComponent', () => {
       filter: 'data:filter',
       take: 'data:take',
       source: 'data:source',
+      subscriber: 'data:subscriber',
     });
   });
 
@@ -158,29 +160,31 @@ describe('GameCanvasComponent', () => {
     expect(tools.selectedCell()).toBeNull();
   });
 
-  it('toggles a source subscription when clicked with no tool selected', async () => {
+  it('toggles the subscription when the Subscriber is clicked with no tool selected', async () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
     engine.place({ type: 'source' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 5, y: 2 });
+    engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
     completeOnboardingSetup();
-    const sourceId = Number(Object.keys(engine.state().sources)[0]);
 
-    handlers.current!.onSourceClick(sourceId);
+    handlers.current!.onSubscriberClick();
 
-    expect(engine.state().sources[sourceId].subscribed).toBe(true);
+    expect(engine.state().subscribed).toBe(true);
   });
 
-  it('refuses to subscribe a source clicked before it is actually wired to the Subscriber, during onboarding', async () => {
+  it('refuses to subscribe when the Subscriber is clicked before it is wired to the source, during onboarding', async () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
     engine.place({ type: 'source' }, STAGE1_MINES[0].position);
-    const sourceId = Number(Object.keys(engine.state().sources)[0]);
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 5, y: 2 });
+    engine.place({ type: 'subscriber' }, { x: 5, y: 2 }); // placed, but disconnected from the source
 
-    handlers.current!.onSourceClick(sourceId);
+    handlers.current!.onSubscriberClick();
 
-    expect(engine.state().sources[sourceId].subscribed).toBe(false);
+    expect(engine.state().subscribed).toBe(false);
   });
 
   it('erases the source instead of toggling it, when clicked with the erase tool active', async () => {

@@ -10,7 +10,7 @@ import {
 import type { MilestoneContext, MilestoneDef } from '../../content/milestones';
 import { isInsideBase } from '@sim/core/base';
 import { isSourceConnectedToBase } from '@sim/core/routing';
-import type { EntityId, GridPos } from '@sim/core/types';
+import type { GridPos } from '@sim/core/types';
 import { clearSeenIds, loadSeenIds, saveSeenIds } from './onboarding-save';
 import { BuildToolService } from './build-tool.service';
 import { SimEngineService } from './sim-engine.service';
@@ -85,11 +85,10 @@ export class OnboardingService {
   }
 
   /** Subscribing is the intended *next* action once wired — not before, even if the engine allows it. */
-  canSubscribe(sourceId: EntityId): boolean {
+  canSubscribe(): boolean {
     if (this.isSetupComplete()) return true;
     const state = this.engine.state();
-    const source = state.sources[sourceId];
-    return source !== undefined && isSourceConnectedToBase(state, source);
+    return Object.values(state.sources).some((source) => isSourceConnectedToBase(state, source));
   }
 
   /**

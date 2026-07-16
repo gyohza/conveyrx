@@ -21,7 +21,7 @@ export type Preview =
   | {
       kind: 'build';
       pos: GridPos;
-      tool: 'conveyor' | 'source' | MachineKind;
+      tool: 'conveyor' | 'source' | 'subscriber' | MachineKind;
       direction: Direction;
       omnidirectional?: boolean;
       valid: boolean;
@@ -260,8 +260,11 @@ export class WorldRenderer {
     this.conveyorGlowSprites.clear();
 
     this.gridLayer.addChild(this.drawGridBackground(state));
-    this.drawBaseLayer(state.base);
-    this.drawBaseSlotNumbers(state.base);
+    this.baseGlow = null;
+    if (state.base) {
+      this.drawBaseLayer(state.base);
+      this.drawBaseSlotNumbers(state.base);
+    }
 
     const lanes = conveyorLanes(state);
     for (const conveyor of Object.values(state.conveyors)) {
@@ -288,7 +291,7 @@ export class WorldRenderer {
     for (const source of Object.values(state.sources)) {
       const { outSide } = machinePorts(state, source.position);
       const sprite = this.addTile(this.textures.source, source.position, outSide ?? 'east');
-      sprite.tint = source.subscribed ? SUBSCRIBED_TINT : UNSUBSCRIBED_TINT;
+      sprite.tint = state.subscribed ? SUBSCRIBED_TINT : UNSUBSCRIBED_TINT;
       this.sourceSprites.set(source.id, sprite);
       this.addCaption(source.kind, source.position, 0xbfdbfe);
       this.addSourceCounter(source);
@@ -298,10 +301,6 @@ export class WorldRenderer {
       const isSpring = new Set(mine.sequence).size > 1;
       this.addTile(isSpring ? this.textures.spring : this.textures.mine, mine.position);
       this.addMineYieldBadge(mine.position, mine.sequence);
-    }
-    for (const sink of Object.values(state.sinks)) {
-      this.addTile(this.textures.sink, sink.position);
-      this.addCaption(sink.sinkType === 'cash' ? 'sell' : 'research', sink.position, 0xfff7ed, 20);
     }
     for (const machine of Object.values(state.machines)) {
       const { outSide } = machinePorts(state, machine.position);
@@ -318,11 +317,12 @@ export class WorldRenderer {
     this.updateGlowPower(state);
   }
 
-  setSourceSubscribed(state: SimState, sourceId: number, subscribed: boolean): void {
-    const sprite = this.sourceSprites.get(sourceId);
-    if (sprite) sprite.tint = subscribed ? SUBSCRIBED_TINT : UNSUBSCRIBED_TINT;
-    const source = state.sources[sourceId];
-    if (source) this.updateSourceCounter(sourceId, source.sequence.length - source.cursor);
+  setSubscribed(state: SimState, subscribed: boolean): void {
+    for (const [sourceId, sprite] of this.sourceSprites) {
+      sprite.tint = subscribed ? SUBSCRIBED_TINT : UNSUBSCRIBED_TINT;
+      const source = state.sources[sourceId];
+      if (source) this.updateSourceCounter(sourceId, source.sequence.length - source.cursor);
+    }
     this.updateGlowPower(state);
   }
 
@@ -356,7 +356,7 @@ export class WorldRenderer {
           this.despawn(event.packetId);
           break;
         case 'sourceUnsubscribed':
-          this.setSourceSubscribed(state, event.sourceId, false);
+          this.setSubscribed(state, false);
           break;
       }
     }
@@ -546,9 +546,12 @@ export class WorldRenderer {
     this.gridLayer.addChild(label);
   }
 
-  private ghostTexture(tool: 'conveyor' | 'source' | MachineKind): GameTextures['conveyor'] {
+  private ghostTexture(
+    tool: 'conveyor' | 'source' | 'subscriber' | MachineKind,
+  ): GameTextures['conveyor'] {
     if (tool === 'conveyor') return this.textures.conveyor;
     if (tool === 'source') return this.textures.source;
+    if (tool === 'subscriber') return this.textures.sink;
     return this.textures.machine[tool];
   }
 

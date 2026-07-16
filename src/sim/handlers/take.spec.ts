@@ -61,7 +61,7 @@ describe('takeHandler', () => {
 
   it('unsubscribes the upstream source and reports it, exactly on the packet that reaches the count', () => {
     const state = emptyState();
-    const source = addSource(state, { x: 0, y: 0 }, { subscribed: true });
+    const source = addSource(state, { x: 0, y: 0 });
     addConveyor(state, { x: 1, y: 0 }, 'east');
     const machine = addMachine(state, 'take', { x: 2, y: 0 }, 1);
     const packet = addPacket(state, 'carbon');
@@ -70,13 +70,13 @@ describe('takeHandler', () => {
     const events = takeHandler.step({ state, machine });
 
     expect(machine.outputs[0].queue).toEqual([packet.id]);
-    expect(source.subscribed).toBe(false);
+    expect(state.subscribed).toBe(false);
     expect(events).toEqual([{ type: 'sourceUnsubscribed', sourceId: source.id }]);
   });
 
   it('resets the source cursor when take completes and auto-unsubscribes it', () => {
     const state = emptyState();
-    const source = addSource(state, { x: 0, y: 0 }, { subscribed: true });
+    const source = addSource(state, { x: 0, y: 0 });
     source.cursor = 2;
     addConveyor(state, { x: 1, y: 0 }, 'east');
     const machine = addMachine(state, 'take', { x: 2, y: 0 }, 1);
@@ -104,7 +104,7 @@ describe('takeHandler', () => {
 
   it('resets its counter when the upstream source starts a fresh subscription', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 0 }, { subscribed: true });
+    addSource(state, { x: 0, y: 0 });
     addConveyor(state, { x: 1, y: 0 }, 'east');
     const machine = addMachine(state, 'take', { x: 2, y: 0 }, 5);
     if (machine.kind === 'take') {
@@ -122,7 +122,7 @@ describe('takeHandler', () => {
 
   it('does not reset the counter while the source stays subscribed across ticks', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 0 }, { subscribed: true });
+    addSource(state, { x: 0, y: 0 });
     addConveyor(state, { x: 1, y: 0 }, 'east');
     const machine = addMachine(state, 'take', { x: 2, y: 0 }, 5);
     if (machine.kind === 'take') {
@@ -150,7 +150,8 @@ describe('takeHandler', () => {
 
   it('does not re-emit sourceUnsubscribed when the source is already unsubscribed', () => {
     const state = emptyState();
-    const source = addSource(state, { x: 0, y: 0 }, { subscribed: false });
+    state.subscribed = false;
+    addSource(state, { x: 0, y: 0 });
     addConveyor(state, { x: 1, y: 0 }, 'east');
     const machine = addMachine(state, 'take', { x: 2, y: 0 }, 1);
     if (machine.kind === 'take') machine.internal.sourceWasSubscribed = false;
@@ -160,6 +161,6 @@ describe('takeHandler', () => {
     const events = takeHandler.step({ state, machine });
 
     expect(events).toEqual([]);
-    expect(source.subscribed).toBe(false);
+    expect(state.subscribed).toBe(false);
   });
 });

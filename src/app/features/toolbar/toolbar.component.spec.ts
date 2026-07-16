@@ -38,6 +38,8 @@ describe('ToolbarComponent', () => {
   });
 
   it('renders every tool, grouped into Tools, Stream, Creation, and Operators sections', () => {
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.peakCash = RECIPES.crystallize.cost;
     const fixture = TestBed.createComponent(ToolbarComponent);
     fixture.detectChanges();
 
@@ -118,6 +120,7 @@ describe('ToolbarComponent', () => {
 
   it('disables tools the player cannot afford', () => {
     const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.peakCash = RECIPES.crystallize.cost;
     engine.state().economy.cash = 0;
     const fixture = TestBed.createComponent(ToolbarComponent);
     fixture.detectChanges();
@@ -187,6 +190,7 @@ describe('ToolbarComponent', () => {
       const tools = TestBed.inject(BuildToolService);
       const engine = TestBed.inject(SimEngineService);
       engine.state().economy.cash = 100; // enough to select every tool, including source
+      engine.state().economy.peakCash = 100;
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
 

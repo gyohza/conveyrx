@@ -59,7 +59,7 @@ describe('stepBaseEdge', () => {
     const moved = stepBaseEdge(state, 'east', 1);
 
     expect(moved).toBe(false);
-    expect(state.base.max.x).toBe(5);
+    expect(state.base?.max.x).toBe(5);
   });
 
   it('refuses to expand into a cell occupied by a placed entity', () => {
@@ -69,7 +69,7 @@ describe('stepBaseEdge', () => {
     const moved = stepBaseEdge(state, 'east', 1);
 
     expect(moved).toBe(false);
-    expect(state.base.max.x).toBe(4);
+    expect(state.base?.max.x).toBe(4);
   });
 
   it('refuses to expand into a cell marked as a mine', () => {
@@ -102,7 +102,7 @@ describe('stepBaseEdge', () => {
     const moved = stepBaseEdge(state, 'east', -1);
 
     expect(moved).toBe(true);
-    expect(state.base.max.x).toBe(3);
+    expect(state.base?.max.x).toBe(3);
   });
 
   it('refuses to shrink an edge whose removed strip contains the sink', () => {
@@ -117,7 +117,7 @@ describe('stepBaseEdge', () => {
     const moved = stepBaseEdge(state, 'east', -1);
 
     expect(moved).toBe(false);
-    expect(state.base.max.x).toBe(4);
+    expect(state.base?.max.x).toBe(4);
   });
 
   it('refuses to shrink past the opposite edge (would invert the rect)', () => {

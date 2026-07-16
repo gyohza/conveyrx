@@ -1,4 +1,4 @@
-import { CONVEYOR_COST, SOURCE_COST, takeCost } from '../content/economy';
+import { CONVEYOR_COST, SOURCE_COST, SUBSCRIBER_COST, takeCost } from '../content/economy';
 import { MACHINE_DEFS } from '../content/machine-defs';
 import type { MaterialId } from '../content/materials';
 import { RECIPES } from '../content/recipes';
@@ -17,7 +17,8 @@ import type { Direction, GridPos, PacketId } from './types';
 export type BuildRequest =
   | { type: 'conveyor'; direction: Direction }
   | { type: 'machine'; kind: MachineKind }
-  | { type: 'source' };
+  | { type: 'source' }
+  | { type: 'subscriber' };
 
 export type PlaceResult =
   | { ok: true; events?: SimEvent[] }
@@ -33,7 +34,8 @@ export type PlaceResult =
         | 'base-buffer-restricted'
         | 'base-entry-taken'
         | 'requires-pipe'
-        | 'mine-reserved';
+        | 'mine-reserved'
+        | 'already-placed';
     };
 
 export type ConfigUpdate =
@@ -61,6 +63,7 @@ function defaultMachineCost(kind: MachineKind): number {
 export function buildCost(request: BuildRequest): number {
   if (request.type === 'conveyor') return CONVEYOR_COST;
   if (request.type === 'source') return SOURCE_COST;
+  if (request.type === 'subscriber') return SUBSCRIBER_COST;
   return defaultMachineCost(request.kind);
 }
 
@@ -121,12 +124,15 @@ function entityPortConflict(state: SimState, pos: GridPos): boolean {
 
 export function canPlace(state: SimState, request: BuildRequest, pos: GridPos): PlaceResult {
   if (!inBounds(state, pos)) return { ok: false, reason: 'out-of-bounds' };
+  if (request.type === 'subscriber' && state.base !== null) {
+    return { ok: false, reason: 'already-placed' };
+  }
   if (isInsideBase(state.base, pos)) return { ok: false, reason: 'inside-base' };
   if (request.type !== 'conveyor' && isInBaseBuffer(state.base, pos)) {
     return { ok: false, reason: 'base-buffer-restricted' };
   }
   const occupant = findEntityAt(state, pos);
-  if (request.type === 'machine') {
+  if (request.type === 'machine' || request.type === 'subscriber') {
     if (!occupant) return { ok: false, reason: 'requires-pipe' };
     if (occupant.kind !== 'conveyor') return { ok: false, reason: 'occupied' };
   } else if (occupant) {
@@ -161,7 +167,7 @@ export function place(state: SimState, request: BuildRequest, pos: GridPos): Pla
 
   const events: SimEvent[] = [];
   let pipeDirection: Direction | undefined;
-  if (request.type === 'machine') {
+  if (request.type === 'machine' || request.type === 'subscriber') {
     const occupant = findEntityAt(state, pos)!;
     const conveyor = state.conveyors[occupant.id];
     pipeDirection = conveyor.direction;
@@ -182,11 +188,13 @@ export function place(state: SimState, request: BuildRequest, pos: GridPos): Pla
       position: pos,
       kind: 'from',
       sequence: mine.sequence,
-      subscribed: false,
       cursor: 0,
       ticksSinceLastSpawn: 0,
       output: createPort(1),
     };
+  } else if (request.type === 'subscriber') {
+    state.sinks[id] = { id, position: pos, sinkType: 'cash', input: createPort(4) };
+    state.base = { min: { ...pos }, max: { ...pos } };
   } else {
     const base = { id, position: pos, inputs: [createPort(1)], outputs: [createPort(1)] };
     if (request.kind === 'map') {

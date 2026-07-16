@@ -7,7 +7,8 @@ import { SUBSCRIPTION_UPKEEP_PER_TICK } from '../content/economy';
 describe('stepSource', () => {
   it('produces nothing while unsubscribed, even past its rate interval', () => {
     const state = emptyState();
-    const source = addSource(state, { x: 0, y: 0 }, { subscribed: false });
+    state.subscribed = false;
+    const source = addSource(state, { x: 0, y: 0 });
 
     for (let i = 0; i < SOURCE_KINDS.of.rateTicks + 5; i++) stepSource(state, source);
 
@@ -53,7 +54,7 @@ describe('stepSource', () => {
     }
 
     expect(spawnCount).toBe(SOURCE_KINDS.of.sequenceLength);
-    expect(source.subscribed).toBe(true); // still subscribed — completion isn't the same as off
+    expect(state.subscribed).toBe(true); // still subscribed — completion isn't the same as off
   });
 
   it('charges upkeep every single tick while subscribed, whether or not it is producing', () => {
@@ -68,7 +69,8 @@ describe('stepSource', () => {
 
   it('charges no upkeep at all while unsubscribed', () => {
     const state = emptyState(20, 4, 1000);
-    const source = addSource(state, { x: 0, y: 0 }, { subscribed: false });
+    state.subscribed = false;
+    const source = addSource(state, { x: 0, y: 0 });
     const cashBefore = state.economy.cash;
 
     for (let i = 0; i < 200; i++) stepSource(state, source);

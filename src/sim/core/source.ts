@@ -20,7 +20,7 @@ export function stepSource(state: SimState, source: SourceEntity): SimEvent[] {
     }
   }
 
-  if (!source.subscribed) return events;
+  if (!state.subscribed) return events;
 
   state.economy.cash -= SUBSCRIPTION_UPKEEP_PER_TICK;
 

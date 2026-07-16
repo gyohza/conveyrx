@@ -4,9 +4,16 @@ import { SimEngineService } from './sim-engine.service';
 import { CONVEYOR_COST, START_CASH } from '@sim/content/economy';
 import { RECIPES } from '@sim/content/recipes';
 import { STAGE1_MINES } from '@sim/content/stage1-layout';
+import type { GridPos } from '@sim/core/types';
 
 const CONVEYOR_EAST = { type: 'conveyor', direction: 'east' } as const;
 const MAP = { type: 'machine', kind: 'map', recipeId: 'crystallize' } as const;
+
+/** Lays a pipe and drops the Subscriber onto it, giving `resizeBaseEdge` a base to resize. */
+function placeSubscriberAt(engine: SimEngineService, pos: GridPos): void {
+  engine.place({ type: 'conveyor', direction: 'east' }, pos);
+  engine.place({ type: 'subscriber' }, pos);
+}
 
 describe('SimEngineService', () => {
   // A fresh SimEngineService loads any autosaved game from localStorage — clear it first so
@@ -82,6 +89,7 @@ describe('SimEngineService', () => {
     it('reports erasability: player buildings yes, the sink anchor and empty cells no', () => {
       const engine = TestBed.inject(SimEngineService);
       engine.place(CONVEYOR_EAST, { x: 3, y: 1 });
+      placeSubscriberAt(engine, { x: 5, y: 2 });
       const sinkPos = Object.values(engine.state().sinks)[0].position;
 
       expect(engine.canErase({ x: 3, y: 1 })).toBe(true);
@@ -200,23 +208,25 @@ describe('SimEngineService', () => {
   describe('resizeBaseEdge', () => {
     it('expands the base by one cell and announces a layout change', () => {
       const engine = TestBed.inject(SimEngineService);
-      const startMinY = engine.state().base.min.y;
+      placeSubscriberAt(engine, { x: 5, y: 2 });
+      const startMinY = engine.state().base?.min.y;
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
       const moved = engine.resizeBaseEdge('north', -1);
 
       expect(moved).toBe(true);
-      expect(engine.state().base.min.y).toBe(startMinY - 1);
+      expect(engine.state().base?.min.y).toBe((startMinY ?? 0) - 1);
       expect(layoutSpy).toHaveBeenCalledTimes(1);
     });
 
     it('does not announce a layout change when the resize is refused', () => {
       const engine = TestBed.inject(SimEngineService);
+      placeSubscriberAt(engine, { x: 5, y: 2 });
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      // Shrinking east repeatedly eventually tries to remove the strip containing the sink.
+      // Shrinking east repeatedly eventually tries to invert the 1x1 base rect.
       let moved = true;
       while (moved) moved = engine.resizeBaseEdge('east', -1);
 
@@ -227,13 +237,14 @@ describe('SimEngineService', () => {
 
     it('is undoable, like every other grid edit', () => {
       const engine = TestBed.inject(SimEngineService);
-      const startMinY = engine.state().base.min.y;
+      placeSubscriberAt(engine, { x: 5, y: 2 });
+      const startMinY = engine.state().base?.min.y;
 
       engine.resizeBaseEdge('north', -1);
-      expect(engine.state().base.min.y).toBe(startMinY - 1);
+      expect(engine.state().base?.min.y).toBe((startMinY ?? 0) - 1);
 
       engine.undo();
-      expect(engine.state().base.min.y).toBe(startMinY);
+      expect(engine.state().base?.min.y).toBe(startMinY);
     });
   });
 
@@ -331,14 +342,13 @@ describe('SimEngineService', () => {
       const engine = TestBed.inject(SimEngineService);
       engine.state().economy.cash = 100;
       engine.place({ type: 'source' }, STAGE1_MINES[0].position);
-      const sourceId = Number(Object.keys(engine.state().sources)[0]);
 
-      engine.toggleSubscribe(sourceId);
-      expect(engine.state().sources[sourceId].subscribed).toBe(true);
+      engine.toggleSubscribe();
+      expect(engine.state().subscribed).toBe(true);
 
       engine.undo();
 
-      expect(engine.state().sources[sourceId].subscribed).toBe(false);
+      expect(engine.state().subscribed).toBe(false);
     });
   });
 

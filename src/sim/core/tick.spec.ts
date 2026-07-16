@@ -5,27 +5,27 @@ import { toggleSubscribe } from './subscription';
 import { SUBSCRIPTION_UPKEEP_PER_TICK } from '../content/economy';
 import { MATERIALS } from '../content/materials';
 import { SOURCE_KINDS } from '../content/source-kinds';
-import { STAGE1_MINES, createStage1State } from '../content/stage1-layout';
+import { STAGE1_MINES, STAGE1_SINK_POS, createStage1State } from '../content/stage1-layout';
 import type { SimState } from './state';
 
 // Wires the stage 1 anchors together: a source built on the first mine → conveyors → map
-// machine → conveyor feeding the base's one entry, then subscribes the source (nothing runs
-// until that happens).
+// machine → a placed Subscriber, then subscribes (nothing runs until that happens).
 function buildWorkingLine(): SimState {
   const state = createStage1State();
   state.economy.cash = 1000;
   const minePos = STAGE1_MINES[0].position;
   place(state, { type: 'source' }, minePos);
-  const sourceId = Object.values(state.sources)[0].id;
   const y = minePos.y;
   const machineX = 5;
-  for (let x = minePos.x + 1; x < state.base.min.x; x++) {
+  const endX = STAGE1_SINK_POS.x;
+  for (let x = minePos.x + 1; x <= endX; x++) {
     place(state, { type: 'conveyor', direction: 'east' }, { x, y });
     if (x === machineX) {
       place(state, { type: 'machine', kind: 'map' }, { x, y });
     }
   }
-  toggleSubscribe(state, sourceId);
+  place(state, { type: 'subscriber' }, { x: endX, y });
+  toggleSubscribe(state);
   return state;
 }
 
@@ -69,10 +69,9 @@ describe('tick / stepN — full player-built pipeline', () => {
     state.economy.cash = 1000;
     const minePos = STAGE1_MINES[0].position;
     place(state, { type: 'source' }, minePos);
-    const sourceId = Object.values(state.sources)[0].id;
     // A dead-end conveyor: source drains onto it, then everything jams.
     place(state, { type: 'conveyor', direction: 'east' }, { x: minePos.x + 1, y: minePos.y });
-    toggleSubscribe(state, sourceId);
+    toggleSubscribe(state);
     const cashAfterBuilding = state.economy.cash;
 
     // Past the second spawn (which jams in the source's own output, since the dead-end

@@ -6,13 +6,14 @@ import type { Direction, GridPos, GridRect } from './types';
 
 export type BaseEdge = 'north' | 'south' | 'east' | 'west';
 
-export function isInsideBase(rect: GridRect, pos: GridPos): boolean {
+export function isInsideBase(rect: GridRect | null, pos: GridPos): boolean {
+  if (!rect) return false;
   return pos.x >= rect.min.x && pos.x <= rect.max.x && pos.y >= rect.min.y && pos.y <= rect.max.y;
 }
 
 /** The ring of cells exactly one cell outside the base rect — pipes only, no machines or sources. */
-export function isInBaseBuffer(rect: GridRect, pos: GridPos): boolean {
-  if (isInsideBase(rect, pos)) return false;
+export function isInBaseBuffer(rect: GridRect | null, pos: GridPos): boolean {
+  if (!rect || isInsideBase(rect, pos)) return false;
   return (
     pos.x >= rect.min.x - 1 &&
     pos.x <= rect.max.x + 1 &&
@@ -89,6 +90,7 @@ function stripContainsSink(
  */
 export function stepBaseEdge(state: SimState, edge: BaseEdge, direction: 1 | -1): boolean {
   const rect = state.base;
+  if (!rect) return false;
   const axis = EDGE_AXIS[edge];
   const isMax = EDGE_IS_MAX[edge];
   const current = isMax ? rect.max[axis] : rect.min[axis];

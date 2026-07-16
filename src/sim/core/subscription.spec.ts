@@ -6,22 +6,23 @@ import { SOURCE_KINDS } from '../content/source-kinds';
 describe('toggleSubscribe', () => {
   it('flips subscribed off then on', () => {
     const state = emptyState();
-    const source = addSource(state, { x: 0, y: 0 }, { subscribed: false });
+    state.subscribed = false;
 
-    toggleSubscribe(state, source.id);
-    expect(source.subscribed).toBe(true);
+    toggleSubscribe(state);
+    expect(state.subscribed).toBe(true);
 
-    toggleSubscribe(state, source.id);
-    expect(source.subscribed).toBe(false);
+    toggleSubscribe(state);
+    expect(state.subscribed).toBe(false);
   });
 
-  it('resets cursor and timers when transitioning to unsubscribed, so of/from always replay fresh', () => {
+  it("resets every source's cursor and timers when transitioning to unsubscribed, so of/from always replay fresh", () => {
     const state = emptyState();
-    const source = addSource(state, { x: 0, y: 0 }, { subscribed: true });
+    state.subscribed = true;
+    const source = addSource(state, { x: 0, y: 0 });
     source.cursor = 2;
     source.ticksSinceLastSpawn = 15;
 
-    toggleSubscribe(state, source.id);
+    toggleSubscribe(state);
 
     expect(source.cursor).toBe(0);
     expect(source.ticksSinceLastSpawn).toBe(0);
@@ -29,10 +30,11 @@ describe('toggleSubscribe', () => {
 
   it('leaves in-progress counters untouched when transitioning to subscribed', () => {
     const state = emptyState();
-    const source = addSource(state, { x: 0, y: 0 }, { subscribed: false });
+    state.subscribed = false;
+    const source = addSource(state, { x: 0, y: 0 });
     source.cursor = 2;
 
-    toggleSubscribe(state, source.id);
+    toggleSubscribe(state);
 
     expect(source.cursor).toBe(2);
   });
@@ -41,7 +43,8 @@ describe('toggleSubscribe', () => {
 describe('setSourceKind', () => {
   it("charges the target kind's upgrade cost and switches kind while unsubscribed", () => {
     const state = emptyState(8, 4, 100);
-    const source = addSource(state, { x: 0, y: 0 }, { subscribed: false, kind: 'of' });
+    state.subscribed = false;
+    const source = addSource(state, { x: 0, y: 0 }, { kind: 'of' });
 
     const result = setSourceKind(state, source.id, 'from');
 
@@ -52,7 +55,8 @@ describe('setSourceKind', () => {
 
   it('resets the sequence when the kind changes', () => {
     const state = emptyState(8, 4, 100);
-    const source = addSource(state, { x: 0, y: 0 }, { subscribed: false });
+    state.subscribed = false;
+    const source = addSource(state, { x: 0, y: 0 });
     source.cursor = 2;
 
     setSourceKind(state, source.id, 'from');
@@ -62,7 +66,8 @@ describe('setSourceKind', () => {
 
   it('refuses to switch while subscribed', () => {
     const state = emptyState(8, 4, 100);
-    const source = addSource(state, { x: 0, y: 0 }, { subscribed: true, kind: 'of' });
+    state.subscribed = true;
+    const source = addSource(state, { x: 0, y: 0 }, { kind: 'of' });
 
     const result = setSourceKind(state, source.id, 'from');
 
@@ -72,7 +77,8 @@ describe('setSourceKind', () => {
 
   it('refuses when the player cannot afford it, leaving cash and kind untouched', () => {
     const state = emptyState(8, 4, 0);
-    const source = addSource(state, { x: 0, y: 0 }, { subscribed: false, kind: 'of' });
+    state.subscribed = false;
+    const source = addSource(state, { x: 0, y: 0 }, { kind: 'of' });
 
     const result = setSourceKind(state, source.id, 'from');
 
@@ -83,7 +89,8 @@ describe('setSourceKind', () => {
 
   it('is a no-op reported as unchanged when selecting the current kind', () => {
     const state = emptyState(8, 4, 100);
-    const source = addSource(state, { x: 0, y: 0 }, { subscribed: false, kind: 'of' });
+    state.subscribed = false;
+    const source = addSource(state, { x: 0, y: 0 }, { kind: 'of' });
 
     const result = setSourceKind(state, source.id, 'of');
 

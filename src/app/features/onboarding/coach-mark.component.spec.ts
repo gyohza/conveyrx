@@ -94,23 +94,26 @@ describe('CoachMarkComponent', () => {
       const tools = TestBed.inject(BuildToolService);
       const engine = TestBed.inject(SimEngineService);
       const sourcePos = STAGE1_MINES[0].position;
+      engine.state().economy.cash = 70;
       onboarding.dismiss('welcome');
       tools.select('source');
       TestBed.flushEffects();
       engine.place({ type: 'source' }, sourcePos);
       TestBed.flushEffects();
-      onboarding.dismiss('subscriber-intro');
       tools.select('conveyor');
       TestBed.flushEffects();
-      for (let x = sourcePos.x + 1; x < STAGE1_SINK_POS.x; x++) {
+      for (let x = sourcePos.x + 1; x <= STAGE1_SINK_POS.x; x++) {
         engine.place({ type: 'conveyor', direction: 'east' }, { x, y: sourcePos.y });
       }
       TestBed.flushEffects();
-      const sourceId = Object.values(engine.state().sources)[0].id;
-      engine.toggleSubscribe(sourceId);
+      tools.select('subscriber');
+      TestBed.flushEffects();
+      engine.place({ type: 'subscriber' }, { x: STAGE1_SINK_POS.x, y: sourcePos.y });
+      TestBed.flushEffects();
+      engine.toggleSubscribe();
       TestBed.flushEffects();
       onboarding.dismiss('flowing');
-      engine.toggleSubscribe(sourceId);
+      engine.toggleSubscribe();
       TestBed.flushEffects();
       expect(onboarding.active()?.id).toBe('unsubscribe-hallmark');
     }
@@ -165,6 +168,30 @@ describe('CoachMarkComponent', () => {
     expect(fixture.nativeElement.querySelector('button')).toBeNull();
   });
 
+  it('does not block the grid for "place-subscriber" — the player must click the grid to place it', () => {
+    const onboarding = TestBed.inject(OnboardingService);
+    const tools = TestBed.inject(BuildToolService);
+    const engine = TestBed.inject(SimEngineService);
+    const sourcePos = STAGE1_MINES[0].position;
+    onboarding.dismiss('welcome');
+    tools.select('source');
+    TestBed.flushEffects();
+    engine.place({ type: 'source' }, sourcePos);
+    TestBed.flushEffects();
+    tools.select('conveyor');
+    TestBed.flushEffects();
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: sourcePos.x + 1, y: sourcePos.y });
+    tools.select('subscriber');
+    TestBed.flushEffects();
+    expect(onboarding.active()?.id).toBe('place-subscriber');
+
+    const fixture = TestBed.createComponent(CoachMarkComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.fixed.inset-0')).toBeNull();
+    expect(onboarding.isMapInteractionAllowed({ x: 5, y: 5 })).toBe(true);
+  });
+
   it('renders no darkened bands for a { spotlight: false } milestone, even though its anchor resolves', () => {
     const onboarding = TestBed.inject(OnboardingService);
     const tools = TestBed.inject(BuildToolService);
@@ -173,13 +200,21 @@ describe('CoachMarkComponent', () => {
     viewport.register({
       gridCellRect: () => new DOMRect(200, 300, 40, 40),
     } as unknown as PixiGameApp);
+    engine.state().economy.cash = 70;
     onboarding.dismiss('welcome');
     tools.select('source');
     TestBed.flushEffects();
     engine.place({ type: 'source' }, STAGE1_MINES[0].position);
     TestBed.flushEffects();
-    onboarding.dismiss('subscriber-intro');
     tools.select('conveyor');
+    TestBed.flushEffects();
+    // A disconnected pipe stub, with the Subscriber dropped onto its far end — placed, but not
+    // yet reachable from the source, so "wire it up" lingers instead of auto-completing.
+    const strayPos = { x: 0, y: 3 };
+    engine.place({ type: 'conveyor', direction: 'east' }, strayPos);
+    tools.select('subscriber');
+    TestBed.flushEffects();
+    engine.place({ type: 'subscriber' }, strayPos);
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('connect-source-to-subscriber');
 

@@ -75,13 +75,10 @@ export function isSourceConnectedToSubscriber(state: SimState): boolean {
 }
 
 export function hasDrainingExhaustedSource(state: SimState): boolean {
-  return Object.values(state.sources).some(
-    (source) => source.subscribed && source.cursor >= source.sequence.length,
+  return (
+    state.subscribed &&
+    Object.values(state.sources).some((source) => source.cursor >= source.sequence.length)
   );
-}
-
-function anySourceSubscribed(state: SimState): boolean {
-  return Object.values(state.sources).some((source) => source.subscribed);
 }
 
 export const MILESTONES: readonly MilestoneDef[] = [
@@ -110,13 +107,6 @@ export const MILESTONES: readonly MilestoneDef[] = [
     autoCompleteWhen: ({ state }) => Object.keys(state.sources).length > 0,
   },
   {
-    id: 'subscriber-intro',
-    title: 'Meet the Subscriber',
-    body: 'This is the Subscriber — the body of .subscribe(). Whatever reaches it gets sold; nothing else in the pipeline has side effects.',
-    isTriggered: () => true,
-    anchor: subscriberAnchor(),
-  },
-  {
     id: 'select-conveyor-tool',
     title: 'Pick the pipe tool',
     body: 'Select pipe — it carries packets one cell per tick.',
@@ -126,9 +116,27 @@ export const MILESTONES: readonly MilestoneDef[] = [
     ephemeral: true,
   },
   {
+    id: 'select-subscriber-tool',
+    title: 'Pick the Subscriber',
+    body: 'Select subscribe — it places your .subscribe() endpoint.',
+    isTriggered: () => true,
+    anchor: domAnchor('[data-coachmark="tool-subscriber"]'),
+    autoCompleteWhen: ({ tool }) => tool === 'subscriber',
+    ephemeral: true,
+  },
+  {
+    id: 'place-subscriber',
+    title: 'Plug it in',
+    body: 'Lay a pipe out from your source, then drop the Subscriber onto its far end — it slots in without breaking the connection.',
+    isTriggered: ({ tool }) => tool === 'subscriber',
+    anchor: sourceAnchor(),
+    autoCompleteWhen: ({ state }) => state.base !== null,
+    spotlight: false,
+  },
+  {
     id: 'connect-source-to-subscriber',
     title: 'Wire it up',
-    body: 'Drag pipes from your source to the Subscriber — a full path has to exist before anything can flow.',
+    body: 'A full pipe path has to connect your source to the Subscriber before anything can flow.',
     isTriggered: () => true,
     anchor: sourceAnchor(),
     autoCompleteWhen: ({ state }) => isSourceConnectedToSubscriber(state),
@@ -137,10 +145,10 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'source-subscribed',
     title: 'Subscribe it',
-    body: 'Click it again to .subscribe() — nothing flows until you do.',
+    body: 'Click the Subscriber to .subscribe() — nothing flows until you do.',
     isTriggered: () => true,
-    anchor: sourceAnchor(),
-    autoCompleteWhen: ({ state }) => anySourceSubscribed(state),
+    anchor: subscriberAnchor(),
+    autoCompleteWhen: ({ state }) => state.subscribed,
   },
   {
     id: 'flowing',
@@ -167,9 +175,9 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'force-unsubscribe',
     title: 'Unsubscribe it',
-    body: 'Click your source again to unsubscribe and stop the drain.',
+    body: 'Click the Subscriber again to unsubscribe and stop the drain.',
     isTriggered: ({ state }) => hasDrainingExhaustedSource(state),
-    anchor: sourceAnchor(),
+    anchor: subscriberAnchor(),
     autoCompleteWhen: ({ state, hasLeakedBefore }) =>
       hasLeakedBefore && !hasDrainingExhaustedSource(state),
   },
@@ -185,7 +193,8 @@ export const MILESTONES: readonly MilestoneDef[] = [
     id: 'map-unlocked',
     title: 'Try an operator',
     body: 'You can afford map now — select it to transform packets mid-flight.',
-    isTriggered: ({ state }) => state.economy.cash >= buildCost({ type: 'machine', kind: 'map' }),
+    isTriggered: ({ state }) =>
+      everAffordable(state.economy.peakCash, buildCost({ type: 'machine', kind: 'map' })),
     anchor: domAnchor('[data-coachmark="tool-map"]'),
     autoCompleteWhen: ({ tool }) => tool === 'map',
     ephemeral: true,
@@ -195,8 +204,9 @@ export const MILESTONES: readonly MilestoneDef[] = [
     title: 'Drop it on a pipe',
     body: 'Place map directly onto an existing pipe — it slots in without breaking the connection.',
     isTriggered: ({ tool }) => tool === 'map',
-    anchor: { kind: 'none' },
+    anchor: sourceAnchor(),
     autoCompleteWhen: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'map'),
+    spotlight: false,
   },
   {
     id: 'operator-hallmark',
@@ -206,9 +216,19 @@ export const MILESTONES: readonly MilestoneDef[] = [
     anchor: { kind: 'none' },
   },
   {
+    id: 'filter-unlocked',
+    title: 'Another operator',
+    body: "You can afford filter now — select it to drop packets that don't match.",
+    isTriggered: ({ state }) =>
+      everAffordable(state.economy.peakCash, buildCost({ type: 'machine', kind: 'filter' })),
+    anchor: domAnchor('[data-coachmark="tool-filter"]'),
+    autoCompleteWhen: ({ tool }) => tool === 'filter',
+    ephemeral: true,
+  },
+  {
     id: 'filter-placed',
     title: 'Filter it out',
-    body: "filter drops anything that doesn't match — useful for Slag, which sells at a loss.",
+    body: "filter drops anything that doesn't match, instead of letting it flow through.",
     isTriggered: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'filter'),
     anchor: domAnchor('[data-coachmark="tool-filter"]'),
   },
@@ -233,6 +253,8 @@ export const SETUP_GROUP = [
   'select-source-tool',
   'place-source',
   'select-conveyor-tool',
+  'select-subscriber-tool',
+  'place-subscriber',
   'connect-source-to-subscriber',
   'source-subscribed',
 ] as const;
@@ -242,7 +264,13 @@ export const SETUP_HALLMARK_ID = SETUP_GROUP[SETUP_GROUP.length - 1];
 
 export const MAP_INTRO_GROUP = ['map-unlocked', 'map-placed-on-pipe'] as const;
 
-export const MILESTONE_GROUPS: readonly (readonly string[])[] = [SETUP_GROUP, MAP_INTRO_GROUP];
+export const FILTER_INTRO_GROUP = ['filter-unlocked', 'filter-placed'] as const;
+
+export const MILESTONE_GROUPS: readonly (readonly string[])[] = [
+  SETUP_GROUP,
+  MAP_INTRO_GROUP,
+  FILTER_INTRO_GROUP,
+];
 
 export function groupContaining(id: string): readonly string[] | null {
   return MILESTONE_GROUPS.find((group) => group.includes(id)) ?? null;

@@ -88,9 +88,11 @@ export class GameCanvasComponent {
         if (this.tools.tool() === 'erase') {
           const position = this.engine.state().sources[sourceId]?.position;
           if (position && this.canEraseAt(position)) this.engine.erase(position);
-          return;
         }
-        if (this.onboarding.canSubscribe(sourceId)) this.engine.toggleSubscribe(sourceId);
+      },
+      onSubscriberClick: () => {
+        if (this.tools.tool() === 'erase') return;
+        if (this.onboarding.canSubscribe()) this.engine.toggleSubscribe();
       },
       onBaseEdgeDrag: (edge, direction) => this.engine.resizeBaseEdge(edge, direction),
       isClickable: (pos) => this.isClickable(pos),
@@ -102,8 +104,8 @@ export class GameCanvasComponent {
         app.rebuildStatic(this.engine.state());
         app.refreshCursor();
       }),
-      this.engine.sourceSubscriptionChanged.subscribe(({ sourceId, subscribed }) =>
-        app.setSourceSubscribed(this.engine.state(), sourceId, subscribed),
+      this.engine.sourceSubscriptionChanged.subscribe(({ subscribed }) =>
+        app.setSubscribed(this.engine.state(), subscribed),
       ),
       this.engine.historyRestored.subscribe(() => app.clearPackets()),
     );
@@ -113,6 +115,7 @@ export class GameCanvasComponent {
     this.thumbnails.set('filter', tileThumbnails.filter);
     this.thumbnails.set('take', tileThumbnails.take);
     this.thumbnails.set('source', tileThumbnails.source);
+    this.thumbnails.set('subscriber', tileThumbnails.subscriber);
   }
 
   private applyTool(

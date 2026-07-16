@@ -29,7 +29,6 @@ import { createStage1State } from '@sim/content/stage1-layout';
 import { loadGame, saveGame } from './game-save';
 
 export interface SourceSubscriptionChange {
-  sourceId: EntityId;
   subscribed: boolean;
 }
 
@@ -143,16 +142,13 @@ export class SimEngineService {
     this.historyRestored.next();
   }
 
-  toggleSubscribe(sourceId: EntityId): void {
+  toggleSubscribe(): void {
     const state = this.stateSignal();
     const before = structuredClone(state);
-    toggleSubscribe(state, sourceId);
+    toggleSubscribe(state);
     this.pushUndo(before);
     this.publish(state);
-    this.sourceSubscriptionChanged.next({
-      sourceId,
-      subscribed: state.sources[sourceId].subscribed,
-    });
+    this.sourceSubscriptionChanged.next({ subscribed: state.subscribed });
   }
 
   undo(): void {

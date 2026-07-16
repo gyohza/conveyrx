@@ -25,9 +25,7 @@ export class RxLogService {
   constructor() {
     this.reset();
     this.engine.layoutChanged.subscribe(() => this.reset());
-    this.engine.sourceSubscriptionChanged.subscribe(({ sourceId, subscribed }) =>
-      this.logToggle(sourceId, subscribed),
-    );
+    this.engine.sourceSubscriptionChanged.subscribe(({ subscribed }) => this.logToggle(subscribed));
   }
 
   private reset(): void {
@@ -36,25 +34,24 @@ export class RxLogService {
     this.everSubscribed.clear();
   }
 
-  private logToggle(sourceId: EntityId, subscribed: boolean): void {
+  /** One shared `.subscribe()`/`.unsubscribe()` call fans out to every source currently on the board. */
+  private logToggle(subscribed: boolean): void {
     const state = this.engine.state();
-    const source = state.sources[sourceId];
-    if (!source) return;
+    const lines = Object.values(state.sources).map((source) => {
+      if (subscribed) {
+        const line = subscribeStatement(
+          state,
+          source,
+          sourceVarName(state, source),
+          subVarName(state, source),
+          !this.everSubscribed.has(source.id),
+        );
+        this.everSubscribed.add(source.id);
+        return line;
+      }
+      return unsubscribeStatement(subVarName(state, source));
+    });
 
-    let line: string;
-    if (subscribed) {
-      line = subscribeStatement(
-        state,
-        source,
-        sourceVarName(state, source),
-        subVarName(state, source),
-        !this.everSubscribed.has(sourceId),
-      );
-      this.everSubscribed.add(sourceId);
-    } else {
-      line = unsubscribeStatement(subVarName(state, source));
-    }
-
-    this.activitySignal.update((lines) => [...lines, line]);
+    this.activitySignal.update((prev) => [...prev, ...lines]);
   }
 }

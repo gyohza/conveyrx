@@ -4,10 +4,6 @@ import { RxLogService } from './rx-log.service';
 import { SimEngineService } from './sim-engine.service';
 import { STAGE1_MINES } from '@sim/content/stage1-layout';
 
-function firstSourceId(engine: SimEngineService): number {
-  return Object.keys(engine.state().sources).map(Number)[0];
-}
-
 describe('RxLogService', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -35,7 +31,7 @@ describe('RxLogService', () => {
     engine.place({ type: 'source' }, STAGE1_MINES[0].position);
     const log = TestBed.inject(RxLogService);
 
-    engine.toggleSubscribe(firstSourceId(engine));
+    engine.toggleSubscribe();
 
     expect(log.code()).toContain('let sub = carbon$.subscribe(');
   });
@@ -45,10 +41,9 @@ describe('RxLogService', () => {
     engine.state().economy.cash = 100;
     engine.place({ type: 'source' }, STAGE1_MINES[0].position);
     const log = TestBed.inject(RxLogService);
-    const sourceId = firstSourceId(engine);
 
-    engine.toggleSubscribe(sourceId); // on
-    engine.toggleSubscribe(sourceId); // off
+    engine.toggleSubscribe(); // on
+    engine.toggleSubscribe(); // off
 
     expect(log.code()).toContain('sub.unsubscribe();');
   });
@@ -58,11 +53,10 @@ describe('RxLogService', () => {
     engine.state().economy.cash = 100;
     engine.place({ type: 'source' }, STAGE1_MINES[0].position);
     const log = TestBed.inject(RxLogService);
-    const sourceId = firstSourceId(engine);
 
-    engine.toggleSubscribe(sourceId); // on (let)
-    engine.toggleSubscribe(sourceId); // off
-    engine.toggleSubscribe(sourceId); // on again (reassign)
+    engine.toggleSubscribe(); // on (let)
+    engine.toggleSubscribe(); // off
+    engine.toggleSubscribe(); // on again (reassign)
 
     const lines = log.code().split('\n');
     expect(lines).toContain('let sub = carbon$.subscribe();');
@@ -74,7 +68,7 @@ describe('RxLogService', () => {
     engine.state().economy.cash = 100;
     engine.place({ type: 'source' }, STAGE1_MINES[0].position);
     const log = TestBed.inject(RxLogService);
-    engine.toggleSubscribe(firstSourceId(engine));
+    engine.toggleSubscribe();
     expect(log.code()).toContain('.subscribe(');
 
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 5, y: 1 });
@@ -89,11 +83,12 @@ describe('RxLogService', () => {
     const minePos = STAGE1_MINES[0].position;
     engine.place({ type: 'source' }, minePos);
     const log = TestBed.inject(RxLogService);
-    engine.toggleSubscribe(firstSourceId(engine));
+    engine.toggleSubscribe(); // on
+    engine.toggleSubscribe(); // off, before tearing the source down
 
     engine.erase(minePos);
     engine.place({ type: 'source' }, minePos);
-    engine.toggleSubscribe(firstSourceId(engine));
+    engine.toggleSubscribe(); // on again, for the newly built source
 
     expect(log.code()).toContain('let sub = carbon$.subscribe(');
   });
