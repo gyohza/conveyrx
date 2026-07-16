@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TopBarComponent } from './top-bar.component';
-import { OnboardingService } from '../../core/services/onboarding.service';
 import { SimEngineService } from '../../core/services/sim-engine.service';
 import { UiStateService } from '../../core/services/ui-state.service';
 import { START_CASH } from '@sim/content/economy';
@@ -129,41 +128,30 @@ describe('TopBarComponent', () => {
   });
 
   describe('reset button', () => {
-    it('resets the game once confirmed', () => {
-      const engine = TestBed.inject(SimEngineService);
-      engine.place({ type: 'conveyor', direction: 'east' }, { x: 3, y: 3 });
+    it('requests a reset once confirmed, deferring to the canvas for the dissolve transition', () => {
+      const ui = TestBed.inject(UiStateService);
+      const requested = vi.fn();
+      ui.resetRequested.subscribe(requested);
       const fixture = TestBed.createComponent(TopBarComponent);
       fixture.detectChanges();
       vi.spyOn(window, 'confirm').mockReturnValue(true);
 
       findButton(fixture, 'Reset').click();
 
-      expect(Object.keys(engine.state().conveyors)).toHaveLength(0);
-      expect(engine.state().economy.cash).toBe(START_CASH);
+      expect(requested).toHaveBeenCalledTimes(1);
     });
 
-    it('also resets onboarding progress once confirmed', () => {
-      const onboarding = TestBed.inject(OnboardingService);
-      const fixture = TestBed.createComponent(TopBarComponent);
-      fixture.detectChanges();
-      onboarding.dismiss('welcome');
-      vi.spyOn(window, 'confirm').mockReturnValue(true);
-
-      findButton(fixture, 'Reset').click();
-
-      expect(onboarding.active()?.id).toBe('welcome');
-    });
-
-    it('does nothing when the confirmation is declined', () => {
-      const engine = TestBed.inject(SimEngineService);
-      engine.place({ type: 'conveyor', direction: 'east' }, { x: 3, y: 3 });
+    it('does not request a reset when the confirmation is declined', () => {
+      const ui = TestBed.inject(UiStateService);
+      const requested = vi.fn();
+      ui.resetRequested.subscribe(requested);
       const fixture = TestBed.createComponent(TopBarComponent);
       fixture.detectChanges();
       vi.spyOn(window, 'confirm').mockReturnValue(false);
 
       findButton(fixture, 'Reset').click();
 
-      expect(Object.keys(engine.state().conveyors)).toHaveLength(1);
+      expect(requested).not.toHaveBeenCalled();
     });
   });
 

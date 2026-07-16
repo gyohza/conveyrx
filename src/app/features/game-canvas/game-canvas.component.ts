@@ -108,6 +108,7 @@ export class GameCanvasComponent {
         app.setSubscribed(this.engine.state(), subscribed),
       ),
       this.engine.historyRestored.subscribe(() => app.clearPackets()),
+      this.ui.resetRequested.subscribe(() => void this.playResetTransition()),
     );
     const tileThumbnails = await app.extractThumbnails();
     this.thumbnails.set('conveyor', tileThumbnails.conveyor);
@@ -148,6 +149,15 @@ export class GameCanvasComponent {
 
   private isClickable(pos: GridPos): boolean {
     return this.tools.tool() === null ? this.canEraseAt(pos) : true;
+  }
+
+  /** Dissolves the current layout away, resets underneath it, then brings the fresh grid back in. */
+  private async playResetTransition(): Promise<void> {
+    if (!this.pixiApp) return;
+    await this.pixiApp.playDissolveOut();
+    this.engine.resetGame();
+    this.onboarding.reset();
+    await this.pixiApp.playDissolveIn();
   }
 
   /**

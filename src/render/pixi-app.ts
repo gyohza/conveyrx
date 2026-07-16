@@ -56,6 +56,7 @@ export class PixiGameApp {
   private gridSize = { width: 0, height: 0 };
   private sourcePositions = new Map<string, EntityId>();
   private baseRect: GridRect | null = null;
+  private baseScale = 1;
   private painting = false;
   private lastPaintedCell: GridPos | null = null;
   private lastHoveredCell: GridPos | null = null;
@@ -196,9 +197,53 @@ export class PixiGameApp {
       2.4,
       Math.max(0.4, Math.min((width - 24) / gridW, (height - 24) / gridH)),
     );
+    this.baseScale = scale;
     this.world.scale.set(scale);
     this.world.position.set((width - gridW * scale) / 2, (height - gridH * scale) / 2);
     this.app.stage.hitArea = this.app.screen;
+  }
+
+  /**
+   * Animates the world's alpha and a scale multiplier of `baseScale` (the current fit-to-viewport
+   * scale from `layout()`) over `durationMs`, resolving once it reaches the target. Reads the
+   * starting point from the world's current alpha/scale, so callers set that up beforehand.
+   */
+  private animateWorld(
+    alphaTo: number,
+    scaleMultiplierTo: number,
+    durationMs: number,
+  ): Promise<void> {
+    return new Promise((resolve) => {
+      const alphaFrom = this.world.alpha;
+      const scaleMultiplierFrom = this.baseScale > 0 ? this.world.scale.x / this.baseScale : 1;
+      let elapsed = 0;
+      const tick = (ticker: { deltaMS: number }) => {
+        elapsed += ticker.deltaMS;
+        const t = Math.min(1, elapsed / durationMs);
+        const eased = 1 - (1 - t) * (1 - t);
+        this.world.alpha = alphaFrom + (alphaTo - alphaFrom) * eased;
+        const scaleMultiplier =
+          scaleMultiplierFrom + (scaleMultiplierTo - scaleMultiplierFrom) * eased;
+        this.world.scale.set(this.baseScale * scaleMultiplier);
+        if (t >= 1) {
+          this.app.ticker.remove(tick);
+          resolve();
+        }
+      };
+      this.app.ticker.add(tick);
+    });
+  }
+
+  /** Dissolves the current layout away — the old world shrinks and fades before a reset swaps it out. */
+  async playDissolveOut(): Promise<void> {
+    await this.animateWorld(0, 0.85, 550);
+  }
+
+  /** Reverses {@link playDissolveOut}, bringing the freshly-reset world back into view. */
+  async playDissolveIn(): Promise<void> {
+    this.world.alpha = 0;
+    this.world.scale.set(this.baseScale * 0.85);
+    await this.animateWorld(1, 1, 350);
   }
 
   private drawBackdrop(width: number, height: number): void {

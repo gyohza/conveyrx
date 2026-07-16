@@ -1,5 +1,4 @@
 import { Component, computed, inject } from '@angular/core';
-import { OnboardingService } from '../../core/services/onboarding.service';
 import { SimEngineService } from '../../core/services/sim-engine.service';
 import { UiStateService } from '../../core/services/ui-state.service';
 
@@ -81,7 +80,6 @@ import { UiStateService } from '../../core/services/ui-state.service';
 })
 export class TopBarComponent {
   protected readonly engine = inject(SimEngineService);
-  protected readonly onboarding = inject(OnboardingService);
   protected readonly ui = inject(UiStateService);
   protected readonly cash = computed(() => this.engine.state().economy.cash);
 
@@ -105,8 +103,7 @@ export class TopBarComponent {
 
   protected reset(): void {
     if (window.confirm('Reset the whole game? This restores your starting cash and layout.')) {
-      this.engine.resetGame();
-      this.onboarding.reset();
+      this.ui.resetRequested.next();
     }
   }
 }

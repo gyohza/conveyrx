@@ -29,6 +29,9 @@ function buildFakeApp() {
       setSelection: vi.fn(),
       setSubscribed: vi.fn(),
       refreshCursor: vi.fn(),
+      clearPackets: vi.fn(),
+      playDissolveOut: vi.fn().mockResolvedValue(undefined),
+      playDissolveIn: vi.fn().mockResolvedValue(undefined),
       extractThumbnails: vi.fn().mockResolvedValue({
         conveyor: 'data:conveyor',
         map: 'data:map',
@@ -121,6 +124,32 @@ describe('GameCanvasComponent', () => {
 
     expect(app.rebuildStatic).toHaveBeenCalledWith(engine.state());
     expect(app.refreshCursor).toHaveBeenCalled();
+  });
+
+  it('dissolves the layout out, resets underneath it, then dissolves the fresh grid back in', async () => {
+    const { app } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+    const onboarding = TestBed.inject(OnboardingService);
+    const ui = TestBed.inject(UiStateService);
+    engine.state().economy.cash = 100;
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 3, y: 3 });
+    onboarding.dismiss('welcome');
+    const callOrder: string[] = [];
+    app.playDissolveOut.mockImplementation(async () => {
+      callOrder.push('out');
+    });
+    app.playDissolveIn.mockImplementation(async () => {
+      callOrder.push('in');
+    });
+
+    ui.resetRequested.next();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(callOrder).toEqual(['out', 'in']);
+    expect(Object.keys(engine.state().conveyors)).toHaveLength(0);
+    expect(onboarding.active()?.id).toBe('welcome');
   });
 
   it('places the selected building when the player paints a cell', async () => {
