@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { OnboardingService } from './onboarding.service';
 import { BuildToolService } from './build-tool.service';
 import { SimEngineService } from './sim-engine.service';
-import { STAGE1_MINES, STAGE1_SINK_POS } from '@sim/content/stage1-layout';
+import { STAGE1_GRID, STAGE1_MINES, STAGE1_SINK_POS } from '@sim/content/stage1-layout';
 import { loadSeenIds } from './onboarding-save';
 
 const SOURCE_POS = STAGE1_MINES[0].position;
@@ -251,7 +251,12 @@ describe('OnboardingService', () => {
     onboarding.dismiss('flowing');
     const sourceId = Object.values(engine.state().sources)[0].id;
     engine.state().sources[sourceId].cursor = engine.state().sources[sourceId].sequence.length;
-    engine.place({ type: 'conveyor', direction: 'east' }, { x: 0, y: 2 });
+    // An arbitrary placement elsewhere, just to force a fresh state signal — the corner is always
+    // empty and clear of any machine/source ports, regardless of the mine/sink layout.
+    engine.place(
+      { type: 'conveyor', direction: 'east' },
+      { x: STAGE1_GRID.width - 1, y: STAGE1_GRID.height - 1 },
+    );
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('source-exhausted');
     onboarding.dismiss('source-exhausted');

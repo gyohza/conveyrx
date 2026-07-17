@@ -23,8 +23,8 @@ function buildWorkingLine(): SimState {
   const source = Object.values(state.sources)[0];
   source.sequence = Array.from({ length: STAGE1_MINES[0].sequence.length }, () => 'carbon');
   const y = minePos.y;
-  const machineX = 5;
   const endX = STAGE1_SINK_POS.x;
+  const machineX = minePos.x + 2;
   for (let x = minePos.x + 1; x < endX; x++) {
     place(state, { type: 'conveyor', direction: 'east' }, { x, y });
     if (x === machineX) {
