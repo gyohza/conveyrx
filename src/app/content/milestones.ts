@@ -121,14 +121,11 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'configure-source',
     title: 'Pick its values',
-    body: 'Set how many arguments, then choose a value for each — this is what of will emit.',
+    body: 'Click the yield tiles next to your source to pick its values, in order — this is what of will emit.',
     isTriggered: () => true,
     anchor: sourceAnchor(),
     autoCompleteWhen: ({ state }) =>
       Object.values(state.sources).some((source) => source.sequence.length > 0),
-    // The config dropdowns live in the status strip, not at the source's own grid cell — a
-    // spotlight here would darken and click-block them since they sit outside the anchor.
-    spotlight: false,
   },
   {
     id: 'select-conveyor-tool',

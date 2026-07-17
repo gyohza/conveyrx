@@ -6,15 +6,7 @@ import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
 import { STAGE1_MINES } from '@sim/content/stage1-layout';
 import { FILTER_COST } from '@sim/content/economy';
-import { MATERIALS } from '@sim/content/materials';
 import type { MineSpec } from '@sim/core/entities';
-
-function placeOfSource(engine: SimEngineService): { x: number; y: number } {
-  engine.state().economy.cash = 500;
-  const pos = STAGE1_MINES[0].position;
-  engine.place({ type: 'source', kind: 'of' }, pos);
-  return pos;
-}
 
 function placeMachine(engine: SimEngineService, kind: 'map' | 'filter' | 'take') {
   engine.state().economy.cash = 500;
@@ -173,45 +165,16 @@ describe('StatusStripComponent', () => {
     });
   });
 
-  describe('selected of source config', () => {
-    it('shows only the slot-count select while no arguments are set yet, and grows the argument list on change', () => {
-      const engine = TestBed.inject(SimEngineService);
-      const tools = TestBed.inject(BuildToolService);
-      const pos = placeOfSource(engine);
-      tools.selectCell(pos);
-      const fixture = TestBed.createComponent(StatusStripComponent);
-      fixture.detectChanges();
+  it('selecting an of source shows no controls here — configuring it happens on the map', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const tools = TestBed.inject(BuildToolService);
+    engine.state().economy.cash = 500;
+    const pos = STAGE1_MINES[0].position;
+    engine.place({ type: 'source', kind: 'of' }, pos);
+    tools.selectCell(pos);
+    const fixture = TestBed.createComponent(StatusStripComponent);
+    fixture.detectChanges();
 
-      const selects = [...fixture.nativeElement.querySelectorAll('select')] as HTMLSelectElement[];
-      expect(selects).toHaveLength(1);
-
-      selects[0].value = '2';
-      selects[0].dispatchEvent(new Event('change'));
-      fixture.detectChanges();
-
-      const source = Object.values(engine.state().sources)[0];
-      expect(source.sequence).toHaveLength(2);
-    });
-
-    it('shows a per-slot dropdown with sell price for each argument, and reconfigures a single slot on change', () => {
-      const engine = TestBed.inject(SimEngineService);
-      const tools = TestBed.inject(BuildToolService);
-      const pos = placeOfSource(engine);
-      engine.reconfigureSource(pos, ['carbon', 'carbon']);
-      tools.selectCell(pos);
-      const fixture = TestBed.createComponent(StatusStripComponent);
-      fixture.detectChanges();
-
-      const selects = [...fixture.nativeElement.querySelectorAll('select')] as HTMLSelectElement[];
-      expect(selects).toHaveLength(3); // slot-count + 2 argument slots
-      expect(selects[1].textContent).toContain(`Ƶ${MATERIALS.ice.sellPrice}`);
-
-      selects[2].value = 'ice';
-      selects[2].dispatchEvent(new Event('change'));
-      fixture.detectChanges();
-
-      const source = Object.values(engine.state().sources)[0];
-      expect(source.sequence).toEqual(['carbon', 'ice']);
-    });
+    expect(fixture.nativeElement.querySelector('select')).toBeNull();
   });
 });

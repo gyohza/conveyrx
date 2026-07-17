@@ -20,3 +20,7 @@ export function countMaterials(sequence: MaterialId[]): Map<MaterialId, number> 
   for (const material of sequence) counts.set(material, (counts.get(material) ?? 0) + 1);
   return counts;
 }
+
+export function materialColorHex(id: MaterialId): string {
+  return `#${MATERIALS[id].color.toString(16).padStart(6, '0')}`;
+}
