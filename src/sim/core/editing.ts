@@ -11,8 +11,9 @@ import { computeEvalOrder } from './eval-order';
 import type { SimEvent } from './events';
 import { findEntityAt, inBounds } from './grid';
 import { createPort } from './port';
-import { machinePorts } from './routing';
+import { feederDirection, machinePorts } from './routing';
 import type { SimState } from './state';
+import { createSubscriberBox } from './subscriber';
 import { resetSequence } from './subscription';
 import { DIRECTIONS, translate } from './types';
 import type { Direction, GridPos, PacketId } from './types';
@@ -154,7 +155,11 @@ export function canPlace(state: SimState, request: BuildRequest, pos: GridPos): 
     return { ok: false, reason: 'base-buffer-restricted' };
   }
   const occupant = findEntityAt(state, pos);
-  if (request.type === 'machine' || request.type === 'subscriber') {
+  if (request.type === 'subscriber') {
+    if (occupant) return { ok: false, reason: 'occupied' };
+    if (findMine(state, pos)) return { ok: false, reason: 'mine-reserved' };
+    if (feederDirection(state, pos) === null) return { ok: false, reason: 'requires-pipe' };
+  } else if (request.type === 'machine') {
     if (!occupant) return { ok: false, reason: 'requires-pipe' };
     if (occupant.kind !== 'conveyor') return { ok: false, reason: 'occupied' };
   } else if (occupant) {
@@ -189,7 +194,7 @@ export function place(state: SimState, request: BuildRequest, pos: GridPos): Pla
 
   const events: SimEvent[] = [];
   let pipeDirection: Direction | undefined;
-  if (request.type === 'machine' || request.type === 'subscriber') {
+  if (request.type === 'machine') {
     const occupant = findEntityAt(state, pos)!;
     const conveyor = state.conveyors[occupant.id];
     pipeDirection = conveyor.direction;
@@ -217,6 +222,7 @@ export function place(state: SimState, request: BuildRequest, pos: GridPos): Pla
   } else if (request.type === 'subscriber') {
     state.sinks[id] = { id, position: pos, sinkType: 'cash', input: createPort(4) };
     state.base = { min: { ...pos }, max: { ...pos } };
+    state.subscriber = createSubscriberBox();
   } else {
     const base = { id, position: pos, inputs: [createPort(1)], outputs: [createPort(1)] };
     if (request.kind === 'map') {

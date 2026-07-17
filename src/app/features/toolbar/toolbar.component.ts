@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { CONVEYOR_COST, SUBSCRIBER_COST, everAffordable } from '@sim/content/economy';
+import { CONVEYOR_COST, everAffordable } from '@sim/content/economy';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
 import { SOURCE_KINDS } from '@sim/content/source-kinds';
 import { buildCost } from '@sim/core/editing';
@@ -172,16 +172,6 @@ export class ToolbarComponent {
       cost: CONVEYOR_COST,
       hotkey: 's',
       thumbnailKey: 'conveyor',
-    },
-    {
-      id: 'subscriber',
-      label: 'subscribe',
-      detail: 'your .subscribe() endpoint',
-      cost: SUBSCRIBER_COST,
-      hotkey: 'u',
-      thumbnailKey: 'subscriber',
-      tooltip: 'Drop this onto the end of a pipe run — everything that reaches it sells, for now.',
-      docsUrl: 'https://rxjs.dev/guide/subscription',
     },
   ]);
 

@@ -35,6 +35,7 @@ export function createStage1State(): SimState {
     economy: { cash: START_CASH, research: 0, peakCash: START_CASH, saleCount: 0 },
     evalOrder: [],
     base: null,
+    subscriber: null,
     subscribed: false,
   };
   state.evalOrder = computeEvalOrder(state);

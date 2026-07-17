@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DIRECTIONS } from '@sim/core/types';
-import type { GridRect } from '@sim/core/types';
+import type { Direction, GridRect } from '@sim/core/types';
 import {
   boundaryPinsForCell,
   generateBaseTraces,
   interiorTraceForCell,
+  oppositeDirection,
   PINS_PER_SIDE,
   TRACE_SUBDIVISIONS,
 } from './base-traces';
@@ -113,5 +114,34 @@ describe('generateBaseTraces', () => {
     const small = generateBaseTraces({ min: { x: 0, y: 0 }, max: { x: 1, y: 1 } });
     const big = generateBaseTraces({ min: { x: 0, y: 0 }, max: { x: 5, y: 5 } });
     expect(big.length).toBeGreaterThan(small.length);
+  });
+
+  it('omits the excluded boundary side, leaving every other side untouched', () => {
+    const withoutExclude = generateBaseTraces(RECT);
+    const exclude = { cell: { x: RECT.max.x, y: RECT.min.y }, dir: 'east' as const };
+    const withExclude = generateBaseTraces(RECT, exclude);
+
+    const pinsAt = (traces: typeof withoutExclude, dir: Direction) =>
+      traces.filter(
+        (t) => t.cell.x === exclude.cell.x && t.cell.y === exclude.cell.y && t.dir === dir,
+      );
+    expect(pinsAt(withoutExclude, 'east')).toHaveLength(PINS_PER_SIDE);
+    expect(pinsAt(withExclude, 'east')).toHaveLength(0);
+
+    // Every other boundary pin, anywhere else in the rect, is unaffected.
+    const everythingElse = (traces: typeof withoutExclude) =>
+      traces.filter(
+        (t) => !(t.cell.x === exclude.cell.x && t.cell.y === exclude.cell.y && t.dir === 'east'),
+      );
+    expect(everythingElse(withExclude)).toEqual(everythingElse(withoutExclude));
+  });
+});
+
+describe('oppositeDirection', () => {
+  it('maps each direction to its reverse', () => {
+    expect(oppositeDirection('north')).toBe('south');
+    expect(oppositeDirection('south')).toBe('north');
+    expect(oppositeDirection('east')).toBe('west');
+    expect(oppositeDirection('west')).toBe('east');
   });
 });

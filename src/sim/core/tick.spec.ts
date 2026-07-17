@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { stepN, tick } from './tick';
 import { place } from './editing';
+import { addSubscriberFunction } from './subscriber';
 import { toggleSubscribe } from './subscription';
 import { SUBSCRIPTION_UPKEEP_PER_TICK } from '../content/economy';
 import { MATERIALS } from '../content/materials';
@@ -24,13 +25,14 @@ function buildWorkingLine(): SimState {
   const y = minePos.y;
   const machineX = 5;
   const endX = STAGE1_SINK_POS.x;
-  for (let x = minePos.x + 1; x <= endX; x++) {
+  for (let x = minePos.x + 1; x < endX; x++) {
     place(state, { type: 'conveyor', direction: 'east' }, { x, y });
     if (x === machineX) {
       place(state, { type: 'machine', kind: 'map' }, { x, y });
     }
   }
   place(state, { type: 'subscriber' }, { x: endX, y });
+  addSubscriberFunction(state, 'next', 'sell');
   toggleSubscribe(state);
   return state;
 }
@@ -54,7 +56,6 @@ describe('tick / stepN — full player-built pipeline', () => {
     stepN(state, SOURCE_KINDS.from.rateTicks * STAGE1_MINES[0].sequence.length + 40, {
       collectEvents: false,
     });
-
     // Each sale is worth the diamond price; the tiny upkeep drain is far smaller than the
     // income from even one sale, so cash must have grown substantially.
     expect(state.economy.cash).toBeGreaterThan(cashBefore + MATERIALS.diamond.sellPrice * 2);

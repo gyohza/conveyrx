@@ -103,13 +103,13 @@ describe('CoachMarkComponent', () => {
       TestBed.flushEffects();
       tools.select('conveyor');
       TestBed.flushEffects();
-      for (let x = sourcePos.x + 1; x <= STAGE1_SINK_POS.x; x++) {
+      for (let x = sourcePos.x + 1; x < STAGE1_SINK_POS.x; x++) {
         engine.place({ type: 'conveyor', direction: 'east' }, { x, y: sourcePos.y });
       }
       TestBed.flushEffects();
-      tools.select('subscriber');
-      TestBed.flushEffects();
       engine.place({ type: 'subscriber' }, { x: STAGE1_SINK_POS.x, y: sourcePos.y });
+      TestBed.flushEffects();
+      engine.addSubscriberFunction('next', 'sell');
       TestBed.flushEffects();
       engine.toggleSubscribe();
       TestBed.flushEffects();
@@ -183,7 +183,6 @@ describe('CoachMarkComponent', () => {
     tools.select('conveyor');
     TestBed.flushEffects();
     engine.place({ type: 'conveyor', direction: 'east' }, { x: sourcePos.x + 1, y: sourcePos.y });
-    tools.select('subscriber');
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('place-subscriber');
 
@@ -211,13 +210,15 @@ describe('CoachMarkComponent', () => {
     TestBed.flushEffects();
     tools.select('conveyor');
     TestBed.flushEffects();
-    // A disconnected pipe stub, with the Subscriber dropped onto its far end — placed, but not
-    // yet reachable from the source, so "wire it up" lingers instead of auto-completing.
-    const strayPos = { x: 0, y: 3 };
-    engine.place({ type: 'conveyor', direction: 'east' }, strayPos);
-    tools.select('subscriber');
+    // A disconnected pipe stub, with the Subscriber dropped onto the empty cell it points into —
+    // far from the source (not merely diagonal to it, which `machinePorts` would still treat as
+    // adjacent) so it's genuinely unreachable, and "wire it up" lingers instead of auto-completing.
+    const strayPos = { x: 6, y: 0 };
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: strayPos.x - 1, y: strayPos.y });
     TestBed.flushEffects();
     engine.place({ type: 'subscriber' }, strayPos);
+    TestBed.flushEffects();
+    engine.addSubscriberFunction('next', 'sell');
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('connect-source-to-subscriber');
 

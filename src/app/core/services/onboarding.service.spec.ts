@@ -12,25 +12,25 @@ const SUBSCRIBER_POS = { x: STAGE1_SINK_POS.x, y: SOURCE_POS.y };
 /** Further along the same row — reachable by extending the same straight pipe run. */
 const STRAY_SUBSCRIBER_POS = { x: SUBSCRIBER_POS.x + 2, y: SOURCE_POS.y };
 
-/** Lays a straight run of pipes from the mine up to and including the given cell (default: the Subscriber's target cell). */
-function connectSourceToSink(engine: SimEngineService, endX: number = SUBSCRIBER_POS.x): void {
+/** Lays a straight run of pipes from the mine up to (default: one cell short of the Subscriber's target, leaving it empty and fed by the last segment). */
+function connectSourceToSink(engine: SimEngineService, endX: number = SUBSCRIBER_POS.x - 1): void {
   for (let x = SOURCE_POS.x + 1; x <= endX; x++) {
     engine.place({ type: 'conveyor', direction: 'east' }, { x, y: SOURCE_POS.y });
   }
 }
 
-/** Picks the Subscriber tool and drops it onto the end of an already-laid pipe run. */
-function placeSubscriber(engine: SimEngineService, tools: BuildToolService): void {
-  tools.select('subscriber');
-  TestBed.flushEffects();
+/** Drops the Subscriber onto the empty cell an already-laid pipe run points into, and wires up sell. */
+function placeSubscriber(engine: SimEngineService): void {
   engine.place({ type: 'subscriber' }, SUBSCRIBER_POS);
+  TestBed.flushEffects();
+  engine.addSubscriberFunction('next', 'sell');
   TestBed.flushEffects();
 }
 
 /**
- * Places a source, picks the pipe tool, then drops the Subscriber onto a stray pipe stub that
- * never actually reaches the source — placed, but not yet wired up, so "wire it up" lingers
- * instead of auto-completing. Connectable afterward by calling `connectSourceToSink(engine,
+ * Places a source, lays a stray pipe stub that never actually reaches the source, then drops the
+ * Subscriber onto the empty cell it points into — placed, but not yet wired up, so "wire it up"
+ * lingers instead of auto-completing. Connectable afterward by calling `connectSourceToSink(engine,
  * STRAY_SUBSCRIBER_POS.x)`.
  */
 function placeDisconnectedSubscriber(engine: SimEngineService, tools: BuildToolService): void {
@@ -44,10 +44,14 @@ function placeDisconnectedSubscriber(engine: SimEngineService, tools: BuildToolS
   TestBed.flushEffects();
   tools.select('conveyor');
   TestBed.flushEffects();
-  engine.place({ type: 'conveyor', direction: 'east' }, STRAY_SUBSCRIBER_POS);
-  tools.select('subscriber');
+  engine.place(
+    { type: 'conveyor', direction: 'east' },
+    { x: STRAY_SUBSCRIBER_POS.x - 1, y: STRAY_SUBSCRIBER_POS.y },
+  );
   TestBed.flushEffects();
   engine.place({ type: 'subscriber' }, STRAY_SUBSCRIBER_POS);
+  TestBed.flushEffects();
+  engine.addSubscriberFunction('next', 'sell');
   TestBed.flushEffects();
 }
 
@@ -67,7 +71,7 @@ function runUpToSubscribing(): void {
   TestBed.flushEffects();
   connectSourceToSink(engine);
   TestBed.flushEffects();
-  placeSubscriber(engine, tools);
+  placeSubscriber(engine);
 }
 
 function subscribeSource(): void {
@@ -112,26 +116,23 @@ describe('OnboardingService', () => {
     expect(onboarding.active()?.id).toBe('place-source');
 
     engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
-    TestBed.flushEffects();
-    expect(onboarding.active()?.id).toBe('configure-source');
-
     engine.reconfigureSource(SOURCE_POS, ['carbon', 'carbon']);
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('select-conveyor-tool');
 
     tools.select('conveyor');
     TestBed.flushEffects();
-    expect(onboarding.active()?.id).toBe('select-subscriber-tool');
+    expect(onboarding.active()?.id).toBe('place-subscriber');
 
     connectSourceToSink(engine);
     TestBed.flushEffects();
-    expect(onboarding.active()?.id).toBe('select-subscriber-tool'); // laying pipe alone doesn't advance it
-
-    tools.select('subscriber');
-    TestBed.flushEffects();
-    expect(onboarding.active()?.id).toBe('place-subscriber');
+    expect(onboarding.active()?.id).toBe('place-subscriber'); // laying pipe alone doesn't advance it
 
     engine.place({ type: 'subscriber' }, SUBSCRIBER_POS);
+    TestBed.flushEffects();
+    expect(onboarding.active()?.id).toBe('add-sell-function');
+
+    engine.addSubscriberFunction('next', 'sell');
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('source-subscribed');
 
@@ -403,7 +404,6 @@ describe('OnboardingService', () => {
       'select-source-tool',
       'place-source',
       'select-conveyor-tool',
-      'select-subscriber-tool',
       'place-subscriber',
       'connect-source-to-subscriber',
       'source-subscribed',
@@ -476,7 +476,7 @@ describe('OnboardingService', () => {
     TestBed.flushEffects();
     expect(onboarding.canSubscribe()).toBe(false); // pipe run exists, but no Subscriber yet
 
-    placeSubscriber(engine, tools);
+    placeSubscriber(engine);
     expect(onboarding.canSubscribe()).toBe(true);
   });
 

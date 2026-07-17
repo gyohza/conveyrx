@@ -451,7 +451,7 @@ describe('grid editing', () => {
     it('refuses to erase the sink, the one remaining map anchor', () => {
       const state = createStage1State();
       state.economy.cash = 100;
-      place(state, CONVEYOR_EAST, STAGE1_SINK_POS);
+      place(state, CONVEYOR_EAST, { x: STAGE1_SINK_POS.x - 1, y: STAGE1_SINK_POS.y });
       place(state, { type: 'subscriber' }, STAGE1_SINK_POS);
 
       expect(erase(state, STAGE1_SINK_POS)).toEqual({ ok: false, reason: 'protected' });
@@ -504,13 +504,13 @@ describe('grid editing', () => {
       place(state, CONVEYOR_EAST, CENTER_WEST);
       place(state, CONVEYOR_EAST, CENTER);
       place(state, MAP, CENTER);
-      place(state, CONVEYOR_EAST, STAGE1_SINK_POS);
+      place(state, CONVEYOR_EAST, { x: STAGE1_SINK_POS.x - 1, y: STAGE1_SINK_POS.y });
       place(state, { type: 'subscriber' }, STAGE1_SINK_POS);
       const cashAfterBuilding = state.economy.cash;
 
       const result = clearAll(state);
 
-      expect(result.refund).toBe(CONVEYOR_COST * 2 + RECIPES.crystallize.cost);
+      expect(result.refund).toBe(CONVEYOR_COST * 3 + RECIPES.crystallize.cost);
       expect(state.economy.cash).toBe(cashAfterBuilding + result.refund);
       expect(Object.keys(state.conveyors)).toHaveLength(0);
       expect(Object.keys(state.machines)).toHaveLength(0);

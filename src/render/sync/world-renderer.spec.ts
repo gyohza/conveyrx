@@ -1,15 +1,17 @@
 import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import type { GameTextures } from '../sprites/game-textures';
+import { PLUG_PRONG_LENGTH } from '../sprites/shapes';
 import { CELL_SIZE, TICK_MS, WorldRenderer, cellCenter, craterField } from './world-renderer';
 import { STAGE1_MINES, createStage1State } from '@sim/content/stage1-layout';
 import type { MineSpec } from '@sim/core/entities';
 import { MATERIALS, countMaterials } from '@sim/content/materials';
 import { place } from '@sim/core/editing';
+import { createSubscriberBox } from '@sim/core/subscriber';
 import { toggleSubscribe } from '@sim/core/subscription';
-import { addConveyor, addSink, addSource, emptyState } from '@sim/testing/state-builder';
+import { addConveyor, addSource, emptyState } from '@sim/testing/state-builder';
 import { directionToRadians } from '@sim/core/types';
-import type { GridPos, GridRect } from '@sim/core/types';
+import type { GridPos } from '@sim/core/types';
 
 function distinctTexture(): Texture {
   return new Texture({ source: Texture.EMPTY.source });
@@ -23,8 +25,11 @@ function buildTextures(): GameTextures {
     conveyorCurve: distinctTexture(),
     conveyorGlow: distinctTexture(),
     conveyorCurveGlow: distinctTexture(),
+    conveyorStub: distinctTexture(),
+    conveyorCurveStub: distinctTexture(),
     source: { of: distinctTexture(), from: distinctTexture() },
-    sink: distinctTexture(),
+    conveyorPlug: distinctTexture(),
+    conveyorPlugPlugged: distinctTexture(),
     mine: distinctTexture(),
     spring: distinctTexture(),
     highlight: distinctTexture(),
@@ -76,7 +81,7 @@ describe('WorldRenderer', () => {
       place(state, { type: 'machine', kind: 'map' }, { x: 5, y: 3 });
       place(state, { type: 'conveyor', direction: 'east' }, { x: 2, y: 3 });
       place(state, { type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
-      place(state, { type: 'conveyor', direction: 'east' }, { x: 7, y: 3 });
+      place(state, { type: 'conveyor', direction: 'east' }, { x: 6, y: 3 });
       place(state, { type: 'subscriber' }, { x: 7, y: 3 });
 
       renderer.buildStatic(state);
@@ -95,6 +100,7 @@ describe('WorldRenderer', () => {
       const { renderer } = buildRenderer();
       const state = createStage1State();
       state.base = { min: { x: 2, y: 2 }, max: { x: 4, y: 4 } };
+      state.subscriber = createSubscriberBox();
 
       renderer.buildStatic(state);
 
@@ -110,24 +116,31 @@ describe('WorldRenderer', () => {
       expect(labelsIn(renderer.gridLayer)).not.toContain('subscriber');
     });
 
-    it('numbers every base cell in reading order, with the sell tile landing on its actual slot', () => {
+    it('labels a filled slot with the function it holds', () => {
       const { renderer } = buildRenderer();
       const state = createStage1State();
-      const base: GridRect = { min: { x: 2, y: 2 }, max: { x: 4, y: 4 } };
-      state.base = base;
-      addSink(state, { x: 3, y: 3 }); // dead center of the 3x3 rect
+      state.base = { min: { x: 2, y: 2 }, max: { x: 2, y: 2 } };
+      const box = createSubscriberBox();
+      box.functions.next = ['sell'];
+      state.subscriber = box;
 
       renderer.buildStatic(state);
 
-      const width = base.max.x - base.min.x + 1;
-      const height = base.max.y - base.min.y + 1;
-      const labels = labelsIn(renderer.gridLayer);
-      for (let n = 1; n <= width * height; n++) expect(labels).toContain(`${n}`);
+      expect(labelsIn(renderer.gridLayer)).toContain('sell');
+    });
 
-      const sink = Object.values(state.sinks)[0];
-      const row = sink.position.y - base.min.y;
-      const col = sink.position.x - base.min.x;
-      expect(row * width + col + 1).toBe(5); // dead center of the 3x3 base
+    it('shows a clickable "+" for the next-empty slot of each revealed column, and no others', () => {
+      const { renderer } = buildRenderer();
+      const state = createStage1State();
+      state.base = { min: { x: 2, y: 2 }, max: { x: 2, y: 2 } };
+      state.subscriber = createSubscriberBox(); // empty: row 0 of 'next' is its own "+"
+
+      renderer.buildStatic(state);
+
+      const pluses = labelsIn(renderer.gridLayer).filter((text) => text === '+');
+      // just the empty 'next' column's own slot — revealing further columns is a wall drag now,
+      // not a rendered affordance.
+      expect(pluses).toHaveLength(1);
     });
 
     it('shows a lettered packet icon and count for each material a mine yields', () => {
@@ -215,6 +228,146 @@ describe('WorldRenderer', () => {
       renderer.buildStatic(state);
 
       expect(renderer.entityLayer.children).toHaveLength(countBefore);
+    });
+  });
+
+  describe('subscription CTA', () => {
+    it('overlays a plug on the dangling pipe end and shows a "+" CTA on the cell it points into', () => {
+      const { renderer, textures } = buildRenderer();
+      const state = createStage1State();
+      state.economy.cash = 100;
+      addConveyor(state, { x: 2, y: 2 }, 'east');
+
+      renderer.buildStatic(state);
+
+      const plugSprite = renderer.entityLayer.children.find(
+        (c): c is Sprite => c instanceof Sprite && c.texture === textures.conveyorPlug,
+      );
+      expect(plugSprite).toBeDefined();
+      expect(labelsIn(renderer.gridLayer)).toContain('+');
+    });
+
+    it('shows "sub"/"unsub" on the entry conveyor once placed, refreshing on setSubscribed without a rebuild', () => {
+      const { renderer, textures } = buildRenderer();
+      const state = createStage1State();
+      state.base = { min: { x: 3, y: 2 }, max: { x: 3, y: 2 } };
+      state.subscriber = createSubscriberBox();
+      addConveyor(state, { x: 2, y: 2 }, 'east');
+
+      renderer.buildStatic(state);
+
+      const plugSprite = renderer.entityLayer.children.find(
+        (c): c is Sprite => c instanceof Sprite && c.texture === textures.conveyorPlug,
+      );
+      expect(plugSprite).toBeDefined();
+      expect(labelsIn(renderer.entityLayer)).toContain('sub');
+
+      renderer.setSubscribed(state, true);
+
+      expect(labelsIn(renderer.entityLayer)).toContain('unsub');
+      expect(labelsIn(renderer.entityLayer)).not.toContain('sub');
+    });
+
+    it('mounts an outlet socket on the hull wall, at the midpoint between the entry conveyor and the box interior', () => {
+      const { renderer } = buildRenderer();
+      const state = createStage1State();
+      state.base = { min: { x: 3, y: 2 }, max: { x: 3, y: 2 } };
+      state.subscriber = createSubscriberBox();
+      addConveyor(state, { x: 2, y: 2 }, 'east');
+
+      renderer.buildStatic(state);
+
+      const outsideCenter = cellCenter({ x: 2, y: 2 });
+      const insideCenter = cellCenter({ x: 3, y: 2 });
+      const expected = {
+        x: (outsideCenter.x + insideCenter.x) / 2,
+        y: (outsideCenter.y + insideCenter.y) / 2,
+      };
+      const socket = renderer.gridLayer.children.find(
+        (c): c is Graphics =>
+          c instanceof Graphics &&
+          Math.abs(c.position.x - expected.x) < 0.01 &&
+          Math.abs(c.position.y - expected.y) < 0.01,
+      );
+      expect(socket).toBeDefined();
+      expect(socket?.rotation).toBe(directionToRadians('east'));
+    });
+
+    it('renders no outlet socket before the Subscriber is placed', () => {
+      const { renderer } = buildRenderer();
+      const state = createStage1State();
+      state.economy.cash = 100;
+      addConveyor(state, { x: 2, y: 2 }, 'east');
+
+      renderer.buildStatic(state);
+
+      const dangleCenter = cellCenter({ x: 2, y: 2 });
+      const socket = renderer.gridLayer.children.find(
+        (c): c is Graphics =>
+          c instanceof Graphics &&
+          Math.abs(c.position.x - (dangleCenter.x + CELL_SIZE / 2)) < 0.01 &&
+          c.position.y === dangleCenter.y,
+      );
+      expect(socket).toBeUndefined();
+    });
+
+    it('swaps the plug to its "plugged" texture once subscribed, and back once not', () => {
+      const { renderer, textures } = buildRenderer();
+      const state = createStage1State();
+      state.base = { min: { x: 3, y: 2 }, max: { x: 3, y: 2 } };
+      state.subscriber = createSubscriberBox();
+      addConveyor(state, { x: 2, y: 2 }, 'east');
+      renderer.buildStatic(state);
+      const plugSprite = renderer.entityLayer.children.find(
+        (c): c is Sprite => c instanceof Sprite && c.texture === textures.conveyorPlug,
+      )!;
+      expect(plugSprite).toBeDefined();
+
+      renderer.setSubscribed(state, true);
+      expect(plugSprite.texture).toBe(textures.conveyorPlugPlugged);
+
+      renderer.setSubscribed(state, false);
+      expect(plugSprite.texture).toBe(textures.conveyorPlug);
+    });
+
+    it('advances the plug by exactly its own prong length once subscribed, and back once not', () => {
+      const { renderer, textures } = buildRenderer();
+      const state = createStage1State();
+      state.base = { min: { x: 3, y: 2 }, max: { x: 3, y: 2 } };
+      state.subscriber = createSubscriberBox();
+      addConveyor(state, { x: 2, y: 2 }, 'east');
+      renderer.buildStatic(state);
+      const plugSprite = renderer.entityLayer.children.find(
+        (c): c is Sprite => c instanceof Sprite && c.texture === textures.conveyorPlug,
+      )!;
+      const rest = cellCenter({ x: 2, y: 2 });
+      const plugged = { x: rest.x + PLUG_PRONG_LENGTH, y: rest.y };
+      expect(plugSprite.position.x).toBeCloseTo(rest.x);
+      expect(plugSprite.position.y).toBeCloseTo(rest.y);
+
+      renderer.setSubscribed(state, true);
+      expect(plugSprite.position.x).toBeCloseTo(plugged.x);
+      expect(plugSprite.position.y).toBeCloseTo(plugged.y);
+
+      renderer.setSubscribed(state, false);
+      expect(plugSprite.position.x).toBeCloseTo(rest.x);
+      expect(plugSprite.position.y).toBeCloseTo(rest.y);
+    });
+
+    it('never marks the pre-placement plug as "plugged", even if state.subscribed is somehow true', () => {
+      const { renderer, textures } = buildRenderer();
+      const state = createStage1State();
+      state.economy.cash = 100;
+      addConveyor(state, { x: 2, y: 2 }, 'east');
+
+      renderer.buildStatic(state);
+
+      const plugSprite = renderer.entityLayer.children.find(
+        (c): c is Sprite =>
+          c instanceof Sprite &&
+          (c.texture === textures.conveyorPlug || c.texture === textures.conveyorPlugPlugged),
+      );
+      expect(plugSprite?.texture).toBe(textures.conveyorPlug);
     });
   });
 
@@ -385,6 +538,7 @@ describe('WorldRenderer', () => {
         min: { x: 4, y: STAGE1_MINES[0].position.y - 1 },
         max: { x: 6, y: STAGE1_MINES[0].position.y + 1 },
       };
+      state.subscriber = createSubscriberBox();
       state.subscribed = false;
       const entryPos = { x: state.base.min.x - 1, y: STAGE1_MINES[0].position.y };
       addSource(state, { x: entryPos.x - 1, y: entryPos.y });

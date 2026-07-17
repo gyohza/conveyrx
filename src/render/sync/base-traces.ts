@@ -121,6 +121,17 @@ export function interiorTraceForCell(x: number, y: number, dir: Direction): Base
   };
 }
 
+const OPPOSITE: Record<Direction, Direction> = {
+  north: 'south',
+  south: 'north',
+  east: 'west',
+  west: 'east',
+};
+
+export function oppositeDirection(dir: Direction): Direction {
+  return OPPOSITE[dir];
+}
+
 function onRectEdge(rect: GridRect, x: number, y: number, dir: Direction): boolean {
   if (dir === 'north') return y === rect.min.y;
   if (dir === 'south') return y === rect.max.y;
@@ -133,13 +144,22 @@ function onRectEdge(rect: GridRect, x: number, y: number, dir: Direction): boole
  * boundary cell gets a full comb of pins (so the perimeter is never sparse), and every other side
  * gets a chance at a seeded interior stub for die-like texture. Purely a function of the rect, so
  * resizing the base only changes traces for cells whose boundary status actually changed.
+ *
+ * `exclude` skips the one boundary side the entry pipe's outlet is mounted on — the pins would
+ * otherwise clutter the socket instead of reading as a clean connection point.
  */
-export function generateBaseTraces(rect: GridRect): BaseTrace[] {
+export function generateBaseTraces(
+  rect: GridRect,
+  exclude?: { cell: GridPos; dir: Direction },
+): BaseTrace[] {
   const traces: BaseTrace[] = [];
   for (let y = rect.min.y; y <= rect.max.y; y++) {
     for (let x = rect.min.x; x <= rect.max.x; x++) {
       for (const dir of DIRECTIONS) {
         if (onRectEdge(rect, x, y, dir)) {
+          if (exclude && exclude.cell.x === x && exclude.cell.y === y && exclude.dir === dir) {
+            continue;
+          }
           traces.push(...boundaryPinsForCell(x, y, dir));
         } else {
           const trace = interiorTraceForCell(x, y, dir);

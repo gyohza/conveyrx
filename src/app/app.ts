@@ -1,6 +1,7 @@
 import { Component, OnInit, effect, inject } from '@angular/core';
 import { GameCanvasComponent } from './features/game-canvas/game-canvas.component';
 import { CoachMarkComponent } from './features/onboarding/coach-mark.component';
+import { FunctionPickerComponent } from './features/onboarding/function-picker.component';
 import { TutorialLogComponent } from './features/onboarding/tutorial-log.component';
 import { FooterComponent } from './features/hud/footer.component';
 import { StatusStripComponent } from './features/hud/status-strip.component';
@@ -16,6 +17,7 @@ import { UiStateService } from './core/services/ui-state.service';
   imports: [
     CoachMarkComponent,
     FooterComponent,
+    FunctionPickerComponent,
     GameCanvasComponent,
     StatusStripComponent,
     RxSidebarComponent,

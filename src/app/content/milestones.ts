@@ -1,6 +1,8 @@
+import { findBaseEntryConveyor } from '@sim/core/base';
 import { buildCost } from '@sim/core/editing';
 import { isSourceConnectedToBase } from '@sim/core/routing';
 import type { SimState } from '@sim/core/state';
+import { danglingConveyorTarget } from '@sim/core/subscriber';
 import type { GridPos, GridRect } from '@sim/core/types';
 import { everAffordable } from '@sim/content/economy';
 import type { ToolId } from '../core/services/build-tool.service';
@@ -66,6 +68,16 @@ function subscriberAnchor(): MilestoneAnchor {
   return { kind: 'gridRect', rect: ({ state }) => state.base };
 }
 
+/** The pre-placement "set up subscription" CTA cell — the empty cell a dangling pipe points into. */
+function subscriptionCtaAnchor(): MilestoneAnchor {
+  return { kind: 'grid', pos: ({ state }) => danglingConveyorTarget(state) };
+}
+
+/** The post-placement "plug in" / "pull plug" CTA cell — the conveyor feeding the base. */
+function entryConveyorAnchor(): MilestoneAnchor {
+  return { kind: 'grid', pos: ({ state }) => findBaseEntryConveyor(state)?.position ?? null };
+}
+
 const cashReadoutAnchor = domAnchor('[data-coachmark="cash-readout"]');
 
 export function isSourceConnectedToSubscriber(state: SimState): boolean {
@@ -128,22 +140,21 @@ export const MILESTONES: readonly MilestoneDef[] = [
     ephemeral: true,
   },
   {
-    id: 'select-subscriber-tool',
-    title: 'Pick the Subscriber',
-    body: 'Select subscribe — it places your .subscribe() endpoint.',
-    isTriggered: () => true,
-    anchor: domAnchor('[data-coachmark="tool-subscriber"]'),
-    autoCompleteWhen: ({ tool }) => tool === 'subscriber',
-    ephemeral: true,
-  },
-  {
     id: 'place-subscriber',
     title: 'Plug it in',
-    body: 'Lay a pipe out from your source, then drop the Subscriber onto its far end — it slots in without breaking the connection.',
-    isTriggered: ({ tool }) => tool === 'subscriber',
-    anchor: sourceAnchor(),
+    body: 'Lay a pipe out from your source, then click "set up subscription" at its far end.',
+    isTriggered: () => true,
+    anchor: subscriptionCtaAnchor(),
     autoCompleteWhen: ({ state }) => state.base !== null,
     spotlight: false,
+  },
+  {
+    id: 'add-sell-function',
+    title: 'Give it something to do',
+    body: 'Click the + to drop sell into it — packets need somewhere to go once they arrive.',
+    isTriggered: ({ state }) => state.base !== null,
+    anchor: subscriberAnchor(),
+    autoCompleteWhen: ({ state }) => (state.subscriber?.functions.next.length ?? 0) > 0,
   },
   {
     id: 'connect-source-to-subscriber',
@@ -157,9 +168,9 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'source-subscribed',
     title: 'Subscribe it',
-    body: 'Click the Subscriber to .subscribe() — nothing flows until you do.',
+    body: 'Click "sub" to .subscribe() — nothing flows until you do.',
     isTriggered: () => true,
-    anchor: subscriberAnchor(),
+    anchor: entryConveyorAnchor(),
     autoCompleteWhen: ({ state }) => state.subscribed,
   },
   {
@@ -187,9 +198,9 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'force-unsubscribe',
     title: 'Unsubscribe it',
-    body: 'Click the Subscriber again to unsubscribe and stop the drain.',
+    body: 'Click "unsub" to unsubscribe and stop the drain.',
     isTriggered: ({ state }) => hasDrainingExhaustedSource(state),
-    anchor: subscriberAnchor(),
+    anchor: entryConveyorAnchor(),
     autoCompleteWhen: ({ state, hasLeakedBefore }) =>
       hasLeakedBefore && !hasDrainingExhaustedSource(state),
   },
@@ -255,7 +266,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
 ];
 
 /**
- * Scripted steps whose instructions only make sense in order (e.g. "land it on the mine" is
+ * Scripted steps whose instructions only make sense in order (e.g. "land it on a source" is
  * meaningless if the source tool was never picked). None of a group's steps are persisted as seen
  * until its last id — the hallmark — completes, so a mid-group reload restarts the whole group
  * from its first step rather than stranding the player on a later step whose precondition (often
@@ -266,8 +277,8 @@ export const SETUP_GROUP = [
   'place-source',
   'configure-source',
   'select-conveyor-tool',
-  'select-subscriber-tool',
   'place-subscriber',
+  'add-sell-function',
   'connect-source-to-subscriber',
   'source-subscribed',
 ] as const;

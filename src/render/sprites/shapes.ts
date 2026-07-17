@@ -33,6 +33,8 @@ function drawArrow(g: Graphics, x: number, y: number, angle: number, color: numb
 
 const RAIL = { color: 0xb8860b, width: 4 };
 const ARROW_COLOR = 0x3f2d05;
+/** The plug is the pipe's own cut end, so it shares the rail's color rather than looking like a separate material. */
+const PLUG_COLOR = RAIL.color;
 
 /**
  * Pixi's `generateTexture` crops to each Graphics object's own bounds, then `anchor(0.5)` centers
@@ -55,6 +57,14 @@ export function drawConveyorTile(): Graphics {
   return g;
 }
 
+/** The same rail, cut off at the tile's own center — no arrow. Used for a dangling pipe's terminal segment, where a plug caps the cut end instead of the pipe continuing. */
+export function drawConveyorStubTile(): Graphics {
+  const g = new Graphics();
+  pinBounds(g);
+  g.moveTo(-24, 0).lineTo(0, 0).stroke(RAIL);
+  return g;
+}
+
 /**
  * Exported so the path can be asserted directly via `containsPoint` — testing through
  * {@link drawConveyorCurveTile} itself would just hit its invisible full-tile hit-area rect.
@@ -73,6 +83,70 @@ export function drawConveyorCurveTile(): Graphics {
   pinBounds(g);
   curveRailPath(g).stroke(RAIL);
   drawArrow(g, 0, 19, Math.PI / 2, ARROW_COLOR);
+  return g;
+}
+
+/** The same curve rail, with no arrow — the curved counterpart of {@link drawConveyorStubTile}. */
+export function drawConveyorCurveStubTile(): Graphics {
+  const g = new Graphics();
+  pinBounds(g);
+  curveRailPath(g).stroke(RAIL);
+  return g;
+}
+
+/**
+ * How far the prongs stick out past the plug's head — also how far `world-renderer.ts` advances
+ * the plug sprite toward the outlet once subscribed, so it visually seats by exactly its own
+ * prong length rather than jumping all the way to the wall.
+ */
+export const PLUG_PRONG_LENGTH = 9;
+
+function drawPlugBody(g: Graphics): void {
+  // The plug's head (the block a hand would grip)...
+  g.roundRect(-4, -9, 12, 18, 3).fill({ color: PLUG_COLOR });
+  // ...and its two prongs, flush against the head's own right edge, sticking out toward the outlet
+  // on the Subscriber's own wall (see world-renderer.ts's `drawOutlet`).
+  g.rect(8, -7, PLUG_PRONG_LENGTH, 4).fill({ color: PLUG_COLOR });
+  g.rect(8, 3, PLUG_PRONG_LENGTH, 4).fill({ color: PLUG_COLOR });
+}
+
+/** The universal power glyph — a broken ring with a vertical line through the gap. */
+function drawPowerSymbol(g: Graphics, cx: number, cy: number, color: number): void {
+  const r = 4.5;
+  const gapHalfAngle = Math.PI / 3.2;
+  const top = -Math.PI / 2;
+  g.arc(cx, cy, r, top + gapHalfAngle, top - gapHalfAngle + Math.PI * 2).stroke({
+    color,
+    width: 1.6,
+  });
+  g.moveTo(cx, cy - r - 1.5)
+    .lineTo(cx, cy - 1)
+    .stroke({ color, width: 1.6 });
+}
+
+const POWER_OFF_COLOR = 0x8a7550;
+const POWER_ON_COLOR = 0x4ade80;
+
+/**
+ * An outlet/plug glyph, facing east by convention — overlaid on the cut end of whichever conveyor
+ * tile's stub texture (straight or curved) is the "pipe terminal", then rotated to match that
+ * conveyor's own direction the same way its arrow normally would be. Its power symbol is dim while
+ * nothing is actually subscribed yet.
+ */
+export function drawConveyorPlugTile(): Graphics {
+  const g = new Graphics();
+  pinBounds(g);
+  drawPlugBody(g);
+  drawPowerSymbol(g, 1, 0, POWER_OFF_COLOR);
+  return g;
+}
+
+/** The same plug, but subscribed — its power symbol lights up instead of staying dim. */
+export function drawConveyorPlugPluggedTile(): Graphics {
+  const g = new Graphics();
+  pinBounds(g);
+  drawPlugBody(g);
+  drawPowerSymbol(g, 1, 0, POWER_ON_COLOR);
   return g;
 }
 
@@ -131,26 +205,6 @@ export function drawSourceTile(kind: SourceKind): Graphics {
     g.moveTo(-4.5, -8).lineTo(-9.5, -8).lineTo(-9.5, 8).lineTo(-4.5, 8).stroke(stroke);
     g.moveTo(4.5, -8).lineTo(9.5, -8).lineTo(9.5, 8).lineTo(4.5, 8).stroke(stroke);
   }
-  return g;
-}
-
-export function drawSinkTile(): Graphics {
-  const g = new Graphics();
-  drawBaseTile(g, 0xb45309, 0x92400e);
-
-  g.circle(0, 0, 15).fill({ color: 0xfbbf24 });
-  g.circle(0, 0, 15).stroke({ color: 0xfef3c7, width: 2 });
-  g.circle(0, 0, 10).stroke({ color: 0xfef3c7, width: 1.2, alpha: 0.55 });
-
-  const glyphStroke = { color: 0x78350f, width: 2.2 };
-  const S = 6;
-  g.moveTo(-S, -S).lineTo(S, -S).stroke(glyphStroke);
-  g.moveTo(S, -S).lineTo(-S, S).stroke(glyphStroke);
-  g.moveTo(-S, S).lineTo(S, S).stroke(glyphStroke);
-  g.moveTo(-S - 1.5, 0)
-    .lineTo(S + 1.5, 0)
-    .stroke(glyphStroke);
-
   return g;
 }
 
@@ -225,6 +279,71 @@ export function drawConveyorCurveGlow(): Graphics {
 
 export function drawCellHighlight(): Graphics {
   return new Graphics().roundRect(-23, -23, 46, 46, 6).fill({ color: 0xffffff });
+}
+
+/** Traces a rounded rect's boundary clockwise from the top-left straight edge, corners subdivided into short chords so a dash walk (see {@link drawDashedRoundedRect}) can treat the whole thing as one polyline. */
+function roundedRectOutline(width: number, height: number, radius: number): [number, number][] {
+  const w = width / 2;
+  const h = height / 2;
+  const r = radius;
+  const cornerSteps = 8;
+  const points: [number, number][] = [];
+  const addArc = (cx: number, cy: number, start: number, end: number) => {
+    for (let i = 0; i <= cornerSteps; i++) {
+      const t = start + ((end - start) * i) / cornerSteps;
+      points.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]);
+    }
+  };
+  points.push([-w + r, -h]);
+  points.push([w - r, -h]);
+  addArc(w - r, -h + r, -Math.PI / 2, 0);
+  points.push([w, h - r]);
+  addArc(w - r, h - r, 0, Math.PI / 2);
+  points.push([-w + r, h]);
+  addArc(-w + r, h - r, Math.PI / 2, Math.PI);
+  points.push([-w, -h + r]);
+  addArc(-w + r, -h + r, Math.PI, Math.PI * 1.5);
+  return points;
+}
+
+/**
+ * Pixi's stroke styles have no native dash pattern, so a dashed border is walked by hand: split
+ * a rounded rect's outline into short chords, then alternate drawing/skipping fixed-length
+ * stretches along them.
+ */
+export function drawDashedRoundedRect(
+  width: number,
+  height: number,
+  radius: number,
+  dash: number,
+  gap: number,
+  stroke: { color: number; width: number },
+): Graphics {
+  const g = new Graphics();
+  const points = roundedRectOutline(width, height, radius);
+  let drawing = true;
+  let remaining = dash;
+  for (let i = 0; i < points.length - 1; i++) {
+    let [cx, cy] = points[i];
+    const [nx, ny] = points[i + 1];
+    let segLen = Math.hypot(nx - cx, ny - cy);
+    while (segLen > 1e-6) {
+      const step = Math.min(remaining, segLen);
+      const ratio = step / segLen;
+      const ex = cx + (nx - cx) * ratio;
+      const ey = cy + (ny - cy) * ratio;
+      if (drawing) g.moveTo(cx, cy).lineTo(ex, ey).stroke(stroke);
+      cx = ex;
+      cy = ey;
+      segLen -= step;
+      remaining -= step;
+      if (remaining <= 1e-6) {
+        drawing = !drawing;
+        remaining = drawing ? dash : gap;
+      }
+    }
+  }
+  return g;
 }
 
 export function drawOmnidirectionalGhost(): Graphics {

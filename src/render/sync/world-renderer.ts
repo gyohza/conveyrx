@@ -4,17 +4,26 @@ import { MATERIALS, countMaterials } from '@sim/content/materials';
 import type { MaterialId } from '@sim/content/materials';
 import { RECIPES } from '@sim/content/recipes';
 import { TICK_MS } from '@sim/content/timing';
+import { SUBSCRIBER_COST } from '@sim/content/economy';
 import type { SourceKind } from '@sim/content/source-kinds';
-import type { MachineEntity, MachineKind, SourceEntity } from '@sim/core/entities';
+import { findBaseEntryConveyor } from '@sim/core/base';
+import type { ConveyorEntity, MachineEntity, MachineKind, SourceEntity } from '@sim/core/entities';
 import type { SimEvent } from '@sim/core/events';
 import { findEntityAt } from '@sim/core/grid';
 import { conveyorLanes, isBasePowered, machinePorts, poweredConveyors } from '@sim/core/routing';
 import type { SimState } from '@sim/core/state';
-import { directionToRadians } from '@sim/core/types';
+import {
+  SUBSCRIBER_COLUMNS,
+  danglingConveyor,
+  danglingConveyorTarget,
+  subscriberSlotState,
+} from '@sim/core/subscriber';
+import type { SubscriberBox, SubscriberColumn, SubscriberSlotState } from '@sim/core/subscriber';
+import { directionToRadians, translate } from '@sim/core/types';
 import type { Direction, EntityId, GridPos, GridRect, PacketId } from '@sim/core/types';
 import type { GameTextures } from '../sprites/game-textures';
-import { CELL_SIZE } from '../sprites/shapes';
-import { generateBaseTraces, TRACE_SUBDIVISIONS } from './base-traces';
+import { CELL_SIZE, PLUG_PRONG_LENGTH, drawDashedRoundedRect } from '../sprites/shapes';
+import { generateBaseTraces, oppositeDirection, TRACE_SUBDIVISIONS } from './base-traces';
 
 export { CELL_SIZE, TICK_MS };
 
@@ -22,7 +31,7 @@ export type Preview =
   | {
       kind: 'build';
       pos: GridPos;
-      tool: 'conveyor' | SourceKind | 'subscriber' | MachineKind;
+      tool: 'conveyor' | SourceKind | MachineKind;
       direction: Direction;
       omnidirectional?: boolean;
       valid: boolean;
@@ -52,12 +61,21 @@ const COUNTER_COLOR = 0xbfdbfe;
 const COUNTER_EMPTY_COLOR = 0xef4444;
 const COUNTER_BLINK_MS = 400;
 
+/** Dark blue reads clearly against the grid's mid-gray ground; the green this replaced didn't. */
+const CTA_COLOR = 0x1e3a8a;
+
 const HULL_FLOOR = 0xdbe3ea;
 const HULL_WALL = 0xc7d2de;
 const HULL_SEAM = 0xaab6c4;
 const BUS_COLOR = 0x38bdf8;
 const BUS_PAD_COLOR = 0xa5f3fc;
-const SLOT_NUM_COLOR = 0x1f2937;
+
+/** Green/red/blue for next/error/complete — the RxJS `subscribe(onNext, onError, onComplete)` triad. */
+const COLUMN_TINT: Record<SubscriberColumn, number> = {
+  next: 0x22c55e,
+  error: 0xef4444,
+  complete: 0x3b82f6,
+};
 
 const LANE_COLORS = [
   0x22d3ee, 0xf472b6, 0x60a5fa, 0x4ade80, 0xa78bfa, 0xfb923c, 0x2dd4bf, 0xf87171,
@@ -120,6 +138,7 @@ function makeLabel(text: string, size: number, color: number, bold = false): Tex
       fill: color,
       fontWeight: bold ? '700' : '600',
       padding: 4,
+      align: 'center',
     },
   });
   label.anchor.set(0.5);
@@ -223,6 +242,12 @@ export class WorldRenderer {
   private readonly sourceCounters = new Map<EntityId, { label: Text; remaining: number }>();
   private readonly conveyorGlowSprites = new Map<EntityId, Sprite>();
   private baseGlow: Graphics | null = null;
+  private subscriptionCtaLabel: Text | null = null;
+  private subscriptionPlugSprite: Sprite | null = null;
+  private subscriptionPlugPositions: {
+    rest: { x: number; y: number };
+    plugged: { x: number; y: number };
+  } | null = null;
   private gridBoundsMask: Graphics | null = null;
   private blinkClock = 0;
 
@@ -262,20 +287,33 @@ export class WorldRenderer {
 
     this.gridLayer.addChild(this.drawGridBackground(state));
     this.baseGlow = null;
-    if (state.base) {
-      this.drawBaseLayer(state.base);
-      this.drawBaseSlotNumbers(state.base);
+    this.subscriptionPlugSprite = null;
+    this.subscriptionPlugPositions = null;
+    const terminalConveyor = state.base ? findBaseEntryConveyor(state) : danglingConveyor(state);
+    if (state.base && state.subscriber) {
+      const traceExclude = terminalConveyor
+        ? {
+            cell: translate(terminalConveyor.position, terminalConveyor.direction),
+            dir: oppositeDirection(terminalConveyor.direction),
+          }
+        : undefined;
+      this.drawBaseLayer(state.base, traceExclude);
+      this.drawSubscriberColumns(state.base, state.subscriber);
+      if (terminalConveyor) this.drawOutlet(terminalConveyor);
     }
 
     const lanes = conveyorLanes(state);
     for (const conveyor of Object.values(state.conveyors)) {
       const { inSide } = machinePorts(state, conveyor.position);
       const curve = pickConveyorCurve(inSide, conveyor.direction);
+      const isTerminal = terminalConveyor?.id === conveyor.id;
       if (curve) {
-        const sprite = this.addTile(this.textures.conveyorCurve, conveyor.position, curve.rotation);
+        const texture = isTerminal ? this.textures.conveyorCurveStub : this.textures.conveyorCurve;
+        const sprite = this.addTile(texture, conveyor.position, curve.rotation);
         sprite.scale.x = curve.flip ? -1 : 1;
       } else {
-        this.addTile(this.textures.conveyor, conveyor.position, conveyor.direction);
+        const texture = isTerminal ? this.textures.conveyorStub : this.textures.conveyor;
+        this.addTile(texture, conveyor.position, conveyor.direction);
       }
 
       const glow = new Sprite(curve ? this.textures.conveyorCurveGlow : this.textures.conveyorGlow);
@@ -288,7 +326,29 @@ export class WorldRenderer {
       glow.alpha = 0;
       this.glowLayer.addChild(glow);
       this.conveyorGlowSprites.set(conveyor.id, glow);
+
+      if (isTerminal) {
+        const inside = cellCenter(translate(conveyor.position, conveyor.direction));
+        const unit = { x: (inside.x - center.x) / CELL_SIZE, y: (inside.y - center.y) / CELL_SIZE };
+        const plugged = {
+          x: center.x + unit.x * PLUG_PRONG_LENGTH,
+          y: center.y + unit.y * PLUG_PRONG_LENGTH,
+        };
+        const plugSprite = this.addPlugOverlay(
+          conveyor,
+          curve,
+          center,
+          plugged,
+          state.base !== null && state.subscribed,
+        );
+        if (state.base !== null) {
+          this.subscriptionPlugSprite = plugSprite;
+          this.subscriptionPlugPositions = { rest: center, plugged };
+        }
+      }
     }
+
+    this.drawSubscriptionCta(state);
     for (const source of Object.values(state.sources)) {
       const { outSide } = machinePorts(state, source.position);
       const sprite = this.addTile(
@@ -329,6 +389,16 @@ export class WorldRenderer {
       if (source) this.updateSourceCounter(sourceId, source.sequence.length - source.cursor);
     }
     this.updateGlowPower(state);
+    this.updateSubscriptionCtaLabel(subscribed);
+    if (this.subscriptionPlugSprite) {
+      this.subscriptionPlugSprite.texture = subscribed
+        ? this.textures.conveyorPlugPlugged
+        : this.textures.conveyorPlug;
+      const pos = subscribed
+        ? this.subscriptionPlugPositions?.plugged
+        : this.subscriptionPlugPositions?.rest;
+      if (pos) this.subscriptionPlugSprite.position.set(pos.x, pos.y);
+    }
   }
 
   private updateGlowPower(state: SimState): void {
@@ -482,12 +552,24 @@ export class WorldRenderer {
     return g;
   }
 
-  private drawBaseLayer(rect: GridRect): void {
+  /** Shared pixel geometry for the hull's outer wall — reused by anything drawn inside it, so it lines up with the wall's actual footprint instead of guessing at it separately. */
+  private hullGeometry(rect: GridRect): {
+    x0: number;
+    y0: number;
+    width: number;
+    height: number;
+    radius: number;
+  } {
     const x0 = rect.min.x * CELL_SIZE;
     const y0 = rect.min.y * CELL_SIZE;
     const width = (rect.max.x - rect.min.x + 1) * CELL_SIZE;
     const height = (rect.max.y - rect.min.y + 1) * CELL_SIZE;
     const radius = Math.min(26, width / 2 - 6, height / 2 - 6);
+    return { x0, y0, width, height, radius };
+  }
+
+  private drawBaseLayer(rect: GridRect, traceExclude?: { cell: GridPos; dir: Direction }): void {
+    const { x0, y0, width, height, radius } = this.hullGeometry(rect);
 
     // The halo and the pins that poke into the buffer ring can reach past the play field's edge
     // when the base sits flush against it — clip both to the grid bounds (reusing the same mask
@@ -514,7 +596,7 @@ export class WorldRenderer {
     });
 
     const pxPerSub = CELL_SIZE / TRACE_SUBDIVISIONS;
-    for (const trace of generateBaseTraces(rect)) {
+    for (const trace of generateBaseTraces(rect, traceExclude)) {
       const [start, ...rest] = trace.points;
       g.moveTo(start.x * pxPerSub, start.y * pxPerSub);
       for (const point of rest) g.lineTo(point.x * pxPerSub, point.y * pxPerSub);
@@ -551,12 +633,28 @@ export class WorldRenderer {
     this.gridLayer.addChild(label);
   }
 
-  private ghostTexture(
-    tool: 'conveyor' | SourceKind | 'subscriber' | MachineKind,
-  ): GameTextures['conveyor'] {
+  /**
+   * A dark receptacle set into the hull wall, exactly where the entry conveyor's cut cable meets
+   * it — the socket the plug (see `addPlugOverlay`) visually seats into, whether or not a
+   * subscription is actually active. Positioned at the wall line itself (the midpoint between the
+   * entry conveyor's own cell and the first cell inside the box), so it reads as mounted on the
+   * wall rather than floating in the buffer ring.
+   */
+  private drawOutlet(entry: ConveyorEntity): void {
+    const outside = cellCenter(entry.position);
+    const inside = cellCenter(translate(entry.position, entry.direction));
+    const socket = new Graphics();
+    socket.roundRect(-6, -10, 12, 20, 2).fill({ color: HULL_WALL });
+    socket.rect(-5, -7, 8, 4).fill({ color: HULL_SEAM });
+    socket.rect(-5, 3, 8, 4).fill({ color: HULL_SEAM });
+    socket.position.set((outside.x + inside.x) / 2, (outside.y + inside.y) / 2);
+    socket.rotation = directionToRadians(entry.direction);
+    this.gridLayer.addChild(socket);
+  }
+
+  private ghostTexture(tool: 'conveyor' | SourceKind | MachineKind): GameTextures['conveyor'] {
     if (tool === 'conveyor') return this.textures.conveyor;
     if (tool === 'of' || tool === 'from') return this.textures.source[tool];
-    if (tool === 'subscriber') return this.textures.sink;
     return this.textures.machine[tool];
   }
 
@@ -594,19 +692,140 @@ export class WorldRenderer {
     counter.label.text = String(remaining);
   }
 
-  private drawBaseSlotNumbers(rect: GridRect): void {
-    let n = 1;
-    for (let y = rect.min.y; y <= rect.max.y; y++) {
-      for (let x = rect.min.x; x <= rect.max.x; x++) {
-        this.addSlotNumber(n, { x, y });
-        n++;
-      }
-    }
+  /**
+   * Caps the "pipe terminal" conveyor's cut-short cable (its stub texture, no arrow) with a
+   * plug/outlet glyph, same rotation. Unplugged, it rests at the stub tile's own center, dangling
+   * short of the wall; once actually subscribed it advances by exactly its own prong length (see
+   * `PLUG_PRONG_LENGTH`) instead of just recoloring in place. Returns the sprite so the caller can
+   * keep it live-updatable.
+   */
+  private addPlugOverlay(
+    conveyor: ConveyorEntity,
+    curve: CurveOrientation | undefined,
+    rest: { x: number; y: number },
+    pluggedPos: { x: number; y: number },
+    plugged: boolean,
+  ): Sprite {
+    const plug = new Sprite(
+      plugged ? this.textures.conveyorPlugPlugged : this.textures.conveyorPlug,
+    );
+    plug.anchor.set(0.5);
+    const pos = plugged ? pluggedPos : rest;
+    plug.position.set(pos.x, pos.y);
+    plug.rotation = directionToRadians(curve ? curve.rotation : conveyor.direction);
+    if (curve) plug.scale.x = curve.flip ? -1 : 1;
+    this.entityLayer.addChild(plug);
+    return plug;
   }
 
-  private addSlotNumber(n: number, pos: GridPos): void {
+  /**
+   * The subscription CTA: "+ set up subscription" on the empty cell a dangling pipe points into,
+   * pre-placement, or "sub" / "unsub" on the base's entry conveyor once the Subscriber exists.
+   * Called unconditionally (unlike the box itself), since the pre-placement CTA has to render
+   * before either the base or the Subscriber exist.
+   */
+  private drawSubscriptionCta(state: SimState): void {
+    this.subscriptionCtaLabel = null;
+    if (state.base === null) {
+      const pos = danglingConveyorTarget(state);
+      if (!pos) return;
+      const affordable = state.economy.cash >= SUBSCRIBER_COST;
+      const alpha = affordable ? 1 : 0.55;
+      const center = cellCenter(pos);
+      const border = drawDashedRoundedRect(CELL_SIZE - 6, CELL_SIZE - 6, 8, 4, 3, {
+        color: CTA_COLOR,
+        width: 1.5,
+      });
+      border.alpha = alpha;
+      border.position.set(center.x, center.y);
+      this.gridLayer.addChild(border);
+      const plus = makeLabel('+', 16, CTA_COLOR, true);
+      plus.alpha = alpha;
+      plus.position.set(center.x, center.y - 8);
+      this.gridLayer.addChild(plus);
+      const caption = makeLabel('set up\nsubscription', 6, CTA_COLOR, true);
+      caption.alpha = alpha;
+      caption.position.set(center.x, center.y + 12);
+      this.gridLayer.addChild(caption);
+      return;
+    }
+    const entry = findBaseEntryConveyor(state);
+    if (!entry) return;
+    const center = cellCenter(entry.position);
+    const label = makeLabel('', 10, 0xffffff, true);
+    label.position.set(center.x, center.y + 15);
+    this.entityLayer.addChild(label);
+    this.subscriptionCtaLabel = label;
+    this.updateSubscriptionCtaLabel(state.subscribed);
+  }
+
+  /** Refreshes the "sub"/"unsub" CTA in place — subscribing fires no layout change, so no rebuild. */
+  private updateSubscriptionCtaLabel(subscribed: boolean): void {
+    const label = this.subscriptionCtaLabel;
+    if (!label) return;
+    label.text = subscribed ? 'unsub' : 'sub';
+    label.style.fill = subscribed ? 0xef4444 : 0x3b82f6;
+  }
+
+  /**
+   * Colors every revealed column's cells (green/red/blue for next/error/complete), stamping a
+   * function's name into each filled slot and a clickable "+" into each column's own next-empty
+   * one. Revealing further columns, or growing the box taller, is a wall-drag gesture on the
+   * box's own border (see pixi-app.ts) rather than anything drawn here.
+   */
+  private drawSubscriberColumns(rect: GridRect, box: SubscriberBox): void {
+    const displayedColumns = SUBSCRIBER_COLUMNS.filter((c) => box.revealedColumns.includes(c));
+    const height = rect.max.y - rect.min.y + 1;
+
+    // Each cell's color wash is a plain square, which would poke past the hull's rounded corners
+    // at the box's own edges — clip the whole set to the wall's inner face instead of the wall's
+    // own outer path (the wall stroke straddles that path, so its visible inner edge sits a bit
+    // further in).
+    const { x0, y0, width: hullWidth, height: hullHeight, radius } = this.hullGeometry(rect);
+    const wallHalfWidth = 3;
+    const washMask = new Graphics()
+      .roundRect(
+        x0 + wallHalfWidth,
+        y0 + wallHalfWidth,
+        hullWidth - wallHalfWidth * 2,
+        hullHeight - wallHalfWidth * 2,
+        Math.max(radius - wallHalfWidth, 2),
+      )
+      .fill({ color: 0xffffff, alpha: 0 });
+    this.gridLayer.addChild(washMask);
+    const washLayer = new Container();
+    washLayer.mask = washMask;
+    this.gridLayer.addChild(washLayer);
+
+    displayedColumns.forEach((column, columnIndex) => {
+      const x = rect.min.x + columnIndex;
+      for (let row = 0; row < height; row++) {
+        this.drawSubscriberSlot(
+          washLayer,
+          column,
+          { x, y: rect.min.y + row },
+          subscriberSlotState(box, column, row),
+        );
+      }
+    });
+  }
+
+  private drawSubscriberSlot(
+    washLayer: Container,
+    column: SubscriberColumn,
+    pos: GridPos,
+    slot: SubscriberSlotState,
+  ): void {
+    if (slot === 'blank') return;
+    const tint = COLUMN_TINT[column];
     const center = cellCenter(pos);
-    const label = makeLabel(`${n}`, 12, SLOT_NUM_COLOR, true);
+    const wash = new Graphics();
+    wash
+      .rect(pos.x * CELL_SIZE, pos.y * CELL_SIZE, CELL_SIZE, CELL_SIZE)
+      .fill({ color: tint, alpha: 0.22 });
+    washLayer.addChild(wash);
+    const label =
+      slot === 'filled' ? makeLabel('sell', 10, 0x0f172a, true) : makeLabel('+', 18, tint, true);
     label.position.set(center.x, center.y);
     this.gridLayer.addChild(label);
   }

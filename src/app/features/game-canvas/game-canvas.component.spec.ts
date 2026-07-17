@@ -39,7 +39,6 @@ function buildFakeApp() {
         take: 'data:take',
         of: 'data:of',
         from: 'data:from',
-        subscriber: 'data:subscriber',
       }),
       setInteractionHandlers: vi.fn((h: InteractionHandlers) => (handlers.current = h)),
       gridCellRect: vi.fn().mockReturnValue(null),
@@ -104,7 +103,6 @@ describe('GameCanvasComponent', () => {
       take: 'data:take',
       of: 'data:of',
       from: 'data:from',
-      subscriber: 'data:subscriber',
     });
   });
 
@@ -191,31 +189,90 @@ describe('GameCanvasComponent', () => {
     expect(tools.selectedCell()).toBeNull();
   });
 
-  it('toggles the subscription when the Subscriber is clicked with no tool selected', async () => {
+  it('toggles the subscription when a filled slot is clicked with no tool selected', async () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
     engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
-    engine.place({ type: 'conveyor', direction: 'east' }, { x: 5, y: 2 });
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
+    engine.addSubscriberFunction('next', 'sell');
     completeOnboardingSetup();
 
-    handlers.current!.onSubscriberClick();
+    handlers.current!.onSubscriberClick({ x: 5, y: 2 });
 
     expect(engine.state().subscribed).toBe(true);
   });
 
-  it('refuses to subscribe when the Subscriber is clicked before it is wired to the source, during onboarding', async () => {
+  it('refuses to subscribe when a filled slot is clicked before it is wired to the source, during onboarding', async () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
     engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
-    engine.place({ type: 'conveyor', direction: 'east' }, { x: 5, y: 2 });
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 }); // placed, but disconnected from the source
+    engine.addSubscriberFunction('next', 'sell');
 
-    handlers.current!.onSubscriberClick();
+    handlers.current!.onSubscriberClick({ x: 5, y: 2 });
 
     expect(engine.state().subscribed).toBe(false);
+  });
+
+  it('opens the function picker when an empty "+" slot is clicked', async () => {
+    const { handlers } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+    const ui = TestBed.inject(UiStateService);
+    engine.state().economy.cash = 100;
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
+    engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
+
+    handlers.current!.onSubscriberClick({ x: 5, y: 2 });
+
+    expect(ui.functionPicker()).toEqual({ column: 'next', pos: { x: 5, y: 2 } });
+  });
+
+  it('reveals the next column when the east wall is dragged outward', async () => {
+    const { handlers } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 100;
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
+    engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
+
+    handlers.current!.onSubscriberEdgeDrag('east', 1);
+
+    expect(engine.state().subscriber?.revealedColumns).toEqual(['next', 'error']);
+  });
+
+  it('does nothing when the east wall is dragged inward (no "un-reveal" gesture)', async () => {
+    const { handlers } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 100;
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
+    engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
+
+    handlers.current!.onSubscriberEdgeDrag('east', -1);
+
+    expect(engine.state().subscriber?.revealedColumns).toEqual(['next']);
+  });
+
+  it('grows the box south when the south wall is dragged, and north when the north wall is', async () => {
+    const { handlers } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 100;
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
+    engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
+    const startMaxY = engine.state().base!.max.y;
+    const startMinY = engine.state().base!.min.y;
+
+    handlers.current!.onSubscriberEdgeDrag('south', 1);
+    expect(engine.state().base?.max.y).toBe(startMaxY + 1);
+
+    handlers.current!.onSubscriberEdgeDrag('north', -1);
+    expect(engine.state().base?.min.y).toBe(startMinY - 1);
   });
 
   it('erases the source instead of toggling it, when clicked with the erase tool active', async () => {

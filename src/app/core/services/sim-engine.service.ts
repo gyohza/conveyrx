@@ -1,8 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import { tick as tickSim } from '@sim/core/tick';
-import { stepBaseEdge } from '@sim/core/base';
-import type { BaseEdge } from '@sim/core/base';
 import {
   canPlace,
   clearAll,
@@ -21,10 +19,23 @@ import type {
   ReconfigureSourceResult,
 } from '@sim/core/editing';
 import type { MaterialId } from '@sim/content/materials';
+import { stepBaseEdge } from '@sim/core/base';
 import { findEntityAt } from '@sim/core/grid';
 import type { SimEvent } from '@sim/core/events';
 import type { SimState } from '@sim/core/state';
 import type { Direction, GridPos } from '@sim/core/types';
+import {
+  addSubscriberFunction,
+  isSubscriberRegion,
+  nextRevealableColumn,
+  revealSubscriberColumn,
+  subscriberSlotInfo,
+} from '@sim/core/subscriber';
+import type {
+  SubscriberColumn,
+  SubscriberFunctionKind,
+  SubscriberSlotInfo,
+} from '@sim/core/subscriber';
 import { toggleSubscribe } from '@sim/core/subscription';
 import { createStage1State } from '@sim/content/stage1-layout';
 import { loadGame, saveGame } from './game-save';
@@ -107,16 +118,41 @@ export class SimEngineService {
     return changed;
   }
 
-  resizeBaseEdge(edge: BaseEdge, direction: 1 | -1): boolean {
+  addSubscriberFunction(column: SubscriberColumn, kind: SubscriberFunctionKind): boolean {
     const state = this.stateSignal();
     const before = structuredClone(state);
-    const moved = stepBaseEdge(state, edge, direction);
-    if (moved) {
+    const added = addSubscriberFunction(state, column, kind);
+    if (added) {
       this.pushUndo(before);
       this.publish(state);
       this.layoutChanged.next();
     }
-    return moved;
+    return added;
+  }
+
+  revealSubscriberColumn(column: SubscriberColumn): boolean {
+    const state = this.stateSignal();
+    const before = structuredClone(state);
+    const revealed = revealSubscriberColumn(state, column);
+    if (revealed) {
+      this.pushUndo(before);
+      this.publish(state);
+      this.layoutChanged.next();
+    }
+    return revealed;
+  }
+
+  /** Drags the Subscriber box's north or south wall one cell — the box's height is otherwise fixed. */
+  growSubscriberBox(edge: 'north' | 'south', direction: 1 | -1): boolean {
+    const state = this.stateSignal();
+    const before = structuredClone(state);
+    const grown = stepBaseEdge(state, edge, direction);
+    if (grown) {
+      this.pushUndo(before);
+      this.publish(state);
+      this.layoutChanged.next();
+    }
+    return grown;
   }
 
   erase(pos: GridPos): EraseResult {
@@ -206,6 +242,22 @@ export class SimEngineService {
   canErase(pos: GridPos): boolean {
     const target = findEntityAt(this.stateSignal(), pos);
     return target !== undefined && target.kind !== 'sink';
+  }
+
+  isSubscriberRegion(pos: GridPos): boolean {
+    return isSubscriberRegion(this.stateSignal(), pos);
+  }
+
+  subscriberSlotInfo(pos: GridPos): SubscriberSlotInfo | null {
+    const state = this.stateSignal();
+    return state.subscriber && state.base
+      ? subscriberSlotInfo(state.subscriber, state.base, pos)
+      : null;
+  }
+
+  nextRevealableColumn(): SubscriberColumn | null {
+    const box = this.stateSignal().subscriber;
+    return box ? nextRevealableColumn(box) : null;
   }
 
   private publish(state: SimState): void {

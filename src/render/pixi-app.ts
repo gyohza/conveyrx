@@ -1,7 +1,5 @@
 import { Application, Container, Graphics } from 'pixi.js';
 import type { FederatedPointerEvent } from 'pixi.js';
-import { isInsideBase } from '@sim/core/base';
-import type { BaseEdge } from '@sim/core/base';
 import type { MachineKind } from '@sim/core/entities';
 import type { SourceKind } from '@sim/content/source-kinds';
 import type { Direction, EntityId, GridRect } from '@sim/core/types';
@@ -9,9 +7,12 @@ import type { SimEvent } from '@sim/core/events';
 import type { SimState } from '@sim/core/state';
 import type { GridPos } from '@sim/core/types';
 import { warmGameTextures } from './sprites/game-textures';
-import { drawConveyorTile, drawMachineTile, drawSinkTile, drawSourceTile } from './sprites/shapes';
+import { drawConveyorTile, drawMachineTile, drawSourceTile } from './sprites/shapes';
 import { CELL_SIZE, WorldRenderer } from './sync/world-renderer';
 import type { Preview } from './sync/world-renderer';
+
+/** The Subscriber box only grows this way — east reveals the next column, north/south add height. */
+export type SubscriberBoxEdge = 'east' | 'north' | 'south';
 
 export interface InteractionHandlers {
   onHover(pos: GridPos | null): void;
@@ -24,10 +25,12 @@ export interface InteractionHandlers {
   onPaintEnd(): void;
   /** Fires instead of `onPaint` when the press lands on a source tile, so dragging across it can't toggle it. */
   onSourceClick(sourceId: EntityId): void;
-  /** Fires instead of `onPaint` when the press lands inside the placed Subscriber's base rect. */
-  onSubscriberClick(): void;
-  /** Fires once per grid-line the pointer crosses while dragging a base wall, instead of `onPaint`. */
-  onBaseEdgeDrag(edge: BaseEdge, direction: 1 | -1): void;
+  /** Fires instead of `onPaint` for any press inside {@link isSubscriberRegion} — the placed Subscriber's box, or either subscription CTA. */
+  onSubscriberClick(pos: GridPos): void;
+  /** Fires once per grid-line the pointer crosses while dragging one of the box's walls, instead of `onPaint`. */
+  onSubscriberEdgeDrag(edge: SubscriberBoxEdge, direction: 1 | -1): void;
+  /** Whether `pos` belongs to the Subscriber (box cell or either CTA), so it skips the normal build/paint flow the same way a source tile does. */
+  isSubscriberRegion(pos: GridPos): boolean;
   isClickable(pos: GridPos): boolean;
   /**
    * A spotlighted onboarding coach-mark darkens everything outside its anchor. The darkened
@@ -41,8 +44,8 @@ export interface InteractionHandlers {
 
 const WALL_HIT_TOLERANCE = 8;
 
-function edgeAxis(edge: BaseEdge): 'x' | 'y' {
-  return edge === 'east' || edge === 'west' ? 'x' : 'y';
+function edgeAxis(edge: SubscriberBoxEdge): 'x' | 'y' {
+  return edge === 'east' ? 'x' : 'y';
 }
 
 function directionBetween(from: GridPos, to: GridPos): Direction | null {
@@ -61,7 +64,7 @@ export class PixiGameApp {
   private painting = false;
   private lastPaintedCell: GridPos | null = null;
   private lastHoveredCell: GridPos | null = null;
-  private resizingEdge: BaseEdge | null = null;
+  private resizingEdge: SubscriberBoxEdge | null = null;
   private readonly backdrop = new Graphics();
   private resizeObserver: ResizeObserver | null = null;
 
@@ -160,9 +163,7 @@ export class PixiGameApp {
     this.updateCursor(this.lastHoveredCell, null);
   }
 
-  async extractThumbnails(): Promise<
-    Record<MachineKind | 'conveyor' | SourceKind | 'subscriber', string>
-  > {
+  async extractThumbnails(): Promise<Record<MachineKind | 'conveyor' | SourceKind, string>> {
     const extract = async (draw: () => Graphics, clearColor?: string) => {
       const g = draw();
       const dataUrl = await this.app.renderer.extract.base64(
@@ -171,16 +172,15 @@ export class PixiGameApp {
       g.destroy();
       return dataUrl;
     };
-    const [conveyor, map, filter, take, of, from, subscriber] = await Promise.all([
+    const [conveyor, map, filter, take, of, from] = await Promise.all([
       extract(drawConveyorTile, '#76767c'),
       extract(() => drawMachineTile('map')),
       extract(() => drawMachineTile('filter')),
       extract(() => drawMachineTile('take')),
       extract(() => drawSourceTile('of')),
       extract(() => drawSourceTile('from')),
-      extract(drawSinkTile),
     ]);
-    return { conveyor, map, filter, take, of, from, subscriber };
+    return { conveyor, map, filter, take, of, from };
   }
 
   destroy(): void {
@@ -271,19 +271,22 @@ export class PixiGameApp {
     return inside ? pos : null;
   }
 
-  /** Hit-tests a raw pixel point against the base's four wall lines (not cells), with a small tolerance for grabbing. */
-  private hitWall(point: { x: number; y: number }): BaseEdge | null {
+  /**
+   * Hit-tests a raw pixel point against the Subscriber box's east/north/south wall lines (not
+   * cells), with a small tolerance for grabbing. The west wall isn't draggable — columns always
+   * anchor to the box's fixed west edge, so growing that way has no meaning in the current model.
+   */
+  private hitWall(point: { x: number; y: number }): SubscriberBoxEdge | null {
     const rect = this.baseRect;
     if (!rect) return null;
-    const westX = rect.min.x * CELL_SIZE;
     const eastX = (rect.max.x + 1) * CELL_SIZE;
     const northY = rect.min.y * CELL_SIZE;
     const southY = (rect.max.y + 1) * CELL_SIZE;
+    const westX = rect.min.x * CELL_SIZE;
     const withinVerticalSpan =
       point.y >= northY - WALL_HIT_TOLERANCE && point.y <= southY + WALL_HIT_TOLERANCE;
     const withinHorizontalSpan =
       point.x >= westX - WALL_HIT_TOLERANCE && point.x <= eastX + WALL_HIT_TOLERANCE;
-    if (withinVerticalSpan && Math.abs(point.x - westX) <= WALL_HIT_TOLERANCE) return 'west';
     if (withinVerticalSpan && Math.abs(point.x - eastX) <= WALL_HIT_TOLERANCE) return 'east';
     if (withinHorizontalSpan && Math.abs(point.y - northY) <= WALL_HIT_TOLERANCE) return 'north';
     if (withinHorizontalSpan && Math.abs(point.y - southY) <= WALL_HIT_TOLERANCE) return 'south';
@@ -306,7 +309,7 @@ export class PixiGameApp {
       if (!rect) return;
       const current = isMax ? rect.max[axis] : rect.min[axis];
       if (current === target) return;
-      this.handlers?.onBaseEdgeDrag(edge, target > current ? 1 : -1);
+      this.handlers?.onSubscriberEdgeDrag(edge, target > current ? 1 : -1);
       const rectAfter = this.baseRect;
       if (!rectAfter) return;
       const after = isMax ? rectAfter.max[axis] : rectAfter.min[axis];
@@ -346,8 +349,8 @@ export class PixiGameApp {
           this.handlers?.onSourceClick(sourceId);
           return; // never enters the paint-drag flow, so dragging over it can't toggle it
         }
-        if (isInsideBase(this.baseRect, pos)) {
-          this.handlers?.onSubscriberClick();
+        if (this.handlers?.isSubscriberRegion(pos)) {
+          this.handlers.onSubscriberClick(pos);
           return; // never enters the paint-drag flow, so dragging over it can't toggle it
         }
       }
@@ -384,7 +387,7 @@ export class PixiGameApp {
     return this.lastPaintedCell?.x === pos.x && this.lastPaintedCell?.y === pos.y;
   }
 
-  private updateCursor(pos: GridPos | null, hoveredWall: BaseEdge | null): void {
+  private updateCursor(pos: GridPos | null, hoveredWall: SubscriberBoxEdge | null): void {
     if (this.painting) {
       this.app.canvas.style.cursor = 'grabbing';
       return;
@@ -397,7 +400,7 @@ export class PixiGameApp {
     const clickable =
       pos !== null &&
       (this.sourcePositions.has(cellKey(pos)) ||
-        isInsideBase(this.baseRect, pos) ||
+        (this.handlers?.isSubscriberRegion(pos) ?? false) ||
         (this.handlers?.isClickable(pos) ?? false));
     this.app.canvas.style.cursor = clickable ? 'pointer' : 'default';
   }

@@ -9,9 +9,9 @@ import type { GridPos } from '@sim/core/types';
 const CONVEYOR_EAST = { type: 'conveyor', direction: 'east' } as const;
 const MAP = { type: 'machine', kind: 'map', recipeId: 'crystallize' } as const;
 
-/** Lays a pipe and drops the Subscriber onto it, giving `resizeBaseEdge` a base to resize. */
+/** Lays a pipe pointing into `pos` and drops the Subscriber there, giving the box functions/columns to work with. */
 function placeSubscriberAt(engine: SimEngineService, pos: GridPos): void {
-  engine.place({ type: 'conveyor', direction: 'east' }, pos);
+  engine.place({ type: 'conveyor', direction: 'east' }, { x: pos.x - 1, y: pos.y });
   engine.place({ type: 'subscriber' }, pos);
 }
 
@@ -235,46 +235,131 @@ describe('SimEngineService', () => {
     });
   });
 
-  describe('resizeBaseEdge', () => {
-    it('expands the base by one cell and announces a layout change', () => {
+  describe('addSubscriberFunction', () => {
+    it('appends the function and announces a layout change', () => {
       const engine = TestBed.inject(SimEngineService);
       placeSubscriberAt(engine, { x: 5, y: 2 });
-      const startMinY = engine.state().base?.min.y;
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      const moved = engine.resizeBaseEdge('north', -1);
+      const added = engine.addSubscriberFunction('next', 'sell');
 
-      expect(moved).toBe(true);
-      expect(engine.state().base?.min.y).toBe((startMinY ?? 0) - 1);
+      expect(added).toBe(true);
+      expect(engine.state().subscriber?.functions.next).toEqual(['sell']);
       expect(layoutSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('does not announce a layout change when the resize is refused', () => {
+    it('does not announce a layout change when refused (column not revealed)', () => {
       const engine = TestBed.inject(SimEngineService);
       placeSubscriberAt(engine, { x: 5, y: 2 });
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      // Shrinking east repeatedly eventually tries to invert the 1x1 base rect.
-      let moved = true;
-      while (moved) moved = engine.resizeBaseEdge('east', -1);
-
-      layoutSpy.mockClear();
-      expect(engine.resizeBaseEdge('east', -1)).toBe(false);
+      expect(engine.addSubscriberFunction('error', 'sell')).toBe(false);
       expect(layoutSpy).not.toHaveBeenCalled();
     });
 
     it('is undoable, like every other grid edit', () => {
       const engine = TestBed.inject(SimEngineService);
       placeSubscriberAt(engine, { x: 5, y: 2 });
-      const startMinY = engine.state().base?.min.y;
 
-      engine.resizeBaseEdge('north', -1);
-      expect(engine.state().base?.min.y).toBe((startMinY ?? 0) - 1);
+      engine.addSubscriberFunction('next', 'sell');
+      expect(engine.state().subscriber?.functions.next).toEqual(['sell']);
 
       engine.undo();
-      expect(engine.state().base?.min.y).toBe(startMinY);
+      expect(engine.state().subscriber?.functions.next).toEqual([]);
+    });
+  });
+
+  describe('revealSubscriberColumn', () => {
+    it('reveals the column, grows the base rect, and announces a layout change', () => {
+      const engine = TestBed.inject(SimEngineService);
+      placeSubscriberAt(engine, { x: 5, y: 2 });
+      const startMaxX = engine.state().base?.max.x;
+      const layoutSpy = vi.fn();
+      engine.layoutChanged.subscribe(layoutSpy);
+
+      const revealed = engine.revealSubscriberColumn('error');
+
+      expect(revealed).toBe(true);
+      expect(engine.state().subscriber?.revealedColumns).toEqual(['next', 'error']);
+      expect(engine.state().base?.max.x).toBe((startMaxX ?? 0) + 1);
+      expect(layoutSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not announce a layout change when refused (out of order)', () => {
+      const engine = TestBed.inject(SimEngineService);
+      placeSubscriberAt(engine, { x: 5, y: 2 });
+      const layoutSpy = vi.fn();
+      engine.layoutChanged.subscribe(layoutSpy);
+
+      expect(engine.revealSubscriberColumn('complete')).toBe(false);
+      expect(layoutSpy).not.toHaveBeenCalled();
+    });
+
+    it('is undoable, like every other grid edit', () => {
+      const engine = TestBed.inject(SimEngineService);
+      placeSubscriberAt(engine, { x: 5, y: 2 });
+
+      engine.revealSubscriberColumn('error');
+      expect(engine.state().subscriber?.revealedColumns).toEqual(['next', 'error']);
+
+      engine.undo();
+      expect(engine.state().subscriber?.revealedColumns).toEqual(['next']);
+    });
+  });
+
+  describe('growSubscriberBox', () => {
+    it('grows the base rect south and announces a layout change', () => {
+      const engine = TestBed.inject(SimEngineService);
+      placeSubscriberAt(engine, { x: 5, y: 2 });
+      const startMaxY = engine.state().base?.max.y;
+      const layoutSpy = vi.fn();
+      engine.layoutChanged.subscribe(layoutSpy);
+
+      const grown = engine.growSubscriberBox('south', 1);
+
+      expect(grown).toBe(true);
+      expect(engine.state().base?.max.y).toBe((startMaxY ?? 0) + 1);
+      expect(layoutSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('grows the base rect north as well', () => {
+      const engine = TestBed.inject(SimEngineService);
+      placeSubscriberAt(engine, { x: 5, y: 2 });
+      const startMinY = engine.state().base?.min.y;
+
+      const grown = engine.growSubscriberBox('north', -1);
+
+      expect(grown).toBe(true);
+      expect(engine.state().base?.min.y).toBe((startMinY ?? 0) - 1);
+    });
+
+    it('does not announce a layout change when refused (grid boundary)', () => {
+      const engine = TestBed.inject(SimEngineService);
+      placeSubscriberAt(engine, { x: 5, y: 2 });
+      const layoutSpy = vi.fn();
+      engine.layoutChanged.subscribe(layoutSpy);
+
+      // Grow north repeatedly until it hits the top of the grid and starts refusing.
+      let grown = true;
+      for (let i = 0; i < 20 && grown; i++) grown = engine.growSubscriberBox('north', -1);
+      layoutSpy.mockClear();
+
+      expect(engine.growSubscriberBox('north', -1)).toBe(false);
+      expect(layoutSpy).not.toHaveBeenCalled();
+    });
+
+    it('is undoable, like every other grid edit', () => {
+      const engine = TestBed.inject(SimEngineService);
+      placeSubscriberAt(engine, { x: 5, y: 2 });
+      const startMaxY = engine.state().base?.max.y;
+
+      engine.growSubscriberBox('south', 1);
+      expect(engine.state().base?.max.y).toBe((startMaxY ?? 0) + 1);
+
+      engine.undo();
+      expect(engine.state().base?.max.y).toBe(startMaxY);
     });
   });
 

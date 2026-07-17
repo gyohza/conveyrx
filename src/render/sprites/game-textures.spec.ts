@@ -20,9 +20,9 @@ describe('warmGameTextures', () => {
 
     expect(Object.keys(textures.machine)).toEqual(['map', 'filter', 'take']);
     expect(Object.keys(textures.source)).toEqual(['of', 'from']);
-    // 1 packet + 3 machines + conveyor + curve + glow + curve glow + 2 source kinds + sink
-    // + mine + spring + highlight + omni ghost
-    expect(bakeCount()).toBe(15);
+    // 1 packet + 3 machines + conveyor + curve + glow + curve glow + stub + curve stub + plug
+    // + plugged plug + 2 source kinds + mine + spring + highlight + omni ghost
+    expect(bakeCount()).toBe(18);
     expect(textures.packet).toBeDefined();
   });
 
@@ -37,8 +37,11 @@ describe('warmGameTextures', () => {
       textures.conveyorCurve,
       textures.conveyorGlow,
       textures.conveyorCurveGlow,
+      textures.conveyorStub,
+      textures.conveyorCurveStub,
+      textures.conveyorPlug,
+      textures.conveyorPlugPlugged,
       ...Object.values(textures.source),
-      textures.sink,
       textures.mine,
       textures.spring,
       textures.highlight,

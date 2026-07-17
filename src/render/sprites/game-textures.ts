@@ -5,14 +5,17 @@ import { bakeTexture } from './bake';
 import {
   drawCellHighlight,
   drawConveyorCurveGlow,
+  drawConveyorCurveStubTile,
   drawConveyorCurveTile,
   drawConveyorGlow,
+  drawConveyorPlugPluggedTile,
+  drawConveyorPlugTile,
+  drawConveyorStubTile,
   drawConveyorTile,
   drawMachineTile,
   drawMineTile,
   drawOmnidirectionalGhost,
   drawPacketShape,
-  drawSinkTile,
   drawSourceTile,
   drawSpringTile,
 } from './shapes';
@@ -24,8 +27,11 @@ export interface GameTextures {
   conveyorCurve: Texture;
   conveyorGlow: Texture;
   conveyorCurveGlow: Texture;
+  conveyorStub: Texture;
+  conveyorCurveStub: Texture;
+  conveyorPlug: Texture;
+  conveyorPlugPlugged: Texture;
   source: Record<SourceKind, Texture>;
-  sink: Texture;
   mine: Texture;
   spring: Texture;
   highlight: Texture;
@@ -49,11 +55,14 @@ export function warmGameTextures(renderer: Renderer): GameTextures {
     conveyorCurve: bake(drawConveyorCurveTile),
     conveyorGlow: bake(drawConveyorGlow),
     conveyorCurveGlow: bake(drawConveyorCurveGlow),
+    conveyorStub: bake(drawConveyorStubTile),
+    conveyorCurveStub: bake(drawConveyorCurveStubTile),
+    conveyorPlug: bake(drawConveyorPlugTile),
+    conveyorPlugPlugged: bake(drawConveyorPlugPluggedTile),
     source: {
       of: bake(() => drawSourceTile('of')),
       from: bake(() => drawSourceTile('from')),
     },
-    sink: bake(drawSinkTile),
     mine: bake(drawMineTile),
     spring: bake(drawSpringTile),
     highlight: bake(drawCellHighlight),

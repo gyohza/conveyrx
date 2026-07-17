@@ -17,6 +17,7 @@ import { TileThumbnailService } from '@app/core/services/tile-thumbnail.service'
 import { UiStateService } from '@app/core/services/ui-state.service';
 import type { PixiGameApp } from '@render/pixi-app';
 import type { Preview } from '@render/sync/world-renderer';
+import { findBaseEntryConveyor } from '@sim/core/base';
 import { findEntityAt } from '@sim/core/grid';
 import { feederDirection, inferConveyorDirection } from '@sim/core/routing';
 import type { Direction, GridPos } from '@sim/core/types';
@@ -93,11 +94,34 @@ export class GameCanvasComponent {
           this.tools.selectCell(position);
         }
       },
-      onSubscriberClick: () => {
+      onSubscriberClick: (pos) => {
         if (this.tools.tool() === 'erase') return;
+        if (this.engine.state().base === null) {
+          this.engine.place({ type: 'subscriber' }, pos);
+          return;
+        }
+        const entry = findBaseEntryConveyor(this.engine.state());
+        if (entry && entry.position.x === pos.x && entry.position.y === pos.y) {
+          if (this.onboarding.canSubscribe()) this.engine.toggleSubscribe();
+          return;
+        }
+        const slot = this.engine.subscriberSlotInfo(pos);
+        if (slot?.state === 'next-empty') {
+          this.ui.functionPicker.set({ column: slot.column, pos });
+          return;
+        }
         if (this.onboarding.canSubscribe()) this.engine.toggleSubscribe();
       },
-      onBaseEdgeDrag: (edge, direction) => this.engine.resizeBaseEdge(edge, direction),
+      onSubscriberEdgeDrag: (edge, direction) => {
+        if (edge === 'east') {
+          if (direction < 0) return; // no "un-reveal a column" gesture is defined
+          const column = this.engine.nextRevealableColumn();
+          if (column) this.engine.revealSubscriberColumn(column);
+          return;
+        }
+        this.engine.growSubscriberBox(edge, direction);
+      },
+      isSubscriberRegion: (pos) => this.engine.isSubscriberRegion(pos),
       isClickable: (pos) => this.isClickable(pos),
       isInteractionAllowed: (pos) => this.onboarding.isMapInteractionAllowed(pos),
     });
@@ -120,7 +144,6 @@ export class GameCanvasComponent {
     this.thumbnails.set('take', tileThumbnails.take);
     this.thumbnails.set('of', tileThumbnails.of);
     this.thumbnails.set('from', tileThumbnails.from);
-    this.thumbnails.set('subscriber', tileThumbnails.subscriber);
   }
 
   private applyTool(
