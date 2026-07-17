@@ -1,6 +1,8 @@
 import { Graphics } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import {
+  PLUG_PRONG_LENGTH,
+  STUB_RAIL_REACH,
   curveRailPath,
   drawCellHighlight,
   drawConveyorCurveGlow,
@@ -18,6 +20,7 @@ import {
   drawPacketShape,
   drawSourceTile,
   drawSpringTile,
+  straightRailPath,
 } from './shapes';
 
 describe('procedural shapes', () => {
@@ -79,6 +82,24 @@ describe('conveyor tile and glow bake to identical crop bounds', () => {
   it('stub variants (no arrow) also share the same bounds', () => {
     expect(drawConveyorStubTile().bounds).toEqual(drawConveyorTile().bounds);
     expect(drawConveyorCurveStubTile().bounds).toEqual(drawConveyorTile().bounds);
+  });
+});
+
+describe('the stub rail reaches far enough that the plug always hides its cut end', () => {
+  function stubRailShape(): Graphics {
+    return straightRailPath(new Graphics(), STUB_RAIL_REACH).stroke({ color: 0x8a8a9a, width: 3 });
+  }
+
+  it('lies under the plug head while resting (unplugged, centered on the tile)', () => {
+    expect(stubRailShape().containsPoint({ x: 0, y: 0 })).toBe(true);
+  });
+
+  it('still lies under the plug head once plugged in and advanced', () => {
+    // Once plugged in, the plug advances by PLUG_PRONG_LENGTH, so its head's rearmost edge lands
+    // 4px behind that (see `drawPlugBody`'s head half-width) — the rail must still reach at least
+    // that far, or plugging in uncovers a bare gap between the rail's old end and the plug's head.
+    const plugHeadRearEdgeWhenPlugged = PLUG_PRONG_LENGTH - 4;
+    expect(stubRailShape().containsPoint({ x: plugHeadRearEdgeWhenPlugged, y: 0 })).toBe(true);
   });
 });
 

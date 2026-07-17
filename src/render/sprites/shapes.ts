@@ -54,19 +54,36 @@ function pinBounds(g: Graphics): Graphics {
 /** Centered exactly on the tile's own edge, so the arrowhead straddles the border — half in this tile, half in the next. */
 const ARROW_REACH = 26;
 
+/**
+ * Exported so the stub's cut end can be asserted directly via `containsPoint` — testing through
+ * {@link drawConveyorStubTile} itself would just hit its invisible full-tile hit-area rect (see
+ * {@link curveRailPath}'s equivalent doc).
+ */
+export function straightRailPath(g: Graphics, end: number): Graphics {
+  return g.moveTo(-24, 0).lineTo(end, 0);
+}
+
 export function drawConveyorTile(): Graphics {
   const g = new Graphics();
   pinBounds(g);
-  g.moveTo(-24, 0).lineTo(24, 0).stroke(RAIL);
+  straightRailPath(g, 24).stroke(RAIL);
   drawArrow(g, ARROW_REACH, 0, 0, ARROW_COLOR);
   return g;
 }
 
-/** The same rail, cut off at the tile's own center — no arrow. Used for a dangling pipe's terminal segment, where a plug caps the cut end instead of the pipe continuing. */
+/**
+ * How far past the tile's own center the stub's rail reaches. The plug (see `drawPlugBody`) sits
+ * either at the center (unplugged) or advanced by `PLUG_PRONG_LENGTH` (plugged in) — this reach
+ * has to fall under the plug's head in *both* positions, or plugging in slides the head clear of
+ * the rail's cut end and uncovers a bare gap.
+ */
+export const STUB_RAIL_REACH = 6;
+
+/** The same rail, cut off short — no arrow. Used for a dangling pipe's terminal segment, where a plug caps the cut end instead of the pipe continuing. */
 export function drawConveyorStubTile(): Graphics {
   const g = new Graphics();
   pinBounds(g);
-  g.moveTo(-24, 0).lineTo(0, 0).stroke(RAIL);
+  straightRailPath(g, STUB_RAIL_REACH).stroke(RAIL);
   return g;
 }
 
