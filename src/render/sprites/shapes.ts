@@ -31,8 +31,10 @@ function drawArrow(g: Graphics, x: number, y: number, angle: number, color: numb
   return g.poly(points).fill({ color });
 }
 
-const RAIL = { color: 0xb8860b, width: 4 };
-const ARROW_COLOR = 0x3f2d05;
+/** Matches the source (`of`/`from`) tiles' own body color, so an unpowered pipe reads as part of the same "observable" family rather than a distinct belt material. */
+const RAIL = { color: 0x334155, width: 4 };
+/** The arrow reads as part of the belt itself, not a separate decoration painted on top of it. */
+const ARROW_COLOR = RAIL.color;
 /** The plug is the pipe's own cut end, so it shares the rail's color rather than looking like a separate material. */
 const PLUG_COLOR = RAIL.color;
 
@@ -49,11 +51,14 @@ function pinBounds(g: Graphics): Graphics {
     .fill({ color: 0x15151f, alpha: 0 });
 }
 
+/** Centered exactly on the tile's own edge, so the arrowhead straddles the border — half in this tile, half in the next. */
+const ARROW_REACH = 26;
+
 export function drawConveyorTile(): Graphics {
   const g = new Graphics();
   pinBounds(g);
   g.moveTo(-24, 0).lineTo(24, 0).stroke(RAIL);
-  drawArrow(g, 19, 0, 0, ARROW_COLOR);
+  drawArrow(g, ARROW_REACH, 0, 0, ARROW_COLOR);
   return g;
 }
 
@@ -82,7 +87,7 @@ export function drawConveyorCurveTile(): Graphics {
   const g = new Graphics();
   pinBounds(g);
   curveRailPath(g).stroke(RAIL);
-  drawArrow(g, 0, 19, Math.PI / 2, ARROW_COLOR);
+  drawArrow(g, 0, ARROW_REACH, Math.PI / 2, ARROW_COLOR);
   return g;
 }
 
@@ -150,9 +155,25 @@ export function drawConveyorPlugPluggedTile(): Graphics {
   return g;
 }
 
+/**
+ * Shared footprint for every squarish operator tile (machines, sources, mines, and the
+ * highlight/selection overlays that sit on top of them) — pulled from one place so none of them
+ * can drift to a different size and stop reading as the same kind of block. Conveyors are the
+ * only tiles exempt: they're rails, not squares.
+ */
+const TILE_SIZE = CELL_SIZE;
+const TILE_RADIUS = 8;
+const TILE_BORDER = 2;
+const TILE_INNER_SIZE = TILE_SIZE - TILE_BORDER * 2;
+const TILE_INNER_RADIUS = TILE_RADIUS - 1;
+
 function drawBaseTile(g: Graphics, fill: number, edge: number): Graphics {
-  g.roundRect(-23, -23, 46, 46, 8).fill({ color: edge });
-  g.roundRect(-21, -21, 42, 42, 7).fill({ color: fill });
+  const half = TILE_SIZE / 2;
+  const innerHalf = TILE_INNER_SIZE / 2;
+  g.roundRect(-half, -half, TILE_SIZE, TILE_SIZE, TILE_RADIUS).fill({ color: edge });
+  g.roundRect(-innerHalf, -innerHalf, TILE_INNER_SIZE, TILE_INNER_SIZE, TILE_INNER_RADIUS).fill({
+    color: fill,
+  });
   return g;
 }
 
@@ -278,7 +299,10 @@ export function drawConveyorCurveGlow(): Graphics {
 }
 
 export function drawCellHighlight(): Graphics {
-  return new Graphics().roundRect(-23, -23, 46, 46, 6).fill({ color: 0xffffff });
+  const half = TILE_SIZE / 2;
+  return new Graphics().roundRect(-half, -half, TILE_SIZE, TILE_SIZE, TILE_RADIUS).fill({
+    color: 0xffffff,
+  });
 }
 
 /** Traces a rounded rect's boundary clockwise from the top-left straight edge, corners subdivided into short chords so a dash walk (see {@link drawDashedRoundedRect}) can treat the whole thing as one polyline. */
