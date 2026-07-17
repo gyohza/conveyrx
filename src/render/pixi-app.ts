@@ -10,6 +10,14 @@ import { warmGameTextures } from './sprites/game-textures';
 import { drawConveyorTile, drawMachineTile, drawSourceTile } from './sprites/shapes';
 import { CELL_SIZE, WorldRenderer } from './sync/world-renderer';
 import type { Preview } from './sync/world-renderer';
+import {
+  cellAtLocalPoint,
+  directionBetween,
+  edgeAxis,
+  edgeValue,
+  hitWallAt,
+  targetCellFromPoint,
+} from './pixi-app-geometry';
 
 /** The Subscriber box only grows this way — east reveals the next column, north/south add height. */
 export type SubscriberBoxEdge = 'east' | 'north' | 'south';
@@ -43,17 +51,6 @@ export interface InteractionHandlers {
 }
 
 const WALL_HIT_TOLERANCE = 8;
-
-function edgeAxis(edge: SubscriberBoxEdge): 'x' | 'y' {
-  return edge === 'east' ? 'x' : 'y';
-}
-
-function directionBetween(from: GridPos, to: GridPos): Direction | null {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  if (dx === 0 && dy === 0) return null;
-  return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'east' : 'west') : dy > 0 ? 'south' : 'north';
-}
 
 export class PixiGameApp {
   private handlers?: InteractionHandlers;
@@ -264,33 +261,11 @@ export class PixiGameApp {
   }
 
   private toGrid(event: FederatedPointerEvent): GridPos | null {
-    const local = this.toLocalPoint(event);
-    const pos = { x: Math.floor(local.x / CELL_SIZE), y: Math.floor(local.y / CELL_SIZE) };
-    const inside =
-      pos.x >= 0 && pos.y >= 0 && pos.x < this.gridSize.width && pos.y < this.gridSize.height;
-    return inside ? pos : null;
+    return cellAtLocalPoint(this.toLocalPoint(event), this.gridSize, CELL_SIZE);
   }
 
-  /**
-   * Hit-tests a raw pixel point against the Subscriber box's east/north/south wall lines (not
-   * cells), with a small tolerance for grabbing. The west wall isn't draggable — columns always
-   * anchor to the box's fixed west edge, so growing that way has no meaning in the current model.
-   */
   private hitWall(point: { x: number; y: number }): SubscriberBoxEdge | null {
-    const rect = this.baseRect;
-    if (!rect) return null;
-    const eastX = (rect.max.x + 1) * CELL_SIZE;
-    const northY = rect.min.y * CELL_SIZE;
-    const southY = (rect.max.y + 1) * CELL_SIZE;
-    const westX = rect.min.x * CELL_SIZE;
-    const withinVerticalSpan =
-      point.y >= northY - WALL_HIT_TOLERANCE && point.y <= southY + WALL_HIT_TOLERANCE;
-    const withinHorizontalSpan =
-      point.x >= westX - WALL_HIT_TOLERANCE && point.x <= eastX + WALL_HIT_TOLERANCE;
-    if (withinVerticalSpan && Math.abs(point.x - eastX) <= WALL_HIT_TOLERANCE) return 'east';
-    if (withinHorizontalSpan && Math.abs(point.y - northY) <= WALL_HIT_TOLERANCE) return 'north';
-    if (withinHorizontalSpan && Math.abs(point.y - southY) <= WALL_HIT_TOLERANCE) return 'south';
-    return null;
+    return hitWallAt(point, this.baseRect, CELL_SIZE, WALL_HIT_TOLERANCE);
   }
 
   /**
@@ -302,17 +277,16 @@ export class PixiGameApp {
     const edge = this.resizingEdge;
     if (!edge) return;
     const axis = edgeAxis(edge);
-    const isMax = edge === 'east' || edge === 'south';
-    const target = Math.floor((axis === 'x' ? point.x : point.y) / CELL_SIZE);
+    const target = targetCellFromPoint(point, axis, CELL_SIZE);
     for (let guard = 0; guard < 64; guard++) {
       const rect = this.baseRect;
       if (!rect) return;
-      const current = isMax ? rect.max[axis] : rect.min[axis];
+      const current = edgeValue(rect, edge);
       if (current === target) return;
       this.handlers?.onSubscriberEdgeDrag(edge, target > current ? 1 : -1);
       const rectAfter = this.baseRect;
       if (!rectAfter) return;
-      const after = isMax ? rectAfter.max[axis] : rectAfter.min[axis];
+      const after = edgeValue(rectAfter, edge);
       if (after === current) return; // the step was refused; stop retrying this move
     }
   }
