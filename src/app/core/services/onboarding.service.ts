@@ -120,6 +120,8 @@ export class OnboardingService {
 
   reset(): void {
     this.seenSignal.set(new Set());
+    this.hasLeaked.set(false);
+    this.hasUnsubscribedOnce.set(false);
     clearSeenIds();
   }
 }

@@ -243,6 +243,27 @@ describe('OnboardingService', () => {
     expect(onboarding.active()?.id).toBe('unsubscribe-hallmark');
   });
 
+  it('forgets a prior unsubscribe after reset, so a fresh playthrough must earn the hallmark again', () => {
+    runUpToSubscribing();
+    subscribeSource();
+    const onboarding = TestBed.inject(OnboardingService);
+    const engine = TestBed.inject(SimEngineService);
+    onboarding.dismiss('flowing');
+    engine.toggleSubscribe();
+    TestBed.flushEffects();
+    expect(onboarding.active()?.id).toBe('unsubscribe-hallmark');
+    onboarding.dismiss('unsubscribe-hallmark');
+
+    engine.resetGame();
+    onboarding.reset();
+    runUpToSubscribing();
+    subscribeSource();
+    onboarding.dismiss('flowing');
+    TestBed.flushEffects();
+
+    expect(onboarding.active()?.id).not.toBe('unsubscribe-hallmark');
+  });
+
   it('shows "unsubscribe it" only once, even if the same drained source leaks again later', () => {
     runUpToSubscribing();
     subscribeSource();
