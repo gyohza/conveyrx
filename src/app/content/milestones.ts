@@ -92,19 +92,31 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'select-source-tool',
     title: 'Pick your source',
-    body: 'Select from — it starts a stream from a mine.',
+    body: 'Select of — it starts a stream from values you pick yourself.',
     isTriggered: () => true,
-    anchor: domAnchor('[data-coachmark="tool-source"]'),
-    autoCompleteWhen: ({ tool }) => tool === 'source',
+    anchor: domAnchor('[data-coachmark="tool-of"]'),
+    autoCompleteWhen: ({ tool }) => tool === 'of',
     ephemeral: true,
   },
   {
     id: 'place-source',
-    title: 'Land it on the mine',
+    title: 'Land it on a source',
     body: 'Click the marked mine to build your source there.',
     isTriggered: () => true,
     anchor: mineAnchor(),
     autoCompleteWhen: ({ state }) => Object.keys(state.sources).length > 0,
+  },
+  {
+    id: 'configure-source',
+    title: 'Pick its values',
+    body: 'Set how many arguments, then choose a value for each — this is what of will emit.',
+    isTriggered: () => true,
+    anchor: sourceAnchor(),
+    autoCompleteWhen: ({ state }) =>
+      Object.values(state.sources).some((source) => source.sequence.length > 0),
+    // The config dropdowns live in the status strip, not at the source's own grid cell — a
+    // spotlight here would darken and click-block them since they sit outside the anchor.
+    spotlight: false,
   },
   {
     id: 'select-conveyor-tool',
@@ -252,6 +264,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
 export const SETUP_GROUP = [
   'select-source-tool',
   'place-source',
+  'configure-source',
   'select-conveyor-tool',
   'select-subscriber-tool',
   'place-subscriber',

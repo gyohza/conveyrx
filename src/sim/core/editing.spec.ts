@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCost, canPlace, clearAll, erase, place, redirectConveyor } from './editing';
-import { CONVEYOR_COST, SOURCE_COST, START_CASH } from '../content/economy';
+import { CONVEYOR_COST, FROM_COST, OF_COST, START_CASH } from '../content/economy';
 import { RECIPES } from '../content/recipes';
 import { STAGE1_MINES, STAGE1_SINK_POS, createStage1State } from '../content/stage1-layout';
 import { addPacket } from '../testing/state-builder';
@@ -22,7 +22,8 @@ const MAP = {
   kind: 'map',
   recipeId: 'crystallize',
 } as const;
-const SOURCE = { type: 'source' } as const;
+const SOURCE = { type: 'source', kind: 'from' } as const;
+const SOURCE_OF = { type: 'source', kind: 'of' } as const;
 
 const CENTER = { x: 3, y: 1 };
 const CENTER_WEST = { x: 2, y: 1 };
@@ -131,13 +132,26 @@ describe('grid editing', () => {
       const result = place(state, SOURCE, mine.position);
 
       expect(result.ok).toBe(true);
-      expect(state.economy.cash).toBe(100 - SOURCE_COST);
+      expect(state.economy.cash).toBe(100 - FROM_COST);
       const placed = Object.values(state.sources)[0];
       expect(placed).toMatchObject({
         kind: 'from',
         sequence: mine.sequence,
       });
       expect(placed).not.toHaveProperty('direction');
+    });
+
+    it('places an of source onto a mine with no arguments yet, charging the cheaper of cost', () => {
+      const state = createStage1State();
+      state.economy.cash = 100;
+      const mine = STAGE1_MINES[0];
+
+      const result = place(state, SOURCE_OF, mine.position);
+
+      expect(result.ok).toBe(true);
+      expect(state.economy.cash).toBe(100 - OF_COST);
+      const placed = Object.values(state.sources)[0];
+      expect(placed).toMatchObject({ kind: 'of', sequence: [] });
     });
 
     it('canPlace validates without mutating', () => {
@@ -278,7 +292,7 @@ describe('grid editing', () => {
 
     it('still blocks placement on a machine, source, or sink (an operator can only ever slot onto a conveyor)', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 200;
       place(state, CONVEYOR_EAST, CENTER);
       place(state, MAP, CENTER);
       place(state, SOURCE, STAGE1_MINES[0].position);
@@ -452,9 +466,9 @@ describe('grid editing', () => {
 
       const result = erase(state, minePos);
 
-      expect(result).toMatchObject({ ok: true, refund: SOURCE_COST });
+      expect(result).toMatchObject({ ok: true, refund: FROM_COST });
       expect(Object.keys(state.sources)).toHaveLength(0);
-      expect(state.economy.cash).toBe(cashAfterBuilding + SOURCE_COST);
+      expect(state.economy.cash).toBe(cashAfterBuilding + FROM_COST);
     });
 
     it('reports empty cells as nothing to erase', () => {

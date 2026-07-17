@@ -23,7 +23,7 @@ function buildTextures(): GameTextures {
     conveyorCurve: distinctTexture(),
     conveyorGlow: distinctTexture(),
     conveyorCurveGlow: distinctTexture(),
-    source: distinctTexture(),
+    source: { of: distinctTexture(), from: distinctTexture() },
     sink: distinctTexture(),
     mine: distinctTexture(),
     spring: distinctTexture(),
@@ -71,11 +71,11 @@ describe('WorldRenderer', () => {
     it('renders labeled tiles for every entity, including the recipe on machines', () => {
       const { renderer } = buildRenderer();
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 200;
       place(state, { type: 'conveyor', direction: 'east' }, { x: 5, y: 3 });
       place(state, { type: 'machine', kind: 'map' }, { x: 5, y: 3 });
       place(state, { type: 'conveyor', direction: 'east' }, { x: 2, y: 3 });
-      place(state, { type: 'source' }, STAGE1_MINES[0].position);
+      place(state, { type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
       place(state, { type: 'conveyor', direction: 'east' }, { x: 7, y: 3 });
       place(state, { type: 'subscriber' }, { x: 7, y: 3 });
 
@@ -182,7 +182,7 @@ describe('WorldRenderer', () => {
       const { renderer } = buildRenderer();
       const state = createStage1State();
       state.economy.cash = 100;
-      place(state, { type: 'source' }, STAGE1_MINES[0].position);
+      place(state, { type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
 
       state.subscribed = false;
       renderer.buildStatic(state); // starts unsubscribed

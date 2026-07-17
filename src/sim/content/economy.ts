@@ -1,5 +1,6 @@
 export const CONVEYOR_COST = 1;
-export const SOURCE_COST = 25;
+export const OF_COST = 20;
+export const FROM_COST = 70;
 export const FILTER_COST = 90;
 export const SUBSCRIBER_COST = 15;
 export const START_CASH = 60;

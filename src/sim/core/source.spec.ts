@@ -10,7 +10,7 @@ describe('stepSource', () => {
     state.subscribed = false;
     const source = addSource(state, { x: 0, y: 0 });
 
-    for (let i = 0; i < SOURCE_KINDS.of.rateTicks + 5; i++) stepSource(state, source);
+    for (let i = 0; i < SOURCE_KINDS.from.rateTicks + 5; i++) stepSource(state, source);
 
     expect(source.output.queue).toEqual([]);
     expect(state.economy.cash).toBe(100);
@@ -30,7 +30,7 @@ describe('stepSource', () => {
     const state = emptyState();
     const source = addSource(state, { x: 0, y: 0 }, { sequence: ['carbon'] });
 
-    for (let i = 0; i < SOURCE_KINDS.of.rateTicks; i++) stepSource(state, source);
+    for (let i = 0; i < SOURCE_KINDS.from.rateTicks; i++) stepSource(state, source);
 
     const packetId = source.output.queue[0];
     expect(state.packets[packetId]).toMatchObject({ material: 'carbon' });
@@ -43,17 +43,17 @@ describe('stepSource', () => {
       state,
       { x: 0, y: 0 },
       {
-        outputCapacity: SOURCE_KINDS.of.sequenceLength,
+        outputCapacity: SOURCE_KINDS.from.sequenceLength,
       },
     );
 
-    const totalTicks = SOURCE_KINDS.of.rateTicks * (SOURCE_KINDS.of.sequenceLength + 3);
+    const totalTicks = SOURCE_KINDS.from.rateTicks * (SOURCE_KINDS.from.sequenceLength + 3);
     let spawnCount = 0;
     for (let i = 0; i < totalTicks; i++) {
       spawnCount += stepSource(state, source).filter((e) => e.type === 'packetSpawned').length;
     }
 
-    expect(spawnCount).toBe(SOURCE_KINDS.of.sequenceLength);
+    expect(spawnCount).toBe(SOURCE_KINDS.from.sequenceLength);
     expect(state.subscribed).toBe(true); // still subscribed — completion isn't the same as off
   });
 
@@ -82,7 +82,7 @@ describe('stepSource', () => {
     const state = emptyState();
     const source = addSource(state, { x: 0, y: 0 });
 
-    for (let i = 0; i < SOURCE_KINDS.of.rateTicks; i++) stepSource(state, source); // spawns; output full
+    for (let i = 0; i < SOURCE_KINDS.from.rateTicks; i++) stepSource(state, source); // spawns; output full
     const events = stepSource(state, source);
 
     expect(events.filter((e) => e.type === 'packetSpawned')).toEqual([]);
@@ -94,7 +94,7 @@ describe('stepSource', () => {
     const source = addSource(state, { x: 0, y: 0 });
     const conveyor = addConveyor(state, { x: 1, y: 0 }, 'east');
 
-    for (let i = 0; i < SOURCE_KINDS.of.rateTicks; i++) stepSource(state, source); // spawn onto own output
+    for (let i = 0; i < SOURCE_KINDS.from.rateTicks; i++) stepSource(state, source); // spawn onto own output
     const events = stepSource(state, source); // drain to conveyor
 
     const movedEvent = events.find((e) => e.type === 'packetMoved');
@@ -104,5 +104,34 @@ describe('stepSource', () => {
       packetId: conveyor.slot,
       position: { x: 1, y: 0 },
     });
+  });
+
+  it('an of source with no arguments yet emits nothing, even while subscribed', () => {
+    const state = emptyState();
+    const source = addSource(state, { x: 0, y: 0 }, { kind: 'of', sequence: [] });
+
+    for (let i = 0; i < SOURCE_KINDS.of.rateTicks * 3; i++) stepSource(state, source);
+
+    expect(source.output.queue).toEqual([]);
+  });
+
+  it('an of source emits exactly the hand-picked arguments, in order, then stops', () => {
+    const state = emptyState(20, 4, 1000);
+    const source = addSource(
+      state,
+      { x: 0, y: 0 },
+      { kind: 'of', sequence: ['ice', 'carbon'], outputCapacity: 2 },
+    );
+
+    const totalTicks = SOURCE_KINDS.of.rateTicks * 5;
+    const spawned: string[] = [];
+    for (let i = 0; i < totalTicks; i++) {
+      const events = stepSource(state, source);
+      for (const event of events) {
+        if (event.type === 'packetSpawned') spawned.push(event.material);
+      }
+    }
+
+    expect(spawned).toEqual(['ice', 'carbon']);
   });
 });

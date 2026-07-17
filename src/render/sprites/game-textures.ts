@@ -1,5 +1,6 @@
 import type { Graphics, Renderer, Texture } from 'pixi.js';
 import type { MachineKind } from '@sim/core/entities';
+import type { SourceKind } from '@sim/content/source-kinds';
 import { bakeTexture } from './bake';
 import {
   drawCellHighlight,
@@ -23,7 +24,7 @@ export interface GameTextures {
   conveyorCurve: Texture;
   conveyorGlow: Texture;
   conveyorCurveGlow: Texture;
-  source: Texture;
+  source: Record<SourceKind, Texture>;
   sink: Texture;
   mine: Texture;
   spring: Texture;
@@ -48,7 +49,10 @@ export function warmGameTextures(renderer: Renderer): GameTextures {
     conveyorCurve: bake(drawConveyorCurveTile),
     conveyorGlow: bake(drawConveyorGlow),
     conveyorCurveGlow: bake(drawConveyorCurveGlow),
-    source: bake(drawSourceTile),
+    source: {
+      of: bake(() => drawSourceTile('of')),
+      from: bake(() => drawSourceTile('from')),
+    },
     sink: bake(drawSinkTile),
     mine: bake(drawMineTile),
     spring: bake(drawSpringTile),

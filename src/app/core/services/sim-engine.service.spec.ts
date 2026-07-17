@@ -205,6 +205,36 @@ describe('SimEngineService', () => {
     });
   });
 
+  describe('reconfigureSource', () => {
+    it("sets an of source's argument list at no cost and announces a layout change", () => {
+      const engine = TestBed.inject(SimEngineService);
+      const minePos = STAGE1_MINES[0].position;
+      engine.place({ type: 'source', kind: 'of' }, minePos);
+      const cashAfterPlacing = engine.state().economy.cash;
+      const layoutSpy = vi.fn();
+      engine.layoutChanged.subscribe(layoutSpy);
+
+      const result = engine.reconfigureSource(minePos, ['carbon', 'ice', 'carbon']);
+
+      expect(result).toEqual({ ok: true });
+      expect(engine.state().economy.cash).toBe(cashAfterPlacing);
+      const source = Object.values(engine.state().sources)[0];
+      expect(source.sequence).toEqual(['carbon', 'ice', 'carbon']);
+      expect(layoutSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not announce a layout change when reconfiguring fails', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const layoutSpy = vi.fn();
+      engine.layoutChanged.subscribe(layoutSpy);
+
+      const result = engine.reconfigureSource({ x: 0, y: 0 }, ['carbon']);
+
+      expect(result).toEqual({ ok: false, reason: 'not-a-source' });
+      expect(layoutSpy).not.toHaveBeenCalled();
+    });
+  });
+
   describe('resizeBaseEdge', () => {
     it('expands the base by one cell and announces a layout change', () => {
       const engine = TestBed.inject(SimEngineService);
@@ -341,7 +371,7 @@ describe('SimEngineService', () => {
     it('undoing a subscribe toggle restores the previous subscription state', () => {
       const engine = TestBed.inject(SimEngineService);
       engine.state().economy.cash = 100;
-      engine.place({ type: 'source' }, STAGE1_MINES[0].position);
+      engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
 
       engine.toggleSubscribe();
       expect(engine.state().subscribed).toBe(true);

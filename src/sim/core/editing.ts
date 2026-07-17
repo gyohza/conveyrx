@@ -1,8 +1,10 @@
-import { CONVEYOR_COST, SOURCE_COST, SUBSCRIBER_COST, takeCost } from '../content/economy';
+import { CONVEYOR_COST, SUBSCRIBER_COST, takeCost } from '../content/economy';
 import { MACHINE_DEFS } from '../content/machine-defs';
 import type { MaterialId } from '../content/materials';
 import { RECIPES } from '../content/recipes';
 import type { RecipeId } from '../content/recipes';
+import { SOURCE_KINDS } from '../content/source-kinds';
+import type { SourceKind } from '../content/source-kinds';
 import { findBaseEntryConveyor, isBaseEntryPoint, isInBaseBuffer, isInsideBase } from './base';
 import type { MachineEntity, MachineKind, MineSpec } from './entities';
 import { computeEvalOrder } from './eval-order';
@@ -11,13 +13,14 @@ import { findEntityAt, inBounds } from './grid';
 import { createPort } from './port';
 import { machinePorts } from './routing';
 import type { SimState } from './state';
+import { resetSequence } from './subscription';
 import { DIRECTIONS, translate } from './types';
 import type { Direction, GridPos, PacketId } from './types';
 
 export type BuildRequest =
   | { type: 'conveyor'; direction: Direction }
   | { type: 'machine'; kind: MachineKind }
-  | { type: 'source' }
+  | { type: 'source'; kind: SourceKind }
   | { type: 'subscriber' };
 
 export type PlaceResult =
@@ -47,6 +50,9 @@ export type ReconfigureResult =
   | { ok: true; costDelta: number }
   | { ok: false; reason: 'not-a-machine' | 'kind-mismatch' | 'insufficient-cash' };
 
+export type ReconfigureSourceResult =
+  { ok: true } | { ok: false; reason: 'not-a-source' | 'kind-mismatch' };
+
 function findMine(state: SimState, pos: GridPos): MineSpec | undefined {
   return state.mines.find((mine) => mine.position.x === pos.x && mine.position.y === pos.y);
 }
@@ -62,7 +68,7 @@ function defaultMachineCost(kind: MachineKind): number {
 
 export function buildCost(request: BuildRequest): number {
   if (request.type === 'conveyor') return CONVEYOR_COST;
-  if (request.type === 'source') return SOURCE_COST;
+  if (request.type === 'source') return SOURCE_KINDS[request.kind].cost;
   if (request.type === 'subscriber') return SUBSCRIBER_COST;
   return defaultMachineCost(request.kind);
 }
@@ -98,6 +104,22 @@ export function reconfigureMachine(
 
   state.economy.cash -= costDelta;
   return { ok: true, costDelta };
+}
+
+/** Free — picking which values `of` emits doesn't add hardware, unlike swapping a machine's recipe/count. */
+export function reconfigureSource(
+  state: SimState,
+  pos: GridPos,
+  args: MaterialId[],
+): ReconfigureSourceResult {
+  const target = findEntityAt(state, pos);
+  if (!target || target.kind !== 'source') return { ok: false, reason: 'not-a-source' };
+  const source = state.sources[target.id];
+  if (source.kind !== 'of') return { ok: false, reason: 'kind-mismatch' };
+
+  source.sequence = [...args];
+  resetSequence(source);
+  return { ok: true };
 }
 
 function conveyorConflictsWithMachinePorts(
@@ -186,8 +208,8 @@ export function place(state: SimState, request: BuildRequest, pos: GridPos): Pla
     state.sources[id] = {
       id,
       position: pos,
-      kind: 'from',
-      sequence: mine.sequence,
+      kind: request.kind,
+      sequence: request.kind === 'from' ? mine.sequence : [],
       cursor: 0,
       ticksSinceLastSpawn: 0,
       output: createPort(1),
@@ -286,7 +308,7 @@ export function erase(state: SimState, pos: GridPos): EraseResult {
     const source = state.sources[target.id];
     source.output.queue.forEach(despawn);
     delete state.sources[target.id];
-    refund = SOURCE_COST;
+    refund = SOURCE_KINDS[source.kind].cost;
   } else {
     const machine = state.machines[target.id];
     [...machine.inputs, ...machine.outputs].forEach((port) => port.queue.forEach(despawn));

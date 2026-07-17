@@ -85,9 +85,12 @@ export class GameCanvasComponent {
         this.refreshPreview();
       },
       onSourceClick: (sourceId) => {
+        const position = this.engine.state().sources[sourceId]?.position;
+        if (!position) return;
         if (this.tools.tool() === 'erase') {
-          const position = this.engine.state().sources[sourceId]?.position;
-          if (position && this.canEraseAt(position)) this.engine.erase(position);
+          if (this.canEraseAt(position)) this.engine.erase(position);
+        } else if (this.tools.tool() === null) {
+          this.tools.selectCell(position);
         }
       },
       onSubscriberClick: () => {
@@ -115,7 +118,8 @@ export class GameCanvasComponent {
     this.thumbnails.set('map', tileThumbnails.map);
     this.thumbnails.set('filter', tileThumbnails.filter);
     this.thumbnails.set('take', tileThumbnails.take);
-    this.thumbnails.set('source', tileThumbnails.source);
+    this.thumbnails.set('of', tileThumbnails.of);
+    this.thumbnails.set('from', tileThumbnails.from);
     this.thumbnails.set('subscriber', tileThumbnails.subscriber);
   }
 
@@ -144,7 +148,13 @@ export class GameCanvasComponent {
       return;
     }
     const request = this.tools.buildRequest();
-    if (request) this.engine.place(request, pos);
+    if (!request) return;
+    const result = this.engine.place(request, pos);
+    // `of` starts with an empty argument list — nothing spawns until it's configured, so open its
+    // config immediately rather than leaving the player to guess they need to select it themselves.
+    if (result.ok && request.type === 'source' && request.kind === 'of') {
+      this.tools.selectCell(pos);
+    }
   }
 
   private isClickable(pos: GridPos): boolean {

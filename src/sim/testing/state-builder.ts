@@ -46,7 +46,7 @@ export function addSource(
     outputCapacity?: number;
   },
 ): SourceEntity {
-  const kind = opts?.kind ?? 'of';
+  const kind = opts?.kind ?? 'from';
   const source: SourceEntity = {
     id: state.nextEntityId++,
     position: pos,

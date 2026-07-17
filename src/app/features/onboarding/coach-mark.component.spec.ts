@@ -51,7 +51,7 @@ describe('CoachMarkComponent', () => {
     viewport.register({ gridCellRect: () => rect } as unknown as PixiGameApp);
     onboarding.dismiss('welcome');
     const tools = TestBed.inject(BuildToolService);
-    tools.select('source');
+    tools.select('of');
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('place-source');
     const fixture = TestBed.createComponent(CoachMarkComponent);
@@ -68,7 +68,7 @@ describe('CoachMarkComponent', () => {
     const onboarding = TestBed.inject(OnboardingService);
     onboarding.dismiss('welcome');
     const tools = TestBed.inject(BuildToolService);
-    tools.select('source');
+    tools.select('of');
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('place-source');
     const fixture = TestBed.createComponent(CoachMarkComponent);
@@ -96,9 +96,10 @@ describe('CoachMarkComponent', () => {
       const sourcePos = STAGE1_MINES[0].position;
       engine.state().economy.cash = 70;
       onboarding.dismiss('welcome');
-      tools.select('source');
+      tools.select('of');
       TestBed.flushEffects();
-      engine.place({ type: 'source' }, sourcePos);
+      engine.place({ type: 'source', kind: 'of' }, sourcePos);
+      engine.reconfigureSource(sourcePos, ['carbon', 'carbon']);
       TestBed.flushEffects();
       tools.select('conveyor');
       TestBed.flushEffects();
@@ -174,9 +175,10 @@ describe('CoachMarkComponent', () => {
     const engine = TestBed.inject(SimEngineService);
     const sourcePos = STAGE1_MINES[0].position;
     onboarding.dismiss('welcome');
-    tools.select('source');
+    tools.select('of');
     TestBed.flushEffects();
-    engine.place({ type: 'source' }, sourcePos);
+    engine.place({ type: 'source', kind: 'of' }, sourcePos);
+    engine.reconfigureSource(sourcePos, ['carbon', 'carbon']);
     TestBed.flushEffects();
     tools.select('conveyor');
     TestBed.flushEffects();
@@ -202,9 +204,10 @@ describe('CoachMarkComponent', () => {
     } as unknown as PixiGameApp);
     engine.state().economy.cash = 70;
     onboarding.dismiss('welcome');
-    tools.select('source');
+    tools.select('of');
     TestBed.flushEffects();
-    engine.place({ type: 'source' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'source', kind: 'of' }, STAGE1_MINES[0].position);
+    engine.reconfigureSource(STAGE1_MINES[0].position, ['carbon', 'carbon']);
     TestBed.flushEffects();
     tools.select('conveyor');
     TestBed.flushEffects();

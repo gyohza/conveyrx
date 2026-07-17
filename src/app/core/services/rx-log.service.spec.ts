@@ -18,28 +18,28 @@ describe('RxLogService', () => {
   it('shows the fresh declaration for a placed source, with no activity yet', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     const log = TestBed.inject(RxLogService);
 
-    expect(log.code()).toContain('const carbon$ = from(');
+    expect(log.code()).toContain('const ore$ = from(');
     expect(log.code()).not.toContain('.subscribe(');
   });
 
   it('appends a `let sub = ...subscribe(...)` line the first time a source is switched on', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     const log = TestBed.inject(RxLogService);
 
     engine.toggleSubscribe();
 
-    expect(log.code()).toContain('let sub = carbon$.subscribe(');
+    expect(log.code()).toContain('let sub = ore$.subscribe(');
   });
 
   it('appends an unsubscribe() line when the source is switched back off', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     const log = TestBed.inject(RxLogService);
 
     engine.toggleSubscribe(); // on
@@ -51,7 +51,7 @@ describe('RxLogService', () => {
   it('reassigns without `let` on a second subscription, keeping the first line intact too', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     const log = TestBed.inject(RxLogService);
 
     engine.toggleSubscribe(); // on (let)
@@ -59,14 +59,14 @@ describe('RxLogService', () => {
     engine.toggleSubscribe(); // on again (reassign)
 
     const lines = log.code().split('\n');
-    expect(lines).toContain('let sub = carbon$.subscribe();');
-    expect(lines).toContain('sub = carbon$.subscribe();');
+    expect(lines).toContain('let sub = ore$.subscribe();');
+    expect(lines).toContain('sub = ore$.subscribe();');
   });
 
   it('clears the activity log — but keeps the fresh declaration — once the layout changes', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     const log = TestBed.inject(RxLogService);
     engine.toggleSubscribe();
     expect(log.code()).toContain('.subscribe(');
@@ -74,22 +74,22 @@ describe('RxLogService', () => {
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 5, y: 1 });
 
     expect(log.code()).not.toContain('.subscribe(');
-    expect(log.code()).toContain('const carbon$ = from(');
+    expect(log.code()).toContain('const ore$ = from(');
   });
 
   it('resets the first-subscribe `let` behavior for a source built again after a layout change', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
     const minePos = STAGE1_MINES[0].position;
-    engine.place({ type: 'source' }, minePos);
+    engine.place({ type: 'source', kind: 'from' }, minePos);
     const log = TestBed.inject(RxLogService);
     engine.toggleSubscribe(); // on
     engine.toggleSubscribe(); // off, before tearing the source down
 
     engine.erase(minePos);
-    engine.place({ type: 'source' }, minePos);
+    engine.place({ type: 'source', kind: 'from' }, minePos);
     engine.toggleSubscribe(); // on again, for the newly built source
 
-    expect(log.code()).toContain('let sub = carbon$.subscribe(');
+    expect(log.code()).toContain('let sub = ore$.subscribe(');
   });
 });

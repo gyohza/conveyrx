@@ -6,7 +6,7 @@ import { BuildToolService } from '@app/core/services/build-tool.service';
 import { OnboardingService } from '@app/core/services/onboarding.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { SETUP_HALLMARK_ID } from '@app/content/milestones';
-import { SOURCE_COST } from '@sim/content/economy';
+import { OF_COST } from '@sim/content/economy';
 import { RECIPES } from '@sim/content/recipes';
 import { SOURCE_KINDS } from '@sim/content/source-kinds';
 import { STAGE1_MINES } from '@sim/content/stage1-layout';
@@ -47,8 +47,8 @@ describe('ToolbarComponent', () => {
     const text = element.textContent ?? '';
     expect(text).toContain('Cursor');
     expect(text).toContain('Erase');
-    expect(text).toContain(SOURCE_KINDS.from.label);
-    expect(text).toContain(`Ƶ${SOURCE_COST}`);
+    expect(text).toContain(SOURCE_KINDS.of.label);
+    expect(text).toContain(`Ƶ${OF_COST}`);
     expect(text).toContain('pipe');
     expect(text).toContain('map');
     expect(text).toContain(`Ƶ${RECIPES.crystallize.cost}`);
@@ -63,7 +63,7 @@ describe('ToolbarComponent', () => {
     const fixture = TestBed.createComponent(ToolbarComponent);
     fixture.detectChanges();
 
-    const sourceButton = findButton(fixture, SOURCE_KINDS.from.label);
+    const sourceButton = findButton(fixture, SOURCE_KINDS.of.label);
     expect(sourceButton.title.toLowerCase()).toContain('source');
   });
 
@@ -196,8 +196,10 @@ describe('ToolbarComponent', () => {
 
       pressKey('s');
       expect(tools.tool()).toBe('conveyor');
+      pressKey('o');
+      expect(tools.tool()).toBe('of');
       pressKey('f');
-      expect(tools.tool()).toBe('source');
+      expect(tools.tool()).toBe('from');
       pressKey('E');
       expect(tools.tool()).toBe('erase');
       pressKey('m');
@@ -226,7 +228,7 @@ describe('ToolbarComponent', () => {
       const tools = TestBed.inject(BuildToolService);
       const engine = TestBed.inject(SimEngineService);
       engine.state().economy.cash = 100;
-      engine.place({ type: 'source' }, STAGE1_MINES[0].position);
+      engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
       tools.selectCell(STAGE1_MINES[0].position);
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
@@ -241,7 +243,7 @@ describe('ToolbarComponent', () => {
       const tools = TestBed.inject(BuildToolService);
       const engine = TestBed.inject(SimEngineService);
       engine.state().economy.cash = 100;
-      engine.place({ type: 'source' }, STAGE1_MINES[0].position);
+      engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
       TestBed.inject(OnboardingService).dismiss(SETUP_HALLMARK_ID);
       tools.selectCell(STAGE1_MINES[0].position);
       const fixture = TestBed.createComponent(ToolbarComponent);

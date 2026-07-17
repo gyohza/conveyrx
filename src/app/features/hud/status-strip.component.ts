@@ -5,11 +5,14 @@ import type { MaterialId } from '@sim/content/materials';
 import { RECIPES } from '@sim/content/recipes';
 import type { RecipeId } from '@sim/content/recipes';
 import { takeCost } from '@sim/content/economy';
-import type { MachineEntity, MineSpec } from '@sim/core/entities';
+import { SOURCE_KINDS } from '@sim/content/source-kinds';
+import type { MachineEntity, MineSpec, SourceEntity } from '@sim/core/entities';
 import { findEntityAt } from '@sim/core/grid';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { BuildToolService } from '@app/core/services/build-tool.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
+
+const OF_SLOT_COUNTS = [1, 2, 3, 4];
 
 function colorHex(color: number): string {
   return `#${color.toString(16).padStart(6, '0')}`;
@@ -78,6 +81,37 @@ function colorHex(color: number): string {
             </label>
           }
         }
+      } @else if (selectedSource(); as sel) {
+        <span class="font-semibold text-sky-300">{{ SOURCE_KINDS.of.label }}</span>
+        <span>{{ SOURCE_KINDS.of.description }}</span>
+        <label class="flex items-center gap-1.5">
+          <span class="sr-only">Argument count</span>
+          <select
+            class="cursor-pointer rounded bg-slate-950/60 px-1.5 py-1 text-slate-200 focus:outline-2 focus:outline-sky-400"
+            (change)="onSlotCountChange($event)"
+          >
+            @for (n of OF_SLOT_COUNTS; track n) {
+              <option [value]="n" [selected]="n === sel.source.sequence.length">
+                {{ n }} arg{{ n === 1 ? '' : 's' }}
+              </option>
+            }
+          </select>
+        </label>
+        @for (material of sel.source.sequence; track $index) {
+          <label class="flex items-center gap-1.5">
+            <span class="sr-only">Argument {{ $index + 1 }}</span>
+            <select
+              class="cursor-pointer rounded bg-slate-950/60 px-1.5 py-1 text-slate-200 focus:outline-2 focus:outline-sky-400"
+              (change)="onArgChange($index, $event)"
+            >
+              @for (option of sel.options; track option) {
+                <option [value]="option" [selected]="option === material">
+                  {{ MATERIALS[option].label }} (Ƶ{{ MATERIALS[option].sellPrice }})
+                </option>
+              }
+            </select>
+          </label>
+        }
       } @else if (hoveredMine(); as mine) {
         <span
           class="font-semibold"
@@ -111,7 +145,9 @@ export class StatusStripComponent {
   protected readonly MATERIALS = MATERIALS;
   protected readonly MACHINE_DEFS = MACHINE_DEFS;
   protected readonly RECIPES = RECIPES;
+  protected readonly SOURCE_KINDS = SOURCE_KINDS;
   protected readonly takeCost = takeCost;
+  protected readonly OF_SLOT_COUNTS = OF_SLOT_COUNTS;
 
   protected readonly selectedMachine = computed<MachineEntity | null>(() => {
     const pos = this.tools.selectedCell();
@@ -119,6 +155,22 @@ export class StatusStripComponent {
     const entity = findEntityAt(this.engine.state(), pos);
     if (!entity || entity.kind !== 'machine') return null;
     return this.engine.state().machines[entity.id];
+  });
+
+  protected readonly selectedSource = computed<{
+    source: SourceEntity;
+    options: MaterialId[];
+  } | null>(() => {
+    const pos = this.tools.selectedCell();
+    if (!pos) return null;
+    const entity = findEntityAt(this.engine.state(), pos);
+    if (!entity || entity.kind !== 'source') return null;
+    const source = this.engine.state().sources[entity.id];
+    if (source.kind !== 'of') return null;
+    const mine = this.engine
+      .state()
+      .mines.find((m) => m.position.x === pos.x && m.position.y === pos.y);
+    return { source, options: mine ? [...new Set(mine.sequence)] : [] };
   });
 
   protected readonly hoveredMine = computed(() => {
@@ -162,5 +214,25 @@ export class StatusStripComponent {
       ? machine.config.allow.filter((m) => m !== material)
       : [...machine.config.allow, material];
     this.engine.reconfigureMachine(pos, { kind: 'filter', allow });
+  }
+
+  protected onSlotCountChange(event: Event): void {
+    const pos = this.tools.selectedCell();
+    const selected = this.selectedSource();
+    if (!pos || !selected) return;
+    const count = Number((event.target as HTMLSelectElement).value);
+    const fallback = selected.options[0];
+    const args = Array.from({ length: count }, (_, i) => selected.source.sequence[i] ?? fallback);
+    this.engine.reconfigureSource(pos, args);
+  }
+
+  protected onArgChange(index: number, event: Event): void {
+    const pos = this.tools.selectedCell();
+    const selected = this.selectedSource();
+    if (!pos || !selected) return;
+    const material = (event.target as HTMLSelectElement).value as MaterialId;
+    const args = [...selected.source.sequence];
+    args[index] = material;
+    this.engine.reconfigureSource(pos, args);
   }
 }

@@ -40,13 +40,16 @@ describe('BuildToolService', () => {
     expect(service.buildRequest()).toBeNull();
   });
 
-  it('derives a source build request from the source tool', () => {
-    const service = new BuildToolService();
+  it.each(['of', 'from'] as const)(
+    'derives a source build request with kind %s from its own tool',
+    (kind) => {
+      const service = new BuildToolService();
 
-    service.select('source');
+      service.select(kind);
 
-    expect(service.buildRequest()).toEqual({ type: 'source' });
-  });
+      expect(service.buildRequest()).toEqual({ type: 'source', kind });
+    },
+  );
 
   it('tracks a selected cell, cleared by choosing a tool or deselecting', () => {
     const service = new BuildToolService();

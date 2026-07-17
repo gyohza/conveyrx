@@ -1,10 +1,12 @@
-/** interval is intentionally absent: it never completes on its own, so it's introduced later, after the subscription/leak lesson from of/from is established. */
+import { FROM_COST, OF_COST } from './economy';
+
+/** interval is intentionally absent: it never completes on its own, so it's introduced later, after the subscription/leak lesson from `from` is established. */
 export type SourceKind = 'of' | 'from';
 
 export interface SourceKindDef {
   kind: SourceKind;
   label: string;
-  upgradeCost: number;
+  cost: number;
   sequenceLength: number;
   rateTicks: number;
   description: string;
@@ -16,18 +18,18 @@ export const SOURCE_KINDS: Record<SourceKind, SourceKindDef> = {
   of: {
     kind: 'of',
     label: 'of',
-    upgradeCost: 0,
-    sequenceLength: 3,
+    cost: OF_COST,
+    sequenceLength: 2,
     rateTicks: 20,
-    description: 'starts a stream from fixed items',
+    description: 'starts a stream from explicit values',
     expandedDescription:
-      'Emits the exact items it was given, in order, then completes. Nothing is emitted until you subscribe.',
+      'A source operator — RxJS calls this category "source" operators. Emits exactly the values you give it, in the order you pick them, then completes. Nothing is extracted until you subscribe, and you choose every value by hand — nothing is drawn from an iterable automatically.',
     docsUrl: 'https://rxjs.dev/api/index/function/of',
   },
   from: {
     kind: 'from',
     label: 'from',
-    upgradeCost: 10,
+    cost: FROM_COST,
     sequenceLength: 6,
     rateTicks: 20,
     description: 'starts a stream from an iterable',

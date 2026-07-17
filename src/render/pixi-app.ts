@@ -3,6 +3,7 @@ import type { FederatedPointerEvent } from 'pixi.js';
 import { isInsideBase } from '@sim/core/base';
 import type { BaseEdge } from '@sim/core/base';
 import type { MachineKind } from '@sim/core/entities';
+import type { SourceKind } from '@sim/content/source-kinds';
 import type { Direction, EntityId, GridRect } from '@sim/core/types';
 import type { SimEvent } from '@sim/core/events';
 import type { SimState } from '@sim/core/state';
@@ -160,7 +161,7 @@ export class PixiGameApp {
   }
 
   async extractThumbnails(): Promise<
-    Record<MachineKind | 'conveyor' | 'source' | 'subscriber', string>
+    Record<MachineKind | 'conveyor' | SourceKind | 'subscriber', string>
   > {
     const extract = async (draw: () => Graphics, clearColor?: string) => {
       const g = draw();
@@ -170,15 +171,16 @@ export class PixiGameApp {
       g.destroy();
       return dataUrl;
     };
-    const [conveyor, map, filter, take, source, subscriber] = await Promise.all([
+    const [conveyor, map, filter, take, of, from, subscriber] = await Promise.all([
       extract(drawConveyorTile, '#76767c'),
       extract(() => drawMachineTile('map')),
       extract(() => drawMachineTile('filter')),
       extract(() => drawMachineTile('take')),
-      extract(drawSourceTile),
+      extract(() => drawSourceTile('of')),
+      extract(() => drawSourceTile('from')),
       extract(drawSinkTile),
     ]);
-    return { conveyor, map, filter, take, source, subscriber };
+    return { conveyor, map, filter, take, of, from, subscriber };
   }
 
   destroy(): void {

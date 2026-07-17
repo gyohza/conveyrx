@@ -10,7 +10,7 @@ import { TileThumbnailService } from '@app/core/services/tile-thumbnail.service'
 import { UiStateService } from '@app/core/services/ui-state.service';
 import type { InteractionHandlers } from '@render/pixi-app';
 import { SETUP_HALLMARK_ID } from '@app/content/milestones';
-import { SOURCE_COST } from '@sim/content/economy';
+import { FROM_COST } from '@sim/content/economy';
 import { STAGE1_MINES } from '@sim/content/stage1-layout';
 
 /** Fast-forwards past the scripted onboarding arc, as if the player had already completed it. */
@@ -37,7 +37,8 @@ function buildFakeApp() {
         map: 'data:map',
         filter: 'data:filter',
         take: 'data:take',
-        source: 'data:source',
+        of: 'data:of',
+        from: 'data:from',
         subscriber: 'data:subscriber',
       }),
       setInteractionHandlers: vi.fn((h: InteractionHandlers) => (handlers.current = h)),
@@ -101,7 +102,8 @@ describe('GameCanvasComponent', () => {
       map: 'data:map',
       filter: 'data:filter',
       take: 'data:take',
-      source: 'data:source',
+      of: 'data:of',
+      from: 'data:from',
       subscriber: 'data:subscriber',
     });
   });
@@ -193,7 +195,7 @@ describe('GameCanvasComponent', () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 5, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
     completeOnboardingSetup();
@@ -207,7 +209,7 @@ describe('GameCanvasComponent', () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 5, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 }); // placed, but disconnected from the source
 
@@ -221,7 +223,7 @@ describe('GameCanvasComponent', () => {
     const tools = TestBed.inject(BuildToolService);
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     completeOnboardingSetup();
     const sourceId = Number(Object.keys(engine.state().sources)[0]);
     const cashAfterBuilding = engine.state().economy.cash;
@@ -230,7 +232,46 @@ describe('GameCanvasComponent', () => {
     handlers.current!.onSourceClick(sourceId);
 
     expect(Object.keys(engine.state().sources)).toHaveLength(0);
-    expect(engine.state().economy.cash).toBe(cashAfterBuilding + SOURCE_COST);
+    expect(engine.state().economy.cash).toBe(cashAfterBuilding + FROM_COST);
+  });
+
+  it("auto-selects a freshly placed 'of' source, so its empty-argument config prompts immediately", async () => {
+    const { handlers } = await mount();
+    const tools = TestBed.inject(BuildToolService);
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 100;
+    tools.select('of');
+
+    handlers.current!.onPaint(STAGE1_MINES[0].position, null, null);
+
+    expect(tools.selectedCell()).toEqual(STAGE1_MINES[0].position);
+  });
+
+  it('does not auto-select a freshly placed conveyor or from source, which start already configured', async () => {
+    const { handlers } = await mount();
+    const tools = TestBed.inject(BuildToolService);
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 100;
+    tools.select('conveyor');
+
+    handlers.current!.onPaint({ x: 4, y: 4 }, null, null);
+
+    expect(tools.selectedCell()).toBeNull();
+  });
+
+  it('selects the source cell when clicked with no tool active, so its config can be edited', async () => {
+    const { handlers } = await mount();
+    const tools = TestBed.inject(BuildToolService);
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 100;
+    engine.place({ type: 'source', kind: 'of' }, STAGE1_MINES[0].position);
+    completeOnboardingSetup();
+    const sourceId = Number(Object.keys(engine.state().sources)[0]);
+    const sourcePos = engine.state().sources[sourceId].position;
+
+    handlers.current!.onSourceClick(sourceId);
+
+    expect(tools.selectedCell()).toEqual(sourcePos);
   });
 
   it('refuses to erase the source (via click or paint) while onboarding setup is still in progress', async () => {
@@ -238,7 +279,7 @@ describe('GameCanvasComponent', () => {
     const tools = TestBed.inject(BuildToolService);
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     const sourceId = Number(Object.keys(engine.state().sources)[0]);
     const sourcePos = engine.state().sources[sourceId].position;
     tools.select('erase');
@@ -255,7 +296,7 @@ describe('GameCanvasComponent', () => {
     const tools = TestBed.inject(BuildToolService);
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     completeOnboardingSetup();
     const sourceId = Number(Object.keys(engine.state().sources)[0]);
     const sourcePos = engine.state().sources[sourceId].position;

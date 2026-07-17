@@ -37,9 +37,10 @@ function placeDisconnectedSubscriber(engine: SimEngineService, tools: BuildToolS
   const onboarding = TestBed.inject(OnboardingService);
   engine.state().economy.cash = 90;
   onboarding.dismiss('welcome');
-  tools.select('source');
+  tools.select('of');
   TestBed.flushEffects();
-  engine.place({ type: 'source' }, SOURCE_POS);
+  engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
+  engine.reconfigureSource(SOURCE_POS, ['carbon', 'carbon']);
   TestBed.flushEffects();
   tools.select('conveyor');
   TestBed.flushEffects();
@@ -57,9 +58,10 @@ function runUpToSubscribing(): void {
   const engine = TestBed.inject(SimEngineService);
   engine.state().economy.cash = 70;
   onboarding.dismiss('welcome');
-  tools.select('source');
+  tools.select('of');
   TestBed.flushEffects();
-  engine.place({ type: 'source' }, SOURCE_POS);
+  engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
+  engine.reconfigureSource(SOURCE_POS, ['carbon', 'carbon']);
   TestBed.flushEffects();
   tools.select('conveyor');
   TestBed.flushEffects();
@@ -105,11 +107,15 @@ describe('OnboardingService', () => {
     onboarding.dismiss('welcome');
     expect(onboarding.active()?.id).toBe('select-source-tool');
 
-    tools.select('source');
+    tools.select('of');
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('place-source');
 
-    engine.place({ type: 'source' }, SOURCE_POS);
+    engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
+    TestBed.flushEffects();
+    expect(onboarding.active()?.id).toBe('configure-source');
+
+    engine.reconfigureSource(SOURCE_POS, ['carbon', 'carbon']);
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('select-conveyor-tool');
 
@@ -371,7 +377,7 @@ describe('OnboardingService', () => {
     const onboarding = TestBed.inject(OnboardingService);
     const tools = TestBed.inject(BuildToolService);
     onboarding.dismiss('welcome');
-    tools.select('source');
+    tools.select('of');
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('place-source');
     expect(loadSeenIds().has('select-source-tool')).toBe(false);
@@ -457,9 +463,9 @@ describe('OnboardingService', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 70;
     onboarding.dismiss('welcome');
-    tools.select('source');
+    tools.select('of');
     TestBed.flushEffects();
-    engine.place({ type: 'source' }, SOURCE_POS);
+    engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
     TestBed.flushEffects();
 
     expect(onboarding.canSubscribe()).toBe(false);
@@ -486,7 +492,7 @@ describe('OnboardingService', () => {
     const onboarding = TestBed.inject(OnboardingService);
     onboarding.dismiss('welcome');
     const tools = TestBed.inject(BuildToolService);
-    tools.select('source');
+    tools.select('of');
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('place-source');
 

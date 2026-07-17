@@ -1,5 +1,6 @@
 import { Graphics } from 'pixi.js';
 import type { MachineKind } from '@sim/core/entities';
+import type { SourceKind } from '@sim/content/source-kinds';
 
 export const CELL_SIZE = 48;
 
@@ -112,13 +113,24 @@ export function drawMachineTile(kind: MachineKind): Graphics {
   return g;
 }
 
-export function drawSourceTile(): Graphics {
+/**
+ * `of` draws parens `( )` (explicit, hand-picked values — no iterable involved); `from` draws
+ * square brackets `[ ]` ("accepts an array/iterable", what `from` actually does). Both glyphs
+ * share the same central gap, where the live remaining-item counter sits (see world-renderer.ts's
+ * `addSourceCounter`).
+ */
+export function drawSourceTile(kind: SourceKind): Graphics {
   const g = new Graphics();
   drawBaseTile(g, 0x334155, 0x1e293b);
   drawOutputNotch(g, 0xcbd5f5);
-  g.circle(-3, 0, 8).stroke({ color: 0xffffff, width: 2.5 });
-  g.rect(-4.5, -11, 3, 8).fill({ color: 0x334155 });
-  g.rect(-4.5, -10, 3, 7).fill({ color: 0xffffff });
+  const stroke = { color: 0xffffff, width: 2.5 };
+  if (kind === 'of') {
+    g.moveTo(-4.5, -8).quadraticCurveTo(-9.5, 0, -4.5, 8).stroke(stroke);
+    g.moveTo(4.5, -8).quadraticCurveTo(9.5, 0, 4.5, 8).stroke(stroke);
+  } else {
+    g.moveTo(-4.5, -8).lineTo(-9.5, -8).lineTo(-9.5, 8).lineTo(-4.5, 8).stroke(stroke);
+    g.moveTo(4.5, -8).lineTo(9.5, -8).lineTo(9.5, 8).lineTo(4.5, 8).stroke(stroke);
+  }
   return g;
 }
 

@@ -4,6 +4,7 @@ import { MATERIALS, countMaterials } from '@sim/content/materials';
 import type { MaterialId } from '@sim/content/materials';
 import { RECIPES } from '@sim/content/recipes';
 import { TICK_MS } from '@sim/content/timing';
+import type { SourceKind } from '@sim/content/source-kinds';
 import type { MachineEntity, MachineKind, SourceEntity } from '@sim/core/entities';
 import type { SimEvent } from '@sim/core/events';
 import { findEntityAt } from '@sim/core/grid';
@@ -21,7 +22,7 @@ export type Preview =
   | {
       kind: 'build';
       pos: GridPos;
-      tool: 'conveyor' | 'source' | 'subscriber' | MachineKind;
+      tool: 'conveyor' | SourceKind | 'subscriber' | MachineKind;
       direction: Direction;
       omnidirectional?: boolean;
       valid: boolean;
@@ -290,7 +291,11 @@ export class WorldRenderer {
     }
     for (const source of Object.values(state.sources)) {
       const { outSide } = machinePorts(state, source.position);
-      const sprite = this.addTile(this.textures.source, source.position, outSide ?? 'east');
+      const sprite = this.addTile(
+        this.textures.source[source.kind],
+        source.position,
+        outSide ?? 'east',
+      );
       sprite.tint = state.subscribed ? SUBSCRIBED_TINT : UNSUBSCRIBED_TINT;
       this.sourceSprites.set(source.id, sprite);
       this.addCaption(source.kind, source.position, 0xbfdbfe);
@@ -547,10 +552,10 @@ export class WorldRenderer {
   }
 
   private ghostTexture(
-    tool: 'conveyor' | 'source' | 'subscriber' | MachineKind,
+    tool: 'conveyor' | SourceKind | 'subscriber' | MachineKind,
   ): GameTextures['conveyor'] {
     if (tool === 'conveyor') return this.textures.conveyor;
-    if (tool === 'source') return this.textures.source;
+    if (tool === 'of' || tool === 'from') return this.textures.source[tool];
     if (tool === 'subscriber') return this.textures.sink;
     return this.textures.machine[tool];
   }
@@ -572,11 +577,12 @@ export class WorldRenderer {
     this.entityLayer.addChild(caption);
   }
 
+  /** Sits in the gap between the tile's own bracket/paren glyphs (see shapes.ts's `drawSourceTile`), not floating above the tile. */
   private addSourceCounter(source: SourceEntity): void {
     const remaining = source.sequence.length - source.cursor;
     const label = makeLabel(String(remaining), 10, COUNTER_COLOR, true);
     const center = cellCenter(source.position);
-    label.position.set(center.x, center.y - 13);
+    label.position.set(center.x, center.y);
     this.entityLayer.addChild(label);
     this.sourceCounters.set(source.id, { label, remaining });
   }

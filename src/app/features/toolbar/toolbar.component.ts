@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { CONVEYOR_COST, SOURCE_COST, SUBSCRIBER_COST, everAffordable } from '@sim/content/economy';
+import { CONVEYOR_COST, SUBSCRIBER_COST, everAffordable } from '@sim/content/economy';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
 import { SOURCE_KINDS } from '@sim/content/source-kinds';
 import { buildCost } from '@sim/core/editing';
@@ -145,18 +145,24 @@ export class ToolbarComponent {
     { id: 'erase', label: 'Erase', detail: 'full refund', cost: null, hotkey: 'e', icon: 'erase' },
   ]);
 
-  protected readonly creationButtons = computed<ToolButton[]>(() => [
-    {
-      id: 'source',
-      label: SOURCE_KINDS.from.label,
-      detail: SOURCE_KINDS.from.description,
-      cost: SOURCE_COST,
-      hotkey: 'f',
-      thumbnailKey: 'source',
-      tooltip: SOURCE_KINDS.from.expandedDescription,
-      docsUrl: SOURCE_KINDS.from.docsUrl,
-    },
-  ]);
+  protected readonly creationButtons = computed<ToolButton[]>(() => {
+    const peakCash = this.engine.state().economy.peakCash;
+    return (['of', 'from'] as const)
+      .map((kind) => {
+        const def = SOURCE_KINDS[kind];
+        return {
+          id: kind,
+          label: def.label,
+          detail: def.description,
+          cost: def.cost,
+          hotkey: kind === 'of' ? 'o' : 'f',
+          thumbnailKey: kind,
+          tooltip: def.expandedDescription,
+          docsUrl: def.docsUrl,
+        };
+      })
+      .filter((button) => everAffordable(peakCash, button.cost));
+  });
 
   protected readonly streamButtons = computed<ToolButton[]>(() => [
     {

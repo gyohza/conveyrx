@@ -9,6 +9,7 @@ import {
   erase,
   place,
   reconfigureMachine,
+  reconfigureSource,
   redirectConveyor,
 } from '@sim/core/editing';
 import type {
@@ -17,14 +18,14 @@ import type {
   EraseResult,
   PlaceResult,
   ReconfigureResult,
+  ReconfigureSourceResult,
 } from '@sim/core/editing';
+import type { MaterialId } from '@sim/content/materials';
 import { findEntityAt } from '@sim/core/grid';
 import type { SimEvent } from '@sim/core/events';
 import type { SimState } from '@sim/core/state';
-import type { Direction, EntityId, GridPos } from '@sim/core/types';
-import { setSourceKind, toggleSubscribe } from '@sim/core/subscription';
-import type { SetSourceKindResult } from '@sim/core/subscription';
-import type { SourceKind } from '@sim/content/source-kinds';
+import type { Direction, GridPos } from '@sim/core/types';
+import { toggleSubscribe } from '@sim/core/subscription';
 import { createStage1State } from '@sim/content/stage1-layout';
 import { loadGame, saveGame } from './game-save';
 
@@ -74,6 +75,18 @@ export class SimEngineService {
     const state = this.stateSignal();
     const before = structuredClone(state);
     const result = reconfigureMachine(state, pos, update);
+    if (result.ok) {
+      this.pushUndo(before);
+      this.publish(state);
+      this.layoutChanged.next();
+    }
+    return result;
+  }
+
+  reconfigureSource(pos: GridPos, args: MaterialId[]): ReconfigureSourceResult {
+    const state = this.stateSignal();
+    const before = structuredClone(state);
+    const result = reconfigureSource(state, pos, args);
     if (result.ok) {
       this.pushUndo(before);
       this.publish(state);
@@ -184,13 +197,6 @@ export class SimEngineService {
 
   private capHistory(stack: SimState[]): SimState[] {
     return stack.length > HISTORY_LIMIT ? stack.slice(stack.length - HISTORY_LIMIT) : stack;
-  }
-
-  setSourceKind(sourceId: EntityId, kind: SourceKind): SetSourceKindResult {
-    const state = this.stateSignal();
-    const result = setSourceKind(state, sourceId, kind);
-    if (result.ok) this.publish(state);
-    return result;
   }
 
   canPlace(request: BuildRequest, pos: GridPos): boolean {
