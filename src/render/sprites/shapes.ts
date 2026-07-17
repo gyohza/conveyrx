@@ -141,8 +141,8 @@ function drawPowerSymbol(g: Graphics, cx: number, cy: number, color: number): vo
     color,
     width: 1.6,
   });
-  g.moveTo(cx, cy - r - 1.5)
-    .lineTo(cx, cy - 1)
+  g.moveTo(cx, cy - r - 2)
+    .lineTo(cx, cy - r + 1.5)
     .stroke({ color, width: 1.6 });
 }
 
