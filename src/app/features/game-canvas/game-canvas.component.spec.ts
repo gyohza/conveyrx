@@ -300,6 +300,19 @@ describe('GameCanvasComponent', () => {
     expect(tools.selectedCell()).toBeNull();
   });
 
+  it('never arms a pipe-lay drag on the entry conveyor plugged into the Subscriber, so a plain click there still toggles the subscription', async () => {
+    const { handlers } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 100;
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
+    engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
+    engine.addSubscriberFunction('next', 'sell');
+    completeOnboardingSetup();
+
+    expect(handlers.current!.canStartPipeDrag({ x: 4, y: 2 })).toBe(false);
+  });
+
   it("auto-selects a freshly placed 'of' source, so its empty-argument config prompts immediately", async () => {
     const { handlers } = await mount();
     const tools = TestBed.inject(BuildToolService);

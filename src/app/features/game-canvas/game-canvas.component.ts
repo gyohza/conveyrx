@@ -196,6 +196,9 @@ export class GameCanvasComponent {
 
   private canStartPipeDrag(pos: GridPos): boolean {
     if (this.tools.tool() !== null) return false;
+    // The entry conveyor plugged into the Subscriber is where a plain click toggles the
+    // subscription — it must never be claimed as a drag-start cell, or that click can never land.
+    if (this.engine.isSubscriberRegion(pos)) return false;
     const kind = findEntityAt(this.engine.state(), pos)?.kind;
     return kind === 'source' || kind === 'conveyor';
   }
