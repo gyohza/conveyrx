@@ -18,8 +18,14 @@ interface PickerTarget {
   selector: 'app-source-arg-picker',
   template: `
     @if (target(); as t) {
+      <button
+        type="button"
+        class="pointer-events-auto fixed inset-0 z-40 cursor-default"
+        aria-label="Save values and close"
+        (click)="close()"
+      ></button>
       <div
-        class="pointer-events-auto fixed z-40 flex max-w-56 flex-wrap gap-1.5 rounded-lg border border-slate-700 bg-slate-900/95 p-2 shadow-xl"
+        class="pointer-events-auto fixed z-50 flex max-w-56 flex-wrap gap-1.5 rounded-lg border border-slate-700 bg-slate-900/95 p-2 shadow-xl"
         role="group"
         aria-label="Pick values for of"
         [style.top.px]="placement().top"
@@ -48,6 +54,9 @@ interface PickerTarget {
       </div>
     }
   `,
+  host: {
+    '(document:keydown.escape)': 'close()',
+  },
 })
 export class SourceArgPickerComponent {
   private readonly tools = inject(BuildToolService);
@@ -106,6 +115,10 @@ export class SourceArgPickerComponent {
   protected argNumber(index: number): number | null {
     const position = this.selectedIndices().indexOf(index);
     return position === -1 ? null : position + 1;
+  }
+
+  protected close(): void {
+    this.tools.selectCell(null);
   }
 
   protected toggle(index: number): void {

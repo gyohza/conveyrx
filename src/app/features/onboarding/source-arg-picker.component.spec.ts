@@ -48,8 +48,51 @@ describe('SourceArgPickerComponent', () => {
     const fixture = TestBed.createComponent(SourceArgPickerComponent);
     fixture.detectChanges();
 
-    const tiles = fixture.nativeElement.querySelectorAll('button');
+    const tiles = fixture.nativeElement.querySelectorAll('[role="group"] button');
     expect(tiles).toHaveLength(STAGE1_MINES[0].sequence.length);
+  });
+
+  it('renders a full-screen backdrop behind the panel while open', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const tools = TestBed.inject(BuildToolService);
+    const pos = placeOfSource(engine);
+    tools.selectCell(pos);
+    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('button.fixed.inset-0')).toBeTruthy();
+  });
+
+  it('clicking the backdrop closes the picker and keeps the chosen args', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const tools = TestBed.inject(BuildToolService);
+    const pos = placeOfSource(engine);
+    engine.reconfigureSource(pos, ['carbon', 'ice']);
+    tools.selectCell(pos);
+    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    fixture.detectChanges();
+
+    const backdrop: HTMLButtonElement = fixture.nativeElement.querySelector('button.fixed.inset-0');
+    backdrop.click();
+    fixture.detectChanges();
+
+    expect(tools.selectedCell()).toBeNull();
+    expect(fixture.nativeElement.querySelector('[role="group"]')).toBeNull();
+    expect(Object.values(engine.state().sources)[0].sequence).toEqual(['carbon', 'ice']);
+  });
+
+  it('pressing Escape closes the picker', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const tools = TestBed.inject(BuildToolService);
+    const pos = placeOfSource(engine);
+    tools.selectCell(pos);
+    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    fixture.detectChanges();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    expect(tools.selectedCell()).toBeNull();
   });
 
   it('appends a clicked tile as the next argument, in click order', () => {
@@ -60,7 +103,9 @@ describe('SourceArgPickerComponent', () => {
     const fixture = TestBed.createComponent(SourceArgPickerComponent);
     fixture.detectChanges();
 
-    const tiles = [...fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[];
+    const tiles = [
+      ...fixture.nativeElement.querySelectorAll('[role="group"] button'),
+    ] as HTMLButtonElement[];
     tiles[0].click(); // carbon
     fixture.detectChanges();
     tiles[2].click(); // ice
@@ -79,7 +124,9 @@ describe('SourceArgPickerComponent', () => {
     const fixture = TestBed.createComponent(SourceArgPickerComponent);
     fixture.detectChanges();
 
-    const tiles = [...fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[];
+    const tiles = [
+      ...fixture.nativeElement.querySelectorAll('[role="group"] button'),
+    ] as HTMLButtonElement[];
     tiles[0].click(); // untoggle the first carbon (index 0)
     fixture.detectChanges();
 
@@ -96,7 +143,9 @@ describe('SourceArgPickerComponent', () => {
     const fixture = TestBed.createComponent(SourceArgPickerComponent);
     fixture.detectChanges();
 
-    const tiles = [...fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[];
+    const tiles = [
+      ...fixture.nativeElement.querySelectorAll('[role="group"] button'),
+    ] as HTMLButtonElement[];
     // sequence is [carbon, carbon, ice, ice]; ['ice', 'carbon'] greedily matches ice@2, carbon@0
     expect(tiles[2].getAttribute('aria-pressed')).toBe('true');
     expect(tiles[2].textContent).toContain('1');
