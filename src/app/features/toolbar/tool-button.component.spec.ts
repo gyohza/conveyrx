@@ -103,4 +103,14 @@ describe('ToolButtonComponent', () => {
       true,
     );
   });
+
+  it('marks its thumbnail as non-draggable, so a press-and-drag never gets hijacked into a native image drag', () => {
+    const fixture = TestBed.createComponent(ToolButtonComponent);
+    setInputs(fixture, {});
+    fixture.componentRef.setInput('thumbnailUrl', 'data:image/png;base64,abc');
+    fixture.detectChanges();
+
+    const img = fixture.nativeElement.querySelector('img') as HTMLImageElement;
+    expect(img.draggable).toBe(false);
+  });
 });

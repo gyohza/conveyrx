@@ -27,7 +27,7 @@ import { Component, input, output } from '@angular/core';
       >
         <span class="flex size-9 shrink-0 items-center justify-center rounded-md bg-slate-950/60">
           @if (thumbnailUrl(); as url) {
-            <img [src]="url" alt="" class="size-8" />
+            <img [src]="url" alt="" class="size-8" draggable="false" />
           } @else if (icon() === 'cursor') {
             <svg viewBox="0 0 24 24" class="size-5 text-slate-300" fill="currentColor">
               <path d="M5 3l14 8.5-6.2 1.3L11 19z" />
