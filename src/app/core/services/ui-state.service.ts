@@ -1,11 +1,19 @@
 import { Injectable, signal } from '@angular/core';
 import { Subject } from 'rxjs';
+import type { SourceKind } from '@sim/content/source-kinds';
 import type { SubscriberColumn } from '@sim/core/subscriber';
 import type { GridPos } from '@sim/core/types';
 
 export interface FunctionPickerTarget {
   column: SubscriberColumn;
   pos: GridPos;
+}
+
+/** A creation-tool button being dragged from the toolbar, tracked at the current pointer position. */
+export interface ToolbarDrag {
+  kind: SourceKind;
+  x: number;
+  y: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -17,4 +25,6 @@ export class UiStateService {
   readonly resetRequested = new Subject<void>();
   /** Non-null while the function inventory picker is open for a specific empty "+" slot. */
   readonly functionPicker = signal<FunctionPickerTarget | null>(null);
+  /** Non-null while a creation-tool button is being dragged from the toolbar toward the canvas. */
+  readonly toolbarDrag = signal<ToolbarDrag | null>(null);
 }

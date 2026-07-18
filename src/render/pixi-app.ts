@@ -174,6 +174,16 @@ export class PixiGameApp {
   }
 
   /**
+   * Inverse of {@link gridCellRect} — resolves a raw client-space point (e.g. from a native DOM
+   * pointer event, not routed through Pixi's own event system) to the grid cell under it, if any.
+   */
+  cellAtClientPoint(clientX: number, clientY: number): GridPos | null {
+    const canvasRect = this.app.canvas.getBoundingClientRect();
+    const local = this.world.toLocal({ x: clientX - canvasRect.left, y: clientY - canvasRect.top });
+    return cellAtLocalPoint(local, this.gridSize, CELL_SIZE);
+  }
+
+  /**
    * A grid edit (e.g. a Delete-key erase, which fires with no pointer event of its own) can
    * change what's clickable under an unmoved cursor — recompute against the last hovered cell.
    */

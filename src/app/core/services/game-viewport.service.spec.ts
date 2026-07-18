@@ -62,4 +62,21 @@ describe('GameViewportService', () => {
 
     expect(viewport.gridRect({ min: { x: 0, y: 0 }, max: { x: 1, y: 1 } })).toBeNull();
   });
+
+  it('resolves a client point to a grid cell via the registered app', () => {
+    const app = {
+      cellAtClientPoint: vi.fn().mockReturnValue({ x: 3, y: 1 }),
+    } as unknown as PixiGameApp;
+    const viewport = TestBed.inject(GameViewportService);
+    viewport.register(app);
+
+    expect(viewport.cellAtClientPoint(120, 80)).toEqual({ x: 3, y: 1 });
+    expect(app.cellAtClientPoint).toHaveBeenCalledWith(120, 80);
+  });
+
+  it('resolves no cell from a client point when no app is registered', () => {
+    const viewport = TestBed.inject(GameViewportService);
+
+    expect(viewport.cellAtClientPoint(120, 80)).toBeNull();
+  });
 });

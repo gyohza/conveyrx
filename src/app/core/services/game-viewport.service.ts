@@ -33,4 +33,8 @@ export class GameViewportService {
       bottomRight.bottom - topLeft.top,
     );
   }
+
+  cellAtClientPoint(clientX: number, clientY: number): GridPos | null {
+    return this.app?.cellAtClientPoint(clientX, clientY) ?? null;
+  }
 }

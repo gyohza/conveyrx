@@ -3,8 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ToolbarComponent } from './toolbar.component';
 import { BuildToolService } from '@app/core/services/build-tool.service';
+import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { OnboardingService } from '@app/core/services/onboarding.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
+import { UiStateService } from '@app/core/services/ui-state.service';
+import type { PixiGameApp } from '@render/pixi-app';
+import type { GridPos } from '@sim/core/types';
 import { SETUP_HALLMARK_ID } from '@app/content/milestones';
 import { OF_COST } from '@sim/content/economy';
 import { RECIPES } from '@sim/content/recipes';
@@ -69,6 +73,14 @@ describe('ToolbarComponent', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('rotate');
+  });
+
+  it('renders above a coach-mark spotlight band (z-30), so its buttons stay reachable mid-tutorial', () => {
+    const fixture = TestBed.createComponent(ToolbarComponent);
+    fixture.detectChanges();
+
+    const nav = (fixture.nativeElement as HTMLElement).querySelector('nav');
+    expect(nav?.className).toMatch(/\bz-(3[1-9]|[4-9]\d|\d{3,})\b|z-\[3[1-9]\]/);
   });
 
   it('selects a tool on click and marks it pressed', () => {
@@ -269,6 +281,123 @@ describe('ToolbarComponent', () => {
       pressKey('Escape');
 
       expect(tools.selectedCell()).toBeNull();
+    });
+  });
+
+  describe('dragging a creation tool onto the grid', () => {
+    function registerViewport(cell: GridPos | null): void {
+      TestBed.inject(GameViewportService).register({
+        cellAtClientPoint: () => cell,
+      } as unknown as PixiGameApp);
+    }
+
+    function startDrag(fixture: ComponentFixture<ToolbarComponent>, label: string): void {
+      findButton(fixture, label).dispatchEvent(
+        new PointerEvent('pointerdown', { clientX: 10, clientY: 10, bubbles: true }),
+      );
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 60, clientY: 60 }));
+      fixture.detectChanges();
+    }
+
+    it('a press-and-drag past the threshold starts a drag with a ghost, without selecting the tool', () => {
+      const tools = TestBed.inject(BuildToolService);
+      const ui = TestBed.inject(UiStateService);
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      fixture.detectChanges();
+
+      startDrag(fixture, SOURCE_KINDS.of.label);
+
+      expect(ui.toolbarDrag()?.kind).toBe('of');
+      expect(tools.tool()).toBeNull();
+      const ghost = (fixture.nativeElement as HTMLElement).querySelector(
+        '.pointer-events-none.fixed',
+      );
+      expect(ghost).toBeTruthy();
+    });
+
+    it('a press that never crosses the threshold starts no drag', () => {
+      const ui = TestBed.inject(UiStateService);
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      fixture.detectChanges();
+
+      findButton(fixture, SOURCE_KINDS.of.label).dispatchEvent(
+        new PointerEvent('pointerdown', { clientX: 10, clientY: 10, bubbles: true }),
+      );
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 12, clientY: 12 }));
+      document.dispatchEvent(new PointerEvent('pointerup', { clientX: 12, clientY: 12 }));
+
+      expect(ui.toolbarDrag()).toBeNull();
+    });
+
+    it('dropping on the mine builds the source there, still with no tool armed', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const tools = TestBed.inject(BuildToolService);
+      registerViewport(STAGE1_MINES[0].position);
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      fixture.detectChanges();
+
+      startDrag(fixture, SOURCE_KINDS.of.label);
+      document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
+
+      const sources = Object.values(engine.state().sources);
+      expect(sources).toHaveLength(1);
+      expect(sources[0].kind).toBe('of');
+      expect(tools.tool()).toBeNull();
+    });
+
+    it('dropping of opens its value picker on the freshly-placed cell', () => {
+      const tools = TestBed.inject(BuildToolService);
+      registerViewport(STAGE1_MINES[0].position);
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      fixture.detectChanges();
+
+      startDrag(fixture, SOURCE_KINDS.of.label);
+      document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
+
+      expect(tools.selectedCell()).toEqual(STAGE1_MINES[0].position);
+    });
+
+    it('dropping on a cell with no mine builds nothing and clears the drag', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const ui = TestBed.inject(UiStateService);
+      registerViewport({ x: 4, y: 2 });
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      fixture.detectChanges();
+
+      startDrag(fixture, SOURCE_KINDS.of.label);
+      document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
+      fixture.detectChanges();
+
+      expect(Object.values(engine.state().sources)).toHaveLength(0);
+      expect(ui.toolbarDrag()).toBeNull();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.pointer-events-none.fixed'),
+      ).toBeNull();
+    });
+
+    it('dropping outside the canvas entirely builds nothing', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const ui = TestBed.inject(UiStateService);
+      registerViewport(null);
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      fixture.detectChanges();
+
+      startDrag(fixture, SOURCE_KINDS.of.label);
+      document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
+
+      expect(Object.values(engine.state().sources)).toHaveLength(0);
+      expect(ui.toolbarDrag()).toBeNull();
+    });
+
+    it('the ghost follows the pointer as it moves', () => {
+      const ui = TestBed.inject(UiStateService);
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      fixture.detectChanges();
+
+      startDrag(fixture, SOURCE_KINDS.of.label);
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 300, clientY: 250 }));
+
+      expect(ui.toolbarDrag()).toEqual({ kind: 'of', x: 300, y: 250 });
     });
   });
 });
