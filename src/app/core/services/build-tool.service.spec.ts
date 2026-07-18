@@ -12,10 +12,10 @@ describe('BuildToolService', () => {
   it('selects a tool, and selecting it again deselects it', () => {
     const service = new BuildToolService();
 
-    service.select('conveyor');
-    expect(service.tool()).toBe('conveyor');
+    service.select('erase');
+    expect(service.tool()).toBe('erase');
 
-    service.select('conveyor');
+    service.select('erase');
     expect(service.tool()).toBeNull();
   });
 
@@ -30,13 +30,10 @@ describe('BuildToolService', () => {
     },
   );
 
-  it('produces no build request for the erase or conveyor tools (conveyor placement is handled directly by the caller)', () => {
+  it('produces no build request for the erase tool', () => {
     const service = new BuildToolService();
 
     service.select('erase');
-    expect(service.buildRequest()).toBeNull();
-
-    service.select('conveyor');
     expect(service.buildRequest()).toBeNull();
   });
 
@@ -58,7 +55,7 @@ describe('BuildToolService', () => {
     service.selectCell({ x: 2, y: 3 });
     expect(service.selectedCell()).toEqual({ x: 2, y: 3 });
 
-    service.select('conveyor');
+    service.select('erase');
     expect(service.selectedCell()).toBeNull();
 
     service.selectCell({ x: 1, y: 1 });

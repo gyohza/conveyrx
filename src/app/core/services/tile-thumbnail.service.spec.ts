@@ -6,12 +6,12 @@ describe('TileThumbnailService', () => {
     const service = new TileThumbnailService();
     expect(service.thumbnails()).toEqual({});
 
-    service.set('conveyor', 'data:image/png;base64,AAA');
-    service.set('map', 'data:image/png;base64,BBB');
+    service.set('map', 'data:image/png;base64,AAA');
+    service.set('filter', 'data:image/png;base64,BBB');
 
     expect(service.thumbnails()).toEqual({
-      conveyor: 'data:image/png;base64,AAA',
-      map: 'data:image/png;base64,BBB',
+      map: 'data:image/png;base64,AAA',
+      filter: 'data:image/png;base64,BBB',
     });
   });
 });

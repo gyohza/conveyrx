@@ -44,6 +44,7 @@ export class GameCanvasComponent {
   private readonly subscriptions: Subscription[] = [];
   private hoveredCell: GridPos | null = null;
   private activeDragDirection: Direction | null = null;
+  private layingPipe = false;
   private destroyed = false;
 
   constructor() {
@@ -83,7 +84,17 @@ export class GameCanvasComponent {
       },
       onPaintEnd: () => {
         this.activeDragDirection = null;
+        this.layingPipe = false;
         this.refreshPreview();
+      },
+      canStartPipeDrag: (pos) => this.canStartPipeDrag(pos),
+      onPipeDragArmed: () => {
+        // Closes an open config picker (e.g. `of`'s value picker) anchored to this cell before the
+        // drag has a chance to move underneath it — see `InteractionHandlers.onPipeDragArmed`.
+        this.tools.selectCell(null);
+      },
+      onPipeDragStart: () => {
+        this.layingPipe = true;
       },
       onSourceClick: (sourceId) => {
         const position = this.engine.state().sources[sourceId]?.position;
@@ -138,7 +149,6 @@ export class GameCanvasComponent {
       this.ui.resetRequested.subscribe(() => void this.playResetTransition()),
     );
     const tileThumbnails = await app.extractThumbnails();
-    this.thumbnails.set('conveyor', tileThumbnails.conveyor);
     this.thumbnails.set('map', tileThumbnails.map);
     this.thumbnails.set('filter', tileThumbnails.filter);
     this.thumbnails.set('take', tileThumbnails.take);
@@ -151,6 +161,14 @@ export class GameCanvasComponent {
     dragDirection: Direction | null,
     previousCell: GridPos | null,
   ): void {
+    if (this.layingPipe) {
+      // previousCell was placed pointing straight on when entered; a turn now reveals it's a
+      // corner, so re-aim it toward the cell we're entering.
+      if (dragDirection && previousCell) this.engine.redirectConveyor(previousCell, dragDirection);
+      const direction = dragDirection ?? inferConveyorDirection(this.engine.state(), pos);
+      this.engine.place({ type: 'conveyor', direction }, pos);
+      return;
+    }
     const tool = this.tools.tool();
     if (tool === null) {
       const selected = this.canEraseAt(pos) ? pos : null;
@@ -160,14 +178,6 @@ export class GameCanvasComponent {
     }
     if (tool === 'erase') {
       if (this.canEraseAt(pos)) this.engine.erase(pos);
-      return;
-    }
-    if (tool === 'conveyor') {
-      // previousCell was placed pointing straight on when entered; a turn now reveals it's a
-      // corner, so re-aim it toward the cell we're entering.
-      if (dragDirection && previousCell) this.engine.redirectConveyor(previousCell, dragDirection);
-      const direction = dragDirection ?? inferConveyorDirection(this.engine.state(), pos);
-      this.engine.place({ type: 'conveyor', direction }, pos);
       return;
     }
     const request = this.tools.buildRequest();
@@ -182,6 +192,12 @@ export class GameCanvasComponent {
 
   private isClickable(pos: GridPos): boolean {
     return this.tools.tool() === null ? this.canEraseAt(pos) : true;
+  }
+
+  private canStartPipeDrag(pos: GridPos): boolean {
+    if (this.tools.tool() !== null) return false;
+    const kind = findEntityAt(this.engine.state(), pos)?.kind;
+    return kind === 'source' || kind === 'conveyor';
   }
 
   /** Dissolves the current layout away, resets underneath it, then brings the fresh grid back in. */
@@ -211,10 +227,7 @@ export class GameCanvasComponent {
   private buildPreview(): Preview | null {
     const pos = this.hoveredCell;
     if (!pos) return null;
-    const tool = this.tools.tool();
-    if (tool === null) return { kind: 'hover', pos };
-    if (tool === 'erase') return { kind: 'erase', pos, valid: this.canEraseAt(pos) };
-    if (tool === 'conveyor') {
+    if (this.layingPipe) {
       const state = this.engine.state();
       const feeder = this.activeDragDirection ?? feederDirection(state, pos);
       const direction = feeder ?? inferConveyorDirection(state, pos);
@@ -227,6 +240,9 @@ export class GameCanvasComponent {
         valid: this.engine.canPlace({ type: 'conveyor', direction }, pos),
       };
     }
+    const tool = this.tools.tool();
+    if (tool === null) return { kind: 'hover', pos };
+    if (tool === 'erase') return { kind: 'erase', pos, valid: this.canEraseAt(pos) };
     const request = this.tools.buildRequest();
     if (!request) return { kind: 'hover', pos };
     return {

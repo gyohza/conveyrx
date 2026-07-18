@@ -42,8 +42,6 @@ function placeDisconnectedSubscriber(engine: SimEngineService, tools: BuildToolS
   engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
   engine.reconfigureSource(SOURCE_POS, ['carbon', 'carbon']);
   TestBed.flushEffects();
-  tools.select('conveyor');
-  TestBed.flushEffects();
   engine.place(
     { type: 'conveyor', direction: 'east' },
     { x: STRAY_SUBSCRIBER_POS.x - 1, y: STRAY_SUBSCRIBER_POS.y },
@@ -67,8 +65,6 @@ function runUpToSubscribing(): void {
   engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
   engine.reconfigureSource(SOURCE_POS, ['carbon', 'carbon']);
   TestBed.flushEffects();
-  tools.select('conveyor');
-  TestBed.flushEffects();
   connectSourceToSink(engine);
   TestBed.flushEffects();
   placeSubscriber(engine);
@@ -91,12 +87,12 @@ describe('OnboardingService', () => {
     expect(onboarding.active()?.id).toBe('welcome');
   });
 
-  it('does not skip "pick your source" just because the player tried the pipe tool first', () => {
+  it('does not skip "pick your source" just because the player tried a different tool first', () => {
     const onboarding = TestBed.inject(OnboardingService);
     const tools = TestBed.inject(BuildToolService);
     onboarding.dismiss('welcome');
 
-    tools.select('conveyor');
+    tools.select('erase');
     TestBed.flushEffects();
 
     expect(onboarding.active()?.id).toBe('select-source-tool');
@@ -118,11 +114,7 @@ describe('OnboardingService', () => {
     engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
     engine.reconfigureSource(SOURCE_POS, ['carbon', 'carbon']);
     TestBed.flushEffects();
-    expect(onboarding.active()?.id).toBe('select-conveyor-tool');
-
-    tools.select('conveyor');
-    TestBed.flushEffects();
-    expect(onboarding.active()?.id).toBe('place-subscriber');
+    expect(onboarding.active()?.id).toBe('lay-pipe');
 
     connectSourceToSink(engine);
     TestBed.flushEffects();
@@ -429,7 +421,7 @@ describe('OnboardingService', () => {
     for (const id of [
       'select-source-tool',
       'place-source',
-      'select-conveyor-tool',
+      'lay-pipe',
       'place-subscriber',
       'connect-source-to-subscriber',
       'source-subscribed',
@@ -496,8 +488,6 @@ describe('OnboardingService', () => {
 
     expect(onboarding.canSubscribe()).toBe(false);
 
-    tools.select('conveyor');
-    TestBed.flushEffects();
     connectSourceToSink(engine);
     TestBed.flushEffects();
     expect(onboarding.canSubscribe()).toBe(false); // pipe run exists, but no Subscriber yet

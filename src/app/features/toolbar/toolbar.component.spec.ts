@@ -37,7 +37,7 @@ describe('ToolbarComponent', () => {
     localStorage.clear();
   });
 
-  it('renders every tool, grouped into Tools, Stream, Creation, and Operators sections', () => {
+  it('renders every tool, grouped into Tools, Creation, and Operators sections', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.peakCash = RECIPES.crystallize.cost;
     const fixture = TestBed.createComponent(ToolbarComponent);
@@ -49,14 +49,11 @@ describe('ToolbarComponent', () => {
     expect(text).toContain('Erase');
     expect(text).toContain(SOURCE_KINDS.of.label);
     expect(text).toContain(`Ƶ${OF_COST}`);
-    expect(text).toContain('pipe');
     expect(text).toContain('map');
     expect(text).toContain(`Ƶ${RECIPES.crystallize.cost}`);
 
-    // Stream comes before Creation — RxJS terminology, ordered so the stream a source feeds
-    // into reads first, per Dan's explicit request.
     const headings = [...element.querySelectorAll('h2')].map((h) => h.textContent?.trim());
-    expect(headings).toEqual(['Tools', 'Stream', 'Creation', 'Operators']);
+    expect(headings).toEqual(['Tools', 'Creation', 'Operators']);
   });
 
   it('explains the "source" RxJS terminology via a tooltip instead of the category name', () => {
@@ -79,12 +76,12 @@ describe('ToolbarComponent', () => {
     const fixture = TestBed.createComponent(ToolbarComponent);
     fixture.detectChanges();
 
-    const pipeButton = findButton(fixture, 'pipe');
-    pipeButton.click();
+    const ofButton = findButton(fixture, SOURCE_KINDS.of.label);
+    ofButton.click();
     fixture.detectChanges();
 
-    expect(tools.tool()).toBe('conveyor');
-    expect(pipeButton.getAttribute('aria-pressed')).toBe('true');
+    expect(tools.tool()).toBe('of');
+    expect(ofButton.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('the cursor tool is pressed by default and deselects any active tool on click', () => {
@@ -95,7 +92,7 @@ describe('ToolbarComponent', () => {
     const cursorButton = findButton(fixture, 'Cursor');
     expect(cursorButton.getAttribute('aria-pressed')).toBe('true');
 
-    tools.select('conveyor');
+    tools.select('erase');
     fixture.detectChanges();
     expect(cursorButton.getAttribute('aria-pressed')).toBe('false');
 
@@ -114,8 +111,8 @@ describe('ToolbarComponent', () => {
     expect(cursorButton.textContent?.toUpperCase()).toContain('C');
     expect(cursorButton.className).toContain('cursor-pointer');
 
-    const pipeButton = findButton(fixture, 'pipe');
-    expect(pipeButton.textContent?.toUpperCase()).toContain('S');
+    const ofButton = findButton(fixture, SOURCE_KINDS.of.label);
+    expect(ofButton.textContent?.toUpperCase()).toContain('O');
   });
 
   it('disables tools the player cannot afford', () => {
@@ -194,8 +191,6 @@ describe('ToolbarComponent', () => {
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
 
-      pressKey('s');
-      expect(tools.tool()).toBe('conveyor');
       pressKey('o');
       expect(tools.tool()).toBe('of');
       pressKey('f');

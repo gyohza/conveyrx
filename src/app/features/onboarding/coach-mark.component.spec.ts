@@ -101,8 +101,6 @@ describe('CoachMarkComponent', () => {
       engine.place({ type: 'source', kind: 'of' }, sourcePos);
       engine.reconfigureSource(sourcePos, ['carbon', 'carbon']);
       TestBed.flushEffects();
-      tools.select('conveyor');
-      TestBed.flushEffects();
       for (let x = sourcePos.x + 1; x < STAGE1_SINK_POS.x; x++) {
         engine.place({ type: 'conveyor', direction: 'east' }, { x, y: sourcePos.y });
       }
@@ -180,8 +178,6 @@ describe('CoachMarkComponent', () => {
     engine.place({ type: 'source', kind: 'of' }, sourcePos);
     engine.reconfigureSource(sourcePos, ['carbon', 'carbon']);
     TestBed.flushEffects();
-    tools.select('conveyor');
-    TestBed.flushEffects();
     engine.place({ type: 'conveyor', direction: 'east' }, { x: sourcePos.x + 1, y: sourcePos.y });
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('place-subscriber');
@@ -207,8 +203,6 @@ describe('CoachMarkComponent', () => {
     TestBed.flushEffects();
     engine.place({ type: 'source', kind: 'of' }, STAGE1_MINES[0].position);
     engine.reconfigureSource(STAGE1_MINES[0].position, ['carbon', 'carbon']);
-    TestBed.flushEffects();
-    tools.select('conveyor');
     TestBed.flushEffects();
     // A disconnected pipe stub, with the Subscriber dropped onto the empty cell it points into —
     // far from the source (not merely diagonal to it, which `machinePorts` would still treat as

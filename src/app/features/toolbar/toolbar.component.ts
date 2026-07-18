@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { CONVEYOR_COST, everAffordable } from '@sim/content/economy';
+import { everAffordable } from '@sim/content/economy';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
 import { SOURCE_KINDS } from '@sim/content/source-kinds';
 import { buildCost } from '@sim/core/editing';
@@ -50,26 +50,6 @@ const HEADER_CLASSES =
             [cost]="button.cost"
             [hotkey]="button.hotkey"
             [icon]="button.icon"
-            [pressed]="tools.tool() === button.id"
-            [affordable]="isAffordable(button)"
-            (picked)="onSelectButton(button.id)"
-          />
-        }
-      </section>
-
-      <div [class]="DIVIDER_CLASSES" aria-hidden="true"></div>
-
-      <h2 [class]="HEADER_CLASSES">Stream</h2>
-      <section [class]="SECTION_CLASSES">
-        @for (button of streamButtons(); track button.id) {
-          <app-tool-button
-            [id]="button.id"
-            [label]="button.label"
-            [detail]="button.detail"
-            [cost]="button.cost"
-            [hotkey]="button.hotkey"
-            [thumbnailUrl]="thumbnailUrl(button.thumbnailKey)"
-            [tooltip]="button.tooltip"
             [pressed]="tools.tool() === button.id"
             [affordable]="isAffordable(button)"
             (picked)="onSelectButton(button.id)"
@@ -164,17 +144,6 @@ export class ToolbarComponent {
       .filter((button) => everAffordable(peakCash, button.cost));
   });
 
-  protected readonly streamButtons = computed<ToolButton[]>(() => [
-    {
-      id: 'conveyor',
-      label: 'pipe',
-      detail: 'carries packets',
-      cost: CONVEYOR_COST,
-      hotkey: 's',
-      thumbnailKey: 'conveyor',
-    },
-  ]);
-
   protected readonly operatorButtons = computed<ToolButton[]>(() => {
     const peakCash = this.engine.state().economy.peakCash;
     return (['map', 'filter', 'take'] as const)
@@ -196,7 +165,6 @@ export class ToolbarComponent {
 
   private readonly buttons = computed<ToolButton[]>(() => [
     ...this.toolButtons(),
-    ...this.streamButtons(),
     ...this.creationButtons(),
     ...this.operatorButtons(),
   ]);

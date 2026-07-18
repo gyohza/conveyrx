@@ -97,7 +97,6 @@ describe('GameCanvasComponent', () => {
     const thumbnails = TestBed.inject(TileThumbnailService);
 
     expect(thumbnails.thumbnails()).toEqual({
-      conveyor: 'data:conveyor',
       map: 'data:map',
       filter: 'data:filter',
       take: 'data:take',
@@ -152,13 +151,12 @@ describe('GameCanvasComponent', () => {
     expect(onboarding.active()?.id).toBe('welcome');
   });
 
-  it('places the selected building when the player paints a cell', async () => {
+  it('lays a conveyor when a pipe-lay drag paints a cell', async () => {
     const { handlers } = await mount();
-    const tools = TestBed.inject(BuildToolService);
     const engine = TestBed.inject(SimEngineService);
-    tools.select('conveyor');
 
-    handlers.current!.onPaint({ x: 4, y: 4 }, null, null);
+    handlers.current!.onPipeDragStart();
+    handlers.current!.onPaint({ x: 4, y: 4 }, 'east', { x: 3, y: 4 });
 
     expect(Object.values(engine.state().conveyors)).toHaveLength(1);
   });
@@ -292,6 +290,16 @@ describe('GameCanvasComponent', () => {
     expect(engine.state().economy.cash).toBe(cashAfterBuilding + FROM_COST);
   });
 
+  it("closes any open cell selection (e.g. an of source's config picker) the instant a press arms a pipe-lay drag", async () => {
+    const { handlers } = await mount();
+    const tools = TestBed.inject(BuildToolService);
+    tools.selectCell({ x: 1, y: 2 });
+
+    handlers.current!.onPipeDragArmed();
+
+    expect(tools.selectedCell()).toBeNull();
+  });
+
   it("auto-selects a freshly placed 'of' source, so its empty-argument config prompts immediately", async () => {
     const { handlers } = await mount();
     const tools = TestBed.inject(BuildToolService);
@@ -304,16 +312,17 @@ describe('GameCanvasComponent', () => {
     expect(tools.selectedCell()).toEqual(STAGE1_MINES[0].position);
   });
 
-  it('does not auto-select a freshly placed conveyor or from source, which start already configured', async () => {
+  it('does not auto-select a conveyor laid via a pipe-lay drag, which starts already configured', async () => {
     const { handlers } = await mount();
     const tools = TestBed.inject(BuildToolService);
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    tools.select('conveyor');
 
-    handlers.current!.onPaint({ x: 4, y: 4 }, null, null);
+    handlers.current!.onPipeDragStart();
+    handlers.current!.onPaint({ x: 4, y: 4 }, 'east', { x: 3, y: 4 });
 
     expect(tools.selectedCell()).toBeNull();
+    expect(Object.values(engine.state().conveyors)).toHaveLength(1);
   });
 
   it('selects the source cell when clicked with no tool active, so its config can be edited', async () => {
@@ -366,10 +375,9 @@ describe('GameCanvasComponent', () => {
 
   it('places a conveyor facing the drag direction when one is given, ignoring adjacency', async () => {
     const { handlers } = await mount();
-    const tools = TestBed.inject(BuildToolService);
     const engine = TestBed.inject(SimEngineService);
-    tools.select('conveyor');
 
+    handlers.current!.onPipeDragStart();
     handlers.current!.onPaint({ x: 4, y: 4 }, 'south', null);
 
     const placed = Object.values(engine.state().conveyors)[0];
@@ -378,13 +386,12 @@ describe('GameCanvasComponent', () => {
 
   it('retroactively re-aims the previous cell when the drag turns a corner', async () => {
     const { handlers } = await mount();
-    const tools = TestBed.inject(BuildToolService);
     const engine = TestBed.inject(SimEngineService);
-    tools.select('conveyor');
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 3, y: 3 }); // the pipe-lay drag starts here
 
     // Drag east then turn south: the corner tile is entered heading east, so it's placed
     // facing east — only once the drag continues south should it be re-aimed.
-    handlers.current!.onPaint({ x: 3, y: 3 }, null, null);
+    handlers.current!.onPipeDragStart();
     handlers.current!.onPaint({ x: 4, y: 3 }, 'east', { x: 3, y: 3 });
     handlers.current!.onPaint({ x: 4, y: 4 }, 'south', { x: 4, y: 3 });
 
@@ -394,13 +401,12 @@ describe('GameCanvasComponent', () => {
     expect(corner?.direction).toBe('south');
   });
 
-  it('falls back to continuing a single feeding neighbor for a plain click with no drag direction', async () => {
+  it('falls back to continuing a single feeding neighbor when no drag direction is given', async () => {
     const { handlers } = await mount();
-    const tools = TestBed.inject(BuildToolService);
     const engine = TestBed.inject(SimEngineService);
     engine.place({ type: 'conveyor', direction: 'south' }, { x: 4, y: 3 }); // feeds (4,4) from the north
-    tools.select('conveyor');
 
+    handlers.current!.onPipeDragStart();
     handlers.current!.onPaint({ x: 4, y: 4 }, null, null);
 
     const placed = Object.values(engine.state().conveyors).find(
@@ -431,7 +437,7 @@ describe('GameCanvasComponent', () => {
     expect(handlers.current!.isClickable({ x: 5, y: 5 })).toBe(false);
     expect(handlers.current!.isClickable({ x: 2, y: 2 })).toBe(true);
 
-    tools.select('conveyor');
+    tools.select('erase');
     expect(handlers.current!.isClickable({ x: 5, y: 5 })).toBe(true);
   });
 
@@ -452,8 +458,7 @@ describe('GameCanvasComponent', () => {
   it('shows the omnidirectional ghost with no feeding neighbor, and a specific direction once one exists', async () => {
     const { app, handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
-    const tools = TestBed.inject(BuildToolService);
-    tools.select('conveyor');
+    handlers.current!.onPipeDragStart();
 
     handlers.current!.onHover({ x: 4, y: 4 });
     expect(app.setPreview).toHaveBeenLastCalledWith(
@@ -472,11 +477,10 @@ describe('GameCanvasComponent', () => {
     );
   });
 
-  it('shows the live drag direction while painting, then reverts once the drag ends', async () => {
+  it('shows the live drag direction while painting, then reverts to a plain hover once the drag ends', async () => {
     const { app, handlers } = await mount();
-    const tools = TestBed.inject(BuildToolService);
-    tools.select('conveyor');
 
+    handlers.current!.onPipeDragStart();
     handlers.current!.onPaint({ x: 4, y: 4 }, 'south', null);
     handlers.current!.onHover({ x: 4, y: 4 });
     expect(app.setPreview).toHaveBeenLastCalledWith(
@@ -485,9 +489,7 @@ describe('GameCanvasComponent', () => {
 
     handlers.current!.onPaintEnd();
     handlers.current!.onHover({ x: 4, y: 4 });
-    expect(app.setPreview).toHaveBeenLastCalledWith(
-      expect.objectContaining({ kind: 'build', omnidirectional: true }),
-    );
+    expect(app.setPreview).toHaveBeenLastCalledWith({ kind: 'hover', pos: { x: 4, y: 4 } });
   });
 
   it('publishes the hovered cell to UiStateService, for DOM UI (e.g. the mine status strip) to react to', async () => {

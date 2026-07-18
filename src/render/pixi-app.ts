@@ -31,6 +31,26 @@ export interface InteractionHandlers {
    */
   onPaint(pos: GridPos, dragDirection: Direction | null, previousCell: GridPos | null): void;
   onPaintEnd(): void;
+  /**
+   * Whether a press starting on `pos` may grow into a pipe-laying drag instead of resolving as a
+   * plain click (see {@link onPipeDragStart}) — true for a placed source or an existing conveyor
+   * cell, but only while no tool is armed (armed tools keep today's click-first behavior).
+   */
+  canStartPipeDrag(pos: GridPos): boolean;
+  /**
+   * Fires once, synchronously at `pointerdown`, whenever a press arms a possible pipe-lay drag
+   * (see {@link canStartPipeDrag}) — before it's known whether the gesture will resolve into an
+   * actual drag or just a plain click. Its job is to close any open DOM overlay anchored to this
+   * cell (e.g. an `of` source's config picker) that could otherwise sit on top of the canvas and
+   * swallow the pointer mid-drag, well before the pointer has moved anywhere near it.
+   */
+  onPipeDragArmed(): void;
+  /**
+   * Fires exactly once, the instant a press on a {@link canStartPipeDrag} cell crosses into a new
+   * cell — i.e. the moment an ambiguous press resolves into a real drag rather than a plain click.
+   * Fired immediately before the `onPaint` call for that same cell.
+   */
+  onPipeDragStart(): void;
   /** Fires instead of `onPaint` when the press lands on a source tile, so dragging across it can't toggle it. */
   onSourceClick(sourceId: EntityId): void;
   /** Fires instead of `onPaint` for any press inside {@link isSubscriberRegion} — the placed Subscriber's box, or either subscription CTA. */
@@ -60,6 +80,7 @@ export class PixiGameApp {
   private baseScale = 1;
   private painting = false;
   private lastPaintedCell: GridPos | null = null;
+  private pendingPipeStart: { pos: GridPos; sourceId?: EntityId } | null = null;
   private lastHoveredCell: GridPos | null = null;
   private resizingEdge: SubscriberBoxEdge | null = null;
   private readonly backdrop = new Graphics();
@@ -310,6 +331,10 @@ export class PixiGameApp {
         const previousCell = this.lastPaintedCell;
         const dragDirection = previousCell ? directionBetween(previousCell, pos) : null;
         this.lastPaintedCell = pos;
+        if (this.pendingPipeStart) {
+          this.pendingPipeStart = null;
+          this.handlers?.onPipeDragStart();
+        }
         this.handlers?.onPaint(pos, dragDirection, previousCell);
       }
     });
@@ -319,6 +344,17 @@ export class PixiGameApp {
       const pos = rawPos && (this.handlers?.isInteractionAllowed(rawPos) ?? true) ? rawPos : null;
       if (pos) {
         const sourceId = this.sourcePositions.get(cellKey(pos));
+        if (this.handlers?.canStartPipeDrag(pos)) {
+          // Ambiguous until the first cell-crossing: a plain release-in-place resolves as a click
+          // (see `stopPainting`), a move to a new cell resolves as a pipe-lay drag (see the
+          // `pointermove` handler above).
+          this.handlers.onPipeDragArmed();
+          this.painting = true;
+          this.lastPaintedCell = pos;
+          this.pendingPipeStart = { pos, sourceId };
+          this.updateCursor(pos, null);
+          return;
+        }
         if (sourceId !== undefined) {
           this.handlers?.onSourceClick(sourceId);
           return; // never enters the paint-drag flow, so dragging over it can't toggle it
@@ -341,6 +377,13 @@ export class PixiGameApp {
       this.updateCursor(pos, null);
     });
     const stopPainting = () => {
+      if (this.pendingPipeStart) {
+        // The press never crossed into a new cell — resolve it as the plain click it turned out to be.
+        const { pos, sourceId } = this.pendingPipeStart;
+        this.pendingPipeStart = null;
+        if (sourceId !== undefined) this.handlers?.onSourceClick(sourceId);
+        else this.handlers?.onPaint(pos, null, null);
+      }
       this.painting = false;
       this.lastPaintedCell = null;
       this.resizingEdge = null;
@@ -369,6 +412,10 @@ export class PixiGameApp {
     if (this.resizingEdge) return; // set directly at drag-start and left alone until release
     if (hoveredWall) {
       this.app.canvas.style.cursor = edgeAxis(hoveredWall) === 'x' ? 'ew-resize' : 'ns-resize';
+      return;
+    }
+    if (pos !== null && (this.handlers?.canStartPipeDrag(pos) ?? false)) {
+      this.app.canvas.style.cursor = 'grab';
       return;
     }
     const clickable =
