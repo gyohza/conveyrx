@@ -10,7 +10,7 @@ import type { BaseEdge } from './base';
 import type { ConveyorEntity } from './entities';
 import { findEntityAt, inBounds } from './grid';
 import type { SimState } from './state';
-import { translate } from './types';
+import { oppositeDirection, translate } from './types';
 import type { GridPos, GridRect } from './types';
 
 export type SubscriberColumn = 'next' | 'error' | 'complete';
@@ -118,6 +118,46 @@ export function subscriberSlotInfo(
 /** The next column revealing would add, in fixed left-to-right order — null once all 3 are shown. */
 export function nextRevealableColumn(box: SubscriberBox): SubscriberColumn | null {
   return SUBSCRIBER_COLUMNS.find((c) => !box.revealedColumns.includes(c)) ?? null;
+}
+
+/** True once every column is empty — the box has never had a function placed in it. */
+export function isSubscriberBoxEmpty(box: SubscriberBox): boolean {
+  return SUBSCRIBER_COLUMNS.every((column) => box.functions[column].length === 0);
+}
+
+export interface SubscriberDestroyAnchor {
+  /** The grid cell to anchor the destroy control at. */
+  pos: GridPos;
+  /** Which pixel edge of that cell's rect to hang the control off, per axis. */
+  xSide: 'min' | 'max';
+  ySide: 'min' | 'max';
+}
+
+/**
+ * Where to anchor the destroy control — the box's own corner farthest from the pipe entry, so it's
+ * never the corner closest to the inbound connection. Falls back to an east-style default (same as
+ * {@link subscriberLayout}) if the entry conveyor was erased out from under an already-placed base.
+ * Deterministic tie-break along the axis orthogonal to the entry wall: always the `min` end of that
+ * axis, so a 1×1 box always resolves to a single, stable corner. Returns explicit `min`/`max` sides
+ * rather than just a cell, since a thin box makes a cell's coordinate alone ambiguous — for a 1-cell
+ * axis, `pos` alone can't tell a caller which of that cell's two edges was actually intended.
+ */
+export function subscriberDestroyCorner(state: SimState): SubscriberDestroyAnchor | null {
+  const base = state.base;
+  if (!base) return null;
+  const entryEdge = blockedEntryEdge(state);
+  const farEdge = entryEdge ? oppositeDirection(entryEdge) : 'east';
+  const axis = edgeAxis(farEdge);
+  const otherAxis = axis === 'x' ? 'y' : 'x';
+  const farSide: 'min' | 'max' = edgeIsMax(farEdge) ? 'max' : 'min';
+  const farCoord = base[farSide][axis];
+  const otherCoord = base.min[otherAxis];
+  const pos = axis === 'x' ? { x: farCoord, y: otherCoord } : { x: otherCoord, y: farCoord };
+  return {
+    pos,
+    xSide: axis === 'x' ? farSide : 'min',
+    ySide: axis === 'y' ? farSide : 'min',
+  };
 }
 
 /** The conveyor with an open end, pre-placement — the "pipe terminal" that renders as a plug. */
