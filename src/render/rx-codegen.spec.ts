@@ -22,7 +22,7 @@ function carbons(n: number): MaterialId[] {
 
 describe('declareAllSources', () => {
   it('invites building a source when the board is empty', () => {
-    expect(declareAllSources(emptyState())).toContain('from');
+    expect(declareAllSources(emptyState())).toContain('of');
   });
 
   it('shows just the from() declaration for a source with nothing built downstream', () => {
@@ -153,5 +153,23 @@ describe('declareSource', () => {
     const source = addSource(state, { x: 0, y: 0 }, { sequence: carbons(2) });
 
     expect(declareSource(state, source, 'carbon$')).toBe('const carbon$ = from([⚫, ⚫]);');
+  });
+
+  it("renders an 'of' source with its values as individual arguments, not an array", () => {
+    const state = emptyState();
+    const source = addSource(state, { x: 0, y: 0 }, { kind: 'of', sequence: carbons(2) });
+
+    expect(declareSource(state, source, 'carbon$')).toBe('const carbon$ = of(⚫, ⚫);');
+  });
+
+  it("wraps a long 'of' argument list onto multiple lines without array brackets", () => {
+    const state = emptyState();
+    const source = addSource(state, { x: 0, y: 0 }, { kind: 'of', sequence: carbons(20) });
+
+    const code = declareSource(state, source, 'carbon$');
+
+    expect(code).toContain('of(\n');
+    expect(code).not.toContain('[');
+    expect(code.split('\n').every((line) => line.length <= 60)).toBe(true);
   });
 });

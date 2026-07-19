@@ -12,7 +12,7 @@ describe('RxLogService', () => {
   it('invites building a source when the board is empty', () => {
     const log = TestBed.inject(RxLogService);
 
-    expect(log.code()).toContain('from');
+    expect(log.code()).toContain('of');
   });
 
   it('shows the fresh declaration for a placed source, with no activity yet', () => {
@@ -23,6 +23,18 @@ describe('RxLogService', () => {
 
     expect(log.code()).toContain('const ore$ = from(');
     expect(log.code()).not.toContain('.subscribe(');
+  });
+
+  it("declares an 'of' source with the of() operator, not from()", () => {
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 100;
+    const pos = STAGE1_MINES[0].position;
+    engine.place({ type: 'source', kind: 'of' }, pos);
+    engine.reconfigureSource(pos, ['carbon', 'carbon']);
+    const log = TestBed.inject(RxLogService);
+
+    expect(log.code()).toContain('const carbon$ = of(');
+    expect(log.code()).not.toContain('from(');
   });
 
   it('appends a `let sub = ...subscribe(...)` line the first time a source is switched on', () => {

@@ -21,6 +21,14 @@ function wrapArray(items: string[]): string {
   return `[\n${inner}\n]`;
 }
 
+/** `of`'s values are individual call arguments, not an array — same line-wrap threshold as `from`. */
+function wrapCallArgs(fnName: string, items: string[]): string {
+  const oneLine = `${fnName}(${items.join(', ')})`;
+  if (oneLine.length <= LINE_WIDTH) return oneLine;
+  const inner = items.map((item) => `  ${item},`).join('\n');
+  return `${fnName}(\n${inner}\n)`;
+}
+
 function operatorFor(machine: MachineEntity): string {
   if (machine.kind === 'map') {
     const recipe = RECIPES[machine.config.recipeId];
@@ -68,12 +76,12 @@ export function subVarName(state: SimState, source: SourceEntity): string {
  */
 export function declareSource(state: SimState, source: SourceEntity, varName: string): string {
   const items = source.sequence.map((material) => MATERIAL_EMOJI[material]);
-  const from = `from(${wrapArray(items)})`;
+  const emission = source.kind === 'of' ? wrapCallArgs('of', items) : `from(${wrapArray(items)})`;
   const { machines } = traceSourceChain(state, source);
-  if (machines.length === 0) return `const ${varName} = ${from};`;
+  if (machines.length === 0) return `const ${varName} = ${emission};`;
 
   const ops = machines.map((machine) => `    ${operatorFor(machine)}`).join(',\n');
-  return `const ${varName} = ${from}.pipe(\n${ops}\n);`;
+  return `const ${varName} = ${emission}.pipe(\n${ops}\n);`;
 }
 
 export function subscribeStatement(
@@ -95,7 +103,7 @@ export function unsubscribeStatement(subName: string): string {
 
 export function declareAllSources(state: SimState): string {
   const sources = Object.values(state.sources);
-  if (sources.length === 0) return '// build a `from` source onto a mine to get started';
+  if (sources.length === 0) return '// build an `of` source onto a mine to get started';
   return sources
     .map((source) => declareSource(state, source, sourceVarName(state, source)))
     .join('\n\n');
