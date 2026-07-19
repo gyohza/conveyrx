@@ -132,7 +132,7 @@ export class GameCanvasComponent {
         if (this.onboarding.canSubscribe()) this.engine.toggleSubscribe();
       },
       onSubscriberEdgeDrag: (edge, direction) => {
-        this.engine.growSubscriberBox(edge, direction);
+        this.engine.growSubscription(edge, direction);
       },
       canGrowSubscriberEdge: (edge) => this.engine.isEdgeGrowable(edge),
       isSubscriberRegion: (pos) => this.engine.isSubscriberRegion(pos),

@@ -1,7 +1,7 @@
 import type { ConveyorEntity, MachineEntity, MineSpec, SinkEntity, SourceEntity } from './entities';
 import type { EntityId, GridRect, PacketId } from './types';
 import type { Packet } from './packet';
-import type { SubscriberBox } from './subscriber';
+import type { Subscription } from './subscriber';
 
 export interface Economy {
   cash: number;
@@ -39,7 +39,7 @@ export interface SimState {
   evalOrder: EvalStep[];
   base: GridRect | null;
   /** The placed Subscriber's function columns — null exactly when `base` is null. */
-  subscriber: SubscriberBox | null;
+  subscriber: Subscription | null;
   /** One shared switch standing in for a single downstream `.subscribe()` call — see subscription.ts. */
   subscribed: boolean;
 }

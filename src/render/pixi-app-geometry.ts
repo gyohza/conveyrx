@@ -23,7 +23,7 @@ export function cellAtLocalPoint(
 }
 
 /**
- * Hit-tests a raw pixel point against the Subscriber box's four wall lines (not cells), with a
+ * Hit-tests a raw pixel point against the Subscription's four wall lines (not cells), with a
  * small tolerance for grabbing.
  */
 export function hitWallAt(

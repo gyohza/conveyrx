@@ -26,9 +26,9 @@ import type { SimState } from '@sim/core/state';
 import type { Direction, GridPos } from '@sim/core/types';
 import {
   addSubscriberFunction,
-  growSubscriberBox as growSubscriberBoxCore,
+  growSubscription as growSubscriptionCore,
   isEdgeGrowable,
-  isSubscriberBoxEmpty,
+  isSubscriptionEmpty,
   isSubscriberRegion,
   subscriberDestroyCorner,
   subscriberSlotInfo,
@@ -134,11 +134,11 @@ export class SimEngineService {
     return added;
   }
 
-  /** Grows or collapses one wall of the Subscriber box by one cell — see `growSubscriberBox` in `@sim/core/subscriber`. */
-  growSubscriberBox(edge: Direction, direction: 1 | -1): boolean {
+  /** Grows or collapses one wall of the Subscription by one cell — see `growSubscription` in `@sim/core/subscriber`. */
+  growSubscription(edge: Direction, direction: 1 | -1): boolean {
     const state = this.stateSignal();
     const before = structuredClone(state);
-    const grown = growSubscriberBoxCore(state, edge, direction);
+    const grown = growSubscriptionCore(state, edge, direction);
     if (grown) {
       this.pushUndo(before);
       this.publish(state);
@@ -277,9 +277,9 @@ export class SimEngineService {
   }
 
   /** Whether the placed Subscriber has any function in any column — gates the destroy confirmation. */
-  isSubscriberBoxEmpty(): boolean {
+  isSubscriptionEmpty(): boolean {
     const box = this.stateSignal().subscriber;
-    return box === null || isSubscriberBoxEmpty(box);
+    return box === null || isSubscriptionEmpty(box);
   }
 
   private publish(state: SimState): void {

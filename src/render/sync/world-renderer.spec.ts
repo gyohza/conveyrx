@@ -7,7 +7,7 @@ import { STAGE1_MINES, createStage1State } from '@sim/content/stage1-layout';
 import type { MineSpec } from '@sim/core/entities';
 import { MATERIALS, countMaterials } from '@sim/content/materials';
 import { place } from '@sim/core/editing';
-import { createSubscriberBox } from '@sim/core/subscriber';
+import { createSubscription } from '@sim/core/subscriber';
 import { toggleSubscribe } from '@sim/core/subscription';
 import { addConveyor, addSource, emptyState } from '@sim/testing/state-builder';
 import { directionToRadians } from '@sim/core/types';
@@ -100,7 +100,7 @@ describe('WorldRenderer', () => {
       const { renderer } = buildRenderer();
       const state = createStage1State();
       state.base = { min: { x: 2, y: 2 }, max: { x: 4, y: 4 } };
-      state.subscriber = createSubscriberBox();
+      state.subscriber = createSubscription();
 
       renderer.buildStatic(state);
 
@@ -120,7 +120,7 @@ describe('WorldRenderer', () => {
       const { renderer } = buildRenderer();
       const state = createStage1State();
       state.base = { min: { x: 2, y: 2 }, max: { x: 2, y: 2 } };
-      const box = createSubscriberBox();
+      const box = createSubscription();
       box.functions.next = ['sell'];
       state.subscriber = box;
 
@@ -133,7 +133,7 @@ describe('WorldRenderer', () => {
       const { renderer } = buildRenderer();
       const state = createStage1State();
       state.base = { min: { x: 2, y: 2 }, max: { x: 2, y: 2 } };
-      state.subscriber = createSubscriberBox(); // empty: row 0 of 'next' is its own "+"
+      state.subscriber = createSubscription(); // empty: row 0 of 'next' is its own "+"
 
       renderer.buildStatic(state);
 
@@ -147,7 +147,7 @@ describe('WorldRenderer', () => {
       const { renderer } = buildRenderer();
       const state = createStage1State();
       state.base = { min: { x: 2, y: 2 }, max: { x: 3, y: 2 } };
-      const box = createSubscriberBox();
+      const box = createSubscription();
       box.revealedColumns = ['next', 'error'];
       box.committedDirection = 'west';
       box.functions.next = ['sell'];
@@ -163,7 +163,7 @@ describe('WorldRenderer', () => {
       const { renderer } = buildRenderer();
       const state = createStage1State();
       state.base = { min: { x: 2, y: 2 }, max: { x: 2, y: 3 } };
-      const box = createSubscriberBox();
+      const box = createSubscription();
       box.revealedColumns = ['next', 'error'];
       box.committedDirection = 'south';
       box.functions.next = ['sell'];
@@ -179,7 +179,7 @@ describe('WorldRenderer', () => {
       const { renderer } = buildRenderer();
       const state = createStage1State();
       state.base = { min: { x: 2, y: 1 }, max: { x: 2, y: 2 } };
-      const box = createSubscriberBox();
+      const box = createSubscription();
       box.revealedColumns = ['next', 'error'];
       box.committedDirection = 'north';
       box.functions.next = ['sell'];
@@ -299,7 +299,7 @@ describe('WorldRenderer', () => {
       const { renderer, textures } = buildRenderer();
       const state = createStage1State();
       state.base = { min: { x: 3, y: 2 }, max: { x: 3, y: 2 } };
-      state.subscriber = createSubscriberBox();
+      state.subscriber = createSubscription();
       addConveyor(state, { x: 2, y: 2 }, 'east');
 
       renderer.buildStatic(state);
@@ -320,7 +320,7 @@ describe('WorldRenderer', () => {
       const { renderer } = buildRenderer();
       const state = createStage1State();
       state.base = { min: { x: 3, y: 2 }, max: { x: 3, y: 2 } };
-      state.subscriber = createSubscriberBox();
+      state.subscriber = createSubscription();
       addConveyor(state, { x: 2, y: 2 }, 'east');
 
       renderer.buildStatic(state);
@@ -363,7 +363,7 @@ describe('WorldRenderer', () => {
       const { renderer, textures } = buildRenderer();
       const state = createStage1State();
       state.base = { min: { x: 3, y: 2 }, max: { x: 3, y: 2 } };
-      state.subscriber = createSubscriberBox();
+      state.subscriber = createSubscription();
       addConveyor(state, { x: 2, y: 2 }, 'east');
       renderer.buildStatic(state);
       const plugSprite = renderer.entityLayer.children.find(
@@ -382,7 +382,7 @@ describe('WorldRenderer', () => {
       const { renderer, textures } = buildRenderer();
       const state = createStage1State();
       state.base = { min: { x: 3, y: 2 }, max: { x: 3, y: 2 } };
-      state.subscriber = createSubscriberBox();
+      state.subscriber = createSubscription();
       addConveyor(state, { x: 2, y: 2 }, 'east');
       renderer.buildStatic(state);
       const plugSprite = renderer.entityLayer.children.find(
@@ -586,7 +586,7 @@ describe('WorldRenderer', () => {
         min: { x: 4, y: STAGE1_MINES[0].position.y - 1 },
         max: { x: 6, y: STAGE1_MINES[0].position.y + 1 },
       };
-      state.subscriber = createSubscriberBox();
+      state.subscriber = createSubscription();
       state.subscribed = false;
       const entryPos = { x: state.base.min.x - 1, y: STAGE1_MINES[0].position.y };
       addSource(state, { x: entryPos.x - 1, y: entryPos.y });

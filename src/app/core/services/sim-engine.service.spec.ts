@@ -9,7 +9,7 @@ import type { GridPos } from '@sim/core/types';
 const CONVEYOR_EAST = { type: 'conveyor', direction: 'east' } as const;
 const MAP = { type: 'machine', kind: 'map', recipeId: 'crystallize' } as const;
 
-/** Lays a pipe pointing into `pos` and drops the Subscriber there, giving the box functions/columns to work with. */
+/** Lays a pipe pointing into `pos` and drops the Subscriber there, giving the subscription functions/columns to work with. */
 function placeSubscriberAt(engine: SimEngineService, pos: GridPos): void {
   engine.place({ type: 'conveyor', direction: 'east' }, { x: pos.x - 1, y: pos.y });
   engine.place({ type: 'subscriber' }, pos);
@@ -271,7 +271,7 @@ describe('SimEngineService', () => {
     });
   });
 
-  describe('growSubscriberBox', () => {
+  describe('growSubscription', () => {
     it('reveals the column, grows the base rect east, commits east, and announces a layout change', () => {
       const engine = TestBed.inject(SimEngineService);
       placeSubscriberAt(engine, { x: 5, y: 2 }); // entry conveyor points east; west is the blocked edge
@@ -279,7 +279,7 @@ describe('SimEngineService', () => {
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      const grown = engine.growSubscriberBox('east', 1);
+      const grown = engine.growSubscription('east', 1);
 
       expect(grown).toBe(true);
       expect(engine.state().subscriber?.revealedColumns).toEqual(['next', 'error']);
@@ -295,7 +295,7 @@ describe('SimEngineService', () => {
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      const grown = engine.growSubscriberBox('south', 1);
+      const grown = engine.growSubscription('south', 1);
 
       expect(grown).toBe(true);
       expect(engine.state().base?.max.y).toBe((startMaxY ?? 0) + 1);
@@ -309,7 +309,7 @@ describe('SimEngineService', () => {
       placeSubscriberAt(engine, { x: 5, y: 2 });
       const startMinY = engine.state().base?.min.y;
 
-      const grown = engine.growSubscriberBox('north', -1);
+      const grown = engine.growSubscription('north', -1);
 
       expect(grown).toBe(true);
       expect(engine.state().base?.min.y).toBe((startMinY ?? 0) - 1);
@@ -323,7 +323,7 @@ describe('SimEngineService', () => {
       engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
       const startMinX = engine.state().base?.min.x;
 
-      const grown = engine.growSubscriberBox('west', -1);
+      const grown = engine.growSubscription('west', -1);
 
       expect(grown).toBe(true);
       expect(engine.state().base?.min.x).toBe((startMinX ?? 0) - 1);
@@ -334,28 +334,28 @@ describe('SimEngineService', () => {
       const engine = TestBed.inject(SimEngineService);
       placeSubscriberAt(engine, { x: 5, y: 2 }); // entry points east, so west is blocked
 
-      expect(engine.growSubscriberBox('west', -1)).toBe(false);
+      expect(engine.growSubscription('west', -1)).toBe(false);
     });
 
     it('does not announce a layout change once committed to a different direction', () => {
       const engine = TestBed.inject(SimEngineService);
       placeSubscriberAt(engine, { x: 5, y: 2 });
-      engine.growSubscriberBox('east', 1); // commits east
+      engine.growSubscription('east', 1); // commits east
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      expect(engine.growSubscriberBox('south', 1)).toBe(false);
+      expect(engine.growSubscription('south', 1)).toBe(false);
       expect(layoutSpy).not.toHaveBeenCalled();
     });
 
     it('collapses the outermost revealed column when dragged inward, clearing the commitment', () => {
       const engine = TestBed.inject(SimEngineService);
       placeSubscriberAt(engine, { x: 5, y: 2 });
-      engine.growSubscriberBox('east', 1);
+      engine.growSubscription('east', 1);
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      const collapsed = engine.growSubscriberBox('east', -1);
+      const collapsed = engine.growSubscription('east', -1);
 
       expect(collapsed).toBe(true);
       expect(engine.state().subscriber?.revealedColumns).toEqual(['next']);
@@ -367,7 +367,7 @@ describe('SimEngineService', () => {
       const engine = TestBed.inject(SimEngineService);
       placeSubscriberAt(engine, { x: 5, y: 2 });
 
-      engine.growSubscriberBox('east', 1);
+      engine.growSubscription('east', 1);
       expect(engine.state().subscriber?.committedDirection).toBe('east');
 
       engine.undo();
@@ -376,7 +376,7 @@ describe('SimEngineService', () => {
     });
   });
 
-  describe('subscriberDestroyCorner / isSubscriberBoxEmpty', () => {
+  describe('subscriberDestroyCorner / isSubscriptionEmpty', () => {
     it('returns null before a Subscriber is placed', () => {
       const engine = TestBed.inject(SimEngineService);
 
@@ -398,17 +398,17 @@ describe('SimEngineService', () => {
       const engine = TestBed.inject(SimEngineService);
       placeSubscriberAt(engine, { x: 5, y: 2 });
 
-      expect(engine.isSubscriberBoxEmpty()).toBe(true);
+      expect(engine.isSubscriptionEmpty()).toBe(true);
 
       engine.addSubscriberFunction('next', 'sell');
 
-      expect(engine.isSubscriberBoxEmpty()).toBe(false);
+      expect(engine.isSubscriptionEmpty()).toBe(false);
     });
 
     it('reports empty when no Subscriber is placed at all', () => {
       const engine = TestBed.inject(SimEngineService);
 
-      expect(engine.isSubscriberBoxEmpty()).toBe(true);
+      expect(engine.isSubscriptionEmpty()).toBe(true);
     });
   });
 

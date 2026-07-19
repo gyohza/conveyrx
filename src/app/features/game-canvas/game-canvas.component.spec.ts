@@ -606,7 +606,7 @@ describe('GameCanvasComponent', () => {
     expect(handlers.current!.canGrowSubscriberEdge('west')).toBe(false); // entry points east
     expect(handlers.current!.canGrowSubscriberEdge('south')).toBe(true);
 
-    engine.growSubscriberBox('south', 1); // commits south
+    engine.growSubscription('south', 1); // commits south
 
     expect(handlers.current!.canGrowSubscriberEdge('east')).toBe(false); // no longer the committed edge
     expect(handlers.current!.canGrowSubscriberEdge('south')).toBe(true);

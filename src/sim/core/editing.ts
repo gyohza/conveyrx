@@ -13,7 +13,7 @@ import { findEntityAt, findMine, inBounds } from './grid';
 import { createPort } from './port';
 import { feederDirection, machinePorts } from './routing';
 import type { SimState } from './state';
-import { createSubscriberBox } from './subscriber';
+import { createSubscription } from './subscriber';
 import { resetSequence, toggleSubscribe } from './subscription';
 import { DIRECTIONS, translate } from './types';
 import type { Direction, EntityId, GridPos, PacketId } from './types';
@@ -255,7 +255,7 @@ export function place(state: SimState, request: BuildRequest, pos: GridPos): Pla
   } else if (request.type === 'subscriber') {
     state.sinks[id] = { id, position: pos, sinkType: 'cash', input: createPort(4) };
     state.base = { min: { ...pos }, max: { ...pos } };
-    state.subscriber = createSubscriberBox();
+    state.subscriber = createSubscription();
   } else {
     state.machines[id] = createMachineEntity(id, pos, request.kind, pipeDirection);
   }

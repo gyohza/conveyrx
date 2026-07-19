@@ -19,7 +19,7 @@ import {
   subscriberLayout,
   subscriberSlotState,
 } from '@sim/core/subscriber';
-import type { SubscriberBox, SubscriberColumn, SubscriberSlotState } from '@sim/core/subscriber';
+import type { Subscription, SubscriberColumn, SubscriberSlotState } from '@sim/core/subscriber';
 import { directionToRadians, translate } from '@sim/core/types';
 import type { Direction, EntityId, GridPos, GridRect, PacketId } from '@sim/core/types';
 import { createHash2 } from '../hash-utils';
@@ -68,7 +68,8 @@ const CTA_COLOR = 0x1e3a8a;
 
 const HULL_FLOOR = 0xdbe3ea;
 const HULL_WALL = 0xc7d2de;
-const HULL_SEAM = 0xaab6c4;
+/** Dark enough to read against the light hull surface. */
+const HULL_SEAM = 0x475569;
 const BUS_COLOR = 0x38bdf8;
 const BUS_PAD_COLOR = 0xa5f3fc;
 
@@ -768,10 +769,10 @@ export class WorldRenderer {
   /**
    * Colors every revealed column's cells (green/red/blue for next/error/complete), stamping a
    * function's name into each filled slot and a clickable "+" into each column's own next-empty
-   * one. Revealing further columns, or growing the box taller, is a wall-drag gesture on the
-   * box's own border (see pixi-app.ts) rather than anything drawn here.
+   * one. Revealing further columns, or growing the subscription taller, is a wall-drag gesture on the
+   * subscription's own border (see pixi-app.ts) rather than anything drawn here.
    */
-  private drawSubscriberColumns(rect: GridRect, box: SubscriberBox): void {
+  private drawSubscriberColumns(rect: GridRect, box: Subscription): void {
     const displayedColumns = SUBSCRIBER_COLUMNS.filter((c) => box.revealedColumns.includes(c));
     const { revealAxis, anchor, sign, capacityAxis } = subscriberLayout(box, rect);
     const capacityExtent = rect.max[capacityAxis] - rect.min[capacityAxis] + 1;

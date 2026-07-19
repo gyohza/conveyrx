@@ -12,7 +12,7 @@ import { CONVEYOR_COST, FROM_COST, OF_COST, START_CASH } from '../content/econom
 import { RECIPES } from '../content/recipes';
 import { STAGE1_MINES, STAGE1_SINK_POS, createStage1State } from '../content/stage1-layout';
 import { addPacket } from '../testing/state-builder';
-import { createSubscriberBox } from './subscriber';
+import { createSubscription } from './subscriber';
 import type { GridRect } from './types';
 
 /** A fresh base rect around the sink, matching the shape a placed Subscriber could grow to. */
@@ -626,7 +626,7 @@ describe('removeBase', () => {
       input: { capacity: 4, queue: [] },
     };
     state.base = { min: { ...STAGE1_SINK_POS }, max: { ...STAGE1_SINK_POS } };
-    state.subscriber = createSubscriberBox();
+    state.subscriber = createSubscription();
     if (subscribed) state.subscribed = true;
     return state;
   }

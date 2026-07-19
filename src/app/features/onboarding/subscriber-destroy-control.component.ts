@@ -117,7 +117,7 @@ export class SubscriberDestroyControlComponent {
   }
 
   protected requestDestroy(): void {
-    if (this.engine.isSubscriberBoxEmpty()) {
+    if (this.engine.isSubscriptionEmpty()) {
       this.engine.removeBase();
       return;
     }
