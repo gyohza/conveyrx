@@ -11,7 +11,7 @@ import {
 import { CONVEYOR_COST, FROM_COST, OF_COST, START_CASH } from '../content/economy';
 import { RECIPES } from '../content/recipes';
 import { STAGE1_MINES, STAGE1_SINK_POS, createStage1State } from '../content/stage1-layout';
-import { addPacket } from '../testing/state-builder';
+import { addConveyor, addPacket, addSource, emptyState } from '../testing/state-builder';
 import { createSubscription } from './subscriber';
 import type { GridRect } from './types';
 
@@ -297,6 +297,68 @@ describe('grid editing', () => {
         { type: 'packetDespawned', packetId: packet.id },
       ]);
       expect(state.packets[packet.id]).toBeUndefined();
+    });
+
+    it('auto-unsubscribes when an operator is slotted onto a pipe carrying an active subscription', () => {
+      const state = emptyState();
+      addSource(state, { x: 0, y: 3 });
+      addConveyor(state, { x: 1, y: 3 }, 'east');
+      state.economy.cash = 100;
+      expect(state.subscribed).toBe(true);
+
+      const result = place(state, MAP, { x: 1, y: 3 });
+
+      expect(result.ok).toBe(true);
+      expect(state.subscribed).toBe(false);
+    });
+
+    it('leaves an active subscription alone when the pipe is not on a powered path', () => {
+      const state = emptyState();
+      addConveyor(state, { x: 1, y: 3 }, 'east'); // no source feeding it
+      state.economy.cash = 100;
+      expect(state.subscribed).toBe(true);
+
+      const result = place(state, MAP, { x: 1, y: 3 });
+
+      expect(result.ok).toBe(true);
+      expect(state.subscribed).toBe(true);
+    });
+
+    it('discards every in-flight packet, not just the replaced conveyor, when auto-unsubscribing', () => {
+      const state = emptyState();
+      const source = addSource(state, { x: 0, y: 3 });
+      const conveyor = addConveyor(state, { x: 1, y: 3 }, 'east');
+      const packetOnConveyor = addPacket(state);
+      conveyor.slot = packetOnConveyor.id;
+      const packetOnSource = addPacket(state);
+      source.output.queue.push(packetOnSource.id);
+      state.economy.cash = 100;
+
+      const result = place(state, MAP, { x: 1, y: 3 });
+
+      expect(result.ok && result.events).toContainEqual({
+        type: 'packetDespawned',
+        packetId: packetOnConveyor.id,
+      });
+      expect(result.ok && result.events).toContainEqual({
+        type: 'packetDespawned',
+        packetId: packetOnSource.id,
+      });
+      expect(state.packets[packetOnConveyor.id]).toBeUndefined();
+      expect(state.packets[packetOnSource.id]).toBeUndefined();
+    });
+
+    it('does not auto-unsubscribe when there is no active subscription to begin with', () => {
+      const state = emptyState();
+      state.subscribed = false;
+      addSource(state, { x: 0, y: 3 });
+      addConveyor(state, { x: 1, y: 3 }, 'east');
+      state.economy.cash = 100;
+
+      const result = place(state, MAP, { x: 1, y: 3 });
+
+      expect(result.ok).toBe(true);
+      expect(state.subscribed).toBe(false);
     });
 
     it('still blocks placement on a machine, source, or sink (an operator can only ever slot onto a conveyor)', () => {
