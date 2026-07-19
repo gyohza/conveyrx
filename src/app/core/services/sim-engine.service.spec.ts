@@ -376,6 +376,42 @@ describe('SimEngineService', () => {
     });
   });
 
+  describe('subscriberDestroyCorner / isSubscriberBoxEmpty', () => {
+    it('returns null before a Subscriber is placed', () => {
+      const engine = TestBed.inject(SimEngineService);
+
+      expect(engine.subscriberDestroyCorner()).toBeNull();
+    });
+
+    it('resolves the corner opposite the pipe entry once placed', () => {
+      const engine = TestBed.inject(SimEngineService);
+      placeSubscriberAt(engine, { x: 5, y: 2 }); // entry conveyor points east into the box
+
+      expect(engine.subscriberDestroyCorner()).toEqual({
+        pos: { x: 5, y: 2 },
+        xSide: 'max',
+        ySide: 'min',
+      });
+    });
+
+    it('reports empty before any function is added, and non-empty after', () => {
+      const engine = TestBed.inject(SimEngineService);
+      placeSubscriberAt(engine, { x: 5, y: 2 });
+
+      expect(engine.isSubscriberBoxEmpty()).toBe(true);
+
+      engine.addSubscriberFunction('next', 'sell');
+
+      expect(engine.isSubscriberBoxEmpty()).toBe(false);
+    });
+
+    it('reports empty when no Subscriber is placed at all', () => {
+      const engine = TestBed.inject(SimEngineService);
+
+      expect(engine.isSubscriberBoxEmpty()).toBe(true);
+    });
+  });
+
   describe('undo/redo', () => {
     it('starts with nothing to undo or redo', () => {
       const engine = TestBed.inject(SimEngineService);
