@@ -18,6 +18,7 @@ import {
   drawMineTile,
   drawOmnidirectionalGhost,
   drawPacketShape,
+  drawPowerSymbol,
   drawSourceTile,
   drawSpringTile,
   straightRailPath,
@@ -100,6 +101,24 @@ describe('the stub rail reaches far enough that the plug always hides its cut en
     // that far, or plugging in uncovers a bare gap between the rail's old end and the plug's head.
     const plugHeadRearEdgeWhenPlugged = PLUG_PRONG_LENGTH - 4;
     expect(stubRailShape().containsPoint({ x: plugHeadRearEdgeWhenPlugged, y: 0 })).toBe(true);
+  });
+});
+
+describe('drawPowerSymbol', () => {
+  function symbolShape(): Graphics {
+    const g = new Graphics();
+    drawPowerSymbol(g, 0, 0, 0xffffff);
+    return g;
+  }
+
+  it("its vertical line reaches down through the gap to the ring's own center", () => {
+    // A short stub that only nicks the inside of the ring reads as a stray tick mark, not the
+    // recognizable power glyph — the line has to visibly pass through the gap to the center.
+    expect(symbolShape().containsPoint({ x: 0, y: -1 })).toBe(true);
+  });
+
+  it('still pokes out above the ring', () => {
+    expect(symbolShape().containsPoint({ x: 0, y: -6 })).toBe(true);
   });
 });
 

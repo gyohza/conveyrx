@@ -132,8 +132,13 @@ function drawPlugBody(g: Graphics): void {
   g.rect(8, 3, PLUG_PRONG_LENGTH, 4).fill({ color: PLUG_COLOR });
 }
 
-/** The universal power glyph — a broken ring with a vertical line through the gap. */
-function drawPowerSymbol(g: Graphics, cx: number, cy: number, color: number): void {
+/**
+ * The universal power glyph — a broken ring with a vertical line through the gap. Exported so its
+ * geometry can be asserted directly via `containsPoint`, without `drawConveyorPlugTile`'s
+ * `pinBounds` full-tile hit rect masking it (see `curveRailPath`'s doc comment for the same
+ * pattern).
+ */
+export function drawPowerSymbol(g: Graphics, cx: number, cy: number, color: number): void {
   const r = 4.5;
   const gapHalfAngle = Math.PI / 3.2;
   const top = -Math.PI / 2;
@@ -142,7 +147,7 @@ function drawPowerSymbol(g: Graphics, cx: number, cy: number, color: number): vo
     width: 1.6,
   });
   g.moveTo(cx, cy - r - 2)
-    .lineTo(cx, cy - r + 1.5)
+    .lineTo(cx, cy)
     .stroke({ color, width: 1.6 });
 }
 
