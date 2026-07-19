@@ -1,3 +1,5 @@
+import type { MaterialId } from '../content/materials';
+import { RECIPES } from '../content/recipes';
 import { findBaseEntryConveyor } from './base';
 import { findEntityAt } from './grid';
 import type { ConveyorEntity, MachineEntity, SinkEntity, SourceEntity } from './entities';
@@ -261,11 +263,17 @@ function feedsInto(
   return false;
 }
 
-function findUpstreamSource(
+interface UpstreamPath {
+  source: SourceEntity;
+  /** Machines strictly between the source and the traced position, in source→position (flow) order. */
+  machines: MachineEntity[];
+}
+
+function findUpstreamPath(
   state: SimState,
   pos: GridPos,
   visited: Set<string>,
-): SourceEntity | undefined {
+): UpstreamPath | undefined {
   for (const dir of DIRECTIONS) {
     const neighborPos = translate(pos, dir);
     const neighbor = findEntityAt(state, neighborPos);
@@ -275,14 +283,38 @@ function findUpstreamSource(
     if (visited.has(key)) continue;
     visited.add(key);
 
-    if (neighbor.kind === 'source') return state.sources[neighbor.id];
-    if (neighbor.kind === 'conveyor' || neighbor.kind === 'machine') {
-      return findUpstreamSource(state, neighborPos, visited);
+    if (neighbor.kind === 'source') return { source: state.sources[neighbor.id], machines: [] };
+    if (neighbor.kind === 'conveyor') return findUpstreamPath(state, neighborPos, visited);
+    if (neighbor.kind === 'machine') {
+      const upstream = findUpstreamPath(state, neighborPos, visited);
+      if (upstream) upstream.machines.push(state.machines[neighbor.id]);
+      return upstream;
     }
   }
   return undefined;
 }
 
 export function traceUpstreamSource(state: SimState, pos: GridPos): SourceEntity | undefined {
-  return findUpstreamSource(state, pos, new Set());
+  return findUpstreamPath(state, pos, new Set())?.source;
+}
+
+/**
+ * Every material that could ever actually reach `pos` from upstream — the source's own sequence,
+ * narrowed by each machine's transform along the way (a `map` collapses it to just its recipe's
+ * output, since only matching packets ever pass through; a `filter` intersects it with the allow
+ * list; a `take` doesn't affect material identity). Empty when nothing upstream can ever arrive.
+ */
+export function traceReachableMaterials(state: SimState, pos: GridPos): Set<MaterialId> {
+  const upstream = findUpstreamPath(state, pos, new Set());
+  if (!upstream) return new Set();
+  return upstream.machines.reduce((reachable, machine) => {
+    if (machine.kind === 'map') {
+      const recipe = RECIPES[machine.config.recipeId];
+      return reachable.has(recipe.from) ? new Set([recipe.to]) : new Set();
+    }
+    if (machine.kind === 'filter') {
+      return new Set([...reachable].filter((material) => machine.config.allow.includes(material)));
+    }
+    return reachable;
+  }, new Set(upstream.source.sequence));
 }

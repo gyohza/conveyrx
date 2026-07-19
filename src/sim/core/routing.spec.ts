@@ -6,6 +6,7 @@ import {
   isBasePowered,
   machinePorts,
   poweredConveyors,
+  traceReachableMaterials,
   traceSourceChain,
   traceUpstreamSource,
 } from './routing';
@@ -415,5 +416,74 @@ describe('traceUpstreamSource', () => {
     addConveyor(state, { x: 1, y: 3 }, 'east');
 
     expect(traceUpstreamSource(state, { x: 2, y: 3 })).toBeUndefined();
+  });
+});
+
+describe('traceReachableMaterials', () => {
+  it('is empty when nothing feeds the position', () => {
+    const state = emptyState();
+
+    expect(traceReachableMaterials(state, { x: 3, y: 3 })).toEqual(new Set());
+  });
+
+  it("is the source's own sequence, deduplicated, with no machines in between", () => {
+    const state = emptyState();
+    addSource(state, { x: 0, y: 3 }, { sequence: ['carbon', 'ice', 'carbon'] });
+    addConveyor(state, { x: 1, y: 3 }, 'east');
+
+    expect(traceReachableMaterials(state, { x: 2, y: 3 })).toEqual(new Set(['carbon', 'ice']));
+  });
+
+  it('narrows to only the recipe output once a matching map sits upstream', () => {
+    const state = emptyState();
+    addSource(state, { x: 0, y: 3 }, { sequence: ['carbon', 'ice'] });
+    addConveyor(state, { x: 1, y: 3 }, 'east');
+    addMachine(state, 'map', { x: 2, y: 3 }, 'crystallize'); // carbon -> diamond
+    addConveyor(state, { x: 3, y: 3 }, 'east');
+
+    expect(traceReachableMaterials(state, { x: 4, y: 3 })).toEqual(new Set(['diamond']));
+  });
+
+  it("is empty once a map sits upstream whose recipe input can't ever arrive", () => {
+    const state = emptyState();
+    addSource(state, { x: 0, y: 3 }, { sequence: ['ice'] });
+    addConveyor(state, { x: 1, y: 3 }, 'east');
+    addMachine(state, 'map', { x: 2, y: 3 }, 'crystallize'); // only accepts carbon
+    addConveyor(state, { x: 3, y: 3 }, 'east');
+
+    expect(traceReachableMaterials(state, { x: 4, y: 3 })).toEqual(new Set());
+  });
+
+  it('narrows to the allow-list once a filter sits upstream', () => {
+    const state = emptyState();
+    addSource(state, { x: 0, y: 3 }, { sequence: ['carbon', 'ice', 'slag'] });
+    addConveyor(state, { x: 1, y: 3 }, 'east');
+    addMachine(state, 'filter', { x: 2, y: 3 }, ['carbon', 'ice']);
+    addConveyor(state, { x: 3, y: 3 }, 'east');
+
+    expect(traceReachableMaterials(state, { x: 4, y: 3 })).toEqual(new Set(['carbon', 'ice']));
+  });
+
+  it("passes materials through a 'take' unchanged", () => {
+    const state = emptyState();
+    addSource(state, { x: 0, y: 3 }, { sequence: ['carbon', 'ice'] });
+    addConveyor(state, { x: 1, y: 3 }, 'east');
+    addMachine(state, 'take', { x: 2, y: 3 }, 3);
+    addConveyor(state, { x: 3, y: 3 }, 'east');
+
+    expect(traceReachableMaterials(state, { x: 4, y: 3 })).toEqual(new Set(['carbon', 'ice']));
+  });
+
+  it('composes multiple machines in source-to-position flow order', () => {
+    const state = emptyState();
+    addSource(state, { x: 0, y: 3 }, { sequence: ['carbon', 'ice', 'slag'] });
+    addConveyor(state, { x: 1, y: 3 }, 'east');
+    addMachine(state, 'filter', { x: 2, y: 3 }, ['carbon', 'slag']);
+    addConveyor(state, { x: 3, y: 3 }, 'east');
+    addMachine(state, 'map', { x: 4, y: 3 }, 'crystallize'); // carbon -> diamond
+    addConveyor(state, { x: 5, y: 3 }, 'east');
+
+    // filter passes carbon+slag through, map only accepts carbon of those -> diamond only
+    expect(traceReachableMaterials(state, { x: 6, y: 3 })).toEqual(new Set(['diamond']));
   });
 });
