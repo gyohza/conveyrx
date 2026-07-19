@@ -194,8 +194,9 @@ export class SimEngineService {
   toggleSubscribe(): void {
     const state = this.stateSignal();
     const before = structuredClone(state);
-    toggleSubscribe(state);
+    const events = toggleSubscribe(state);
     this.pushUndo(before);
+    if (events.length > 0) this.events.next(events);
     this.publish(state);
     this.sourceSubscriptionChanged.next({ subscribed: state.subscribed });
   }

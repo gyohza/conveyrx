@@ -1,8 +1,33 @@
+import type { SimEvent } from './events';
 import type { SimState } from './state';
+import type { PacketId } from './types';
 
 export function resetSequence(source: { cursor: number; ticksSinceLastSpawn: number }): void {
   source.cursor = 0;
   source.ticksSinceLastSpawn = 0;
+}
+
+/** Unsubscribing tears down the whole pipeline — nothing already in flight gets to finish its trip. */
+function discardAllPackets(state: SimState): SimEvent[] {
+  const events: SimEvent[] = [];
+  const despawn = (packetId: PacketId): void => {
+    delete state.packets[packetId];
+    events.push({ type: 'packetDespawned', packetId });
+  };
+  Object.values(state.conveyors).forEach((conveyor) => {
+    if (conveyor.slot !== null) {
+      despawn(conveyor.slot);
+      conveyor.slot = null;
+    }
+  });
+  Object.values(state.sources).forEach((source) => source.output.queue.splice(0).forEach(despawn));
+  Object.values(state.machines).forEach((machine) =>
+    [...machine.inputs, ...machine.outputs].forEach((port) =>
+      port.queue.splice(0).forEach(despawn),
+    ),
+  );
+  Object.values(state.sinks).forEach((sink) => sink.input.queue.splice(0).forEach(despawn));
+  return events;
 }
 
 /** Every source replays from scratch on its next subscription, matching RxJS's per-subscription semantics. */
@@ -11,8 +36,18 @@ export function unsubscribeAll(state: SimState): void {
   Object.values(state.sources).forEach(resetSequence);
 }
 
-/** One shared switch stands in for a single downstream `.subscribe()` call across every source. */
-export function toggleSubscribe(state: SimState): void {
-  if (state.subscribed) unsubscribeAll(state);
-  else state.subscribed = true;
+/**
+ * One shared switch stands in for a single downstream `.subscribe()` call across every source.
+ * Unsubscribing tears down the whole pipeline immediately, so anything still in flight is
+ * discarded rather than left to finish its trip — unlike `unsubscribeAll` on its own, which
+ * `take` also calls internally on the packet that completes its count, and which must keep
+ * flowing to the subscriber rather than being swept away by its own completion.
+ */
+export function toggleSubscribe(state: SimState): SimEvent[] {
+  if (state.subscribed) {
+    unsubscribeAll(state);
+    return discardAllPackets(state);
+  }
+  state.subscribed = true;
+  return [];
 }

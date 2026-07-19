@@ -465,6 +465,28 @@ describe('SimEngineService', () => {
 
       expect(engine.state().subscribed).toBe(false);
     });
+
+    it('discards every in-flight packet and announces its despawn when unsubscribing', () => {
+      const engine = TestBed.inject(SimEngineService);
+      engine.state().economy.cash = 100;
+      engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+      engine.place(CONVEYOR_EAST, { x: 3, y: 1 });
+      const conveyor = Object.values(engine.state().conveyors).find(
+        (c) => c.position.x === 3 && c.position.y === 1,
+      )!;
+      const packetId = engine.state().nextPacketId++;
+      engine.state().packets[packetId] = { id: packetId, material: 'carbon', bornTick: 0 };
+      conveyor.slot = packetId;
+      engine.toggleSubscribe(); // subscribe
+
+      const emitted: unknown[] = [];
+      engine.events.subscribe((events) => emitted.push(events));
+      engine.toggleSubscribe(); // unsubscribe — should sweep the pipe clean
+
+      expect(engine.state().packets[packetId]).toBeUndefined();
+      expect(conveyor.slot).toBeNull();
+      expect(emitted).toEqual([[{ type: 'packetDespawned', packetId }]]);
+    });
   });
 
   describe('resetGame', () => {
