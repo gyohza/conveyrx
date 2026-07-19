@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseStageMap } from './map-format';
+import { buildShortLabelIndex, parseStageMap } from './map-format';
+import type { MaterialDef } from './materials';
 
 describe('parseStageMap', () => {
   it('parses grid dimensions from the row/column count', () => {
@@ -69,5 +70,25 @@ describe('parseStageMap', () => {
 
   it('throws when rows have inconsistent column counts', () => {
     expect(() => parseStageMap('. . .\n. S')).toThrow(/same number of columns/i);
+  });
+});
+
+describe('buildShortLabelIndex', () => {
+  it('maps each material by its shortLabel', () => {
+    const materials: Record<string, MaterialDef> = {
+      carbon: { id: 'carbon', label: 'Carbon', shortLabel: 'C', color: 0, sellPrice: 1 },
+      ice: { id: 'ice', label: 'Ice', shortLabel: 'I', color: 0, sellPrice: 1 },
+    };
+
+    expect(buildShortLabelIndex(materials)).toEqual({ C: 'carbon', I: 'ice' });
+  });
+
+  it('throws when two materials share a shortLabel', () => {
+    const materials: Record<string, MaterialDef> = {
+      carbon: { id: 'carbon', label: 'Carbon', shortLabel: 'C', color: 0, sellPrice: 1 },
+      diamond: { id: 'diamond', label: 'Diamond', shortLabel: 'C', color: 0, sellPrice: 1 },
+    };
+
+    expect(() => buildShortLabelIndex(materials)).toThrow(/duplicate/i);
   });
 });

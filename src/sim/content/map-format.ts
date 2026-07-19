@@ -2,7 +2,7 @@ import type { MineSpec } from '../core/entities';
 import type { GridSize } from '../core/state';
 import type { GridPos } from '../core/types';
 import { MATERIALS } from './materials';
-import type { MaterialId } from './materials';
+import type { MaterialDef, MaterialId } from './materials';
 
 export interface ParsedStageMap {
   grid: GridSize;
@@ -10,9 +10,19 @@ export interface ParsedStageMap {
   mines: MineSpec[];
 }
 
-const SHORT_LABEL_TO_MATERIAL: Record<string, MaterialId> = Object.fromEntries(
-  Object.values(MATERIALS).map((def) => [def.shortLabel, def.id]),
-);
+/** Throws if two materials share a `shortLabel` — a silent overwrite would misparse stage map tokens. */
+export function buildShortLabelIndex(
+  materials: Record<string, MaterialDef>,
+): Record<string, MaterialId> {
+  const entries = Object.values(materials).map((def) => [def.shortLabel, def.id] as const);
+  const index: Record<string, MaterialId> = Object.fromEntries(entries);
+  if (Object.keys(index).length !== entries.length) {
+    throw new Error('Duplicate material shortLabel detected — shortLabels must be unique');
+  }
+  return index;
+}
+
+const SHORT_LABEL_TO_MATERIAL: Record<string, MaterialId> = buildShortLabelIndex(MATERIALS);
 
 const MINE_TOKEN = /^M([A-Z]+)$/;
 

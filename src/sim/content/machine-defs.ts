@@ -1,5 +1,6 @@
 import type { MachineKind } from '../core/entities';
 import { FILTER_COST } from './economy';
+import { MATERIALS } from './materials';
 import type { MaterialId } from './materials';
 import type { RecipeId } from './recipes';
 
@@ -34,7 +35,7 @@ export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
     expandedDescription:
       'Tests every item against a predicate, passing through only the ones that satisfy it. Anything that fails the test is dropped entirely, not delayed or rerouted.',
     docsUrl: 'https://rxjs.dev/api/index/function/filter',
-    filterableMaterials: ['carbon', 'diamond', 'ice', 'slag'],
+    filterableMaterials: Object.keys(MATERIALS) as MaterialId[],
   },
   take: {
     kind: 'take',
