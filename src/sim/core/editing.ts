@@ -11,7 +11,7 @@ import { computeEvalOrder } from './eval-order';
 import type { SimEvent } from './events';
 import { findEntityAt, findMine, inBounds } from './grid';
 import { createPort } from './port';
-import { feederDirection, machinePorts } from './routing';
+import { feederDirection, machinePorts, poweredConveyors } from './routing';
 import type { SimState } from './state';
 import { createSubscription } from './subscriber';
 import { resetSequence, toggleSubscribe } from './subscription';
@@ -229,6 +229,7 @@ export function place(state: SimState, request: BuildRequest, pos: GridPos): Pla
   let pipeDirection: Direction | undefined;
   if (request.type === 'machine') {
     const occupant = findEntityAt(state, pos)!;
+    if (poweredConveyors(state).has(occupant.id)) events.push(...toggleSubscribe(state));
     const conveyor = state.conveyors[occupant.id];
     pipeDirection = conveyor.direction;
     if (conveyor.slot !== null) {
