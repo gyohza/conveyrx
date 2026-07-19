@@ -104,7 +104,7 @@ describe('WorldRenderer', () => {
 
       renderer.buildStatic(state);
 
-      expect(labelsIn(renderer.gridLayer)).toContain('subscriber');
+      expect(labelsIn(renderer.gridLayer)).toContain('subscription');
     });
 
     it('renders nothing for the base until the Subscriber has actually been placed', () => {
