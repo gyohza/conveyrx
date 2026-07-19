@@ -10,9 +10,9 @@ export interface FunctionPickerTarget {
   pos: GridPos;
 }
 
-/** A creation-tool or operator button being dragged from the toolbar, tracked at the pointer. */
+/** A toolbar button being dragged from the toolbar, tracked at the pointer. */
 export interface ToolbarDrag {
-  kind: SourceKind | MachineKind;
+  kind: SourceKind | MachineKind | 'erase';
   x: number;
   y: number;
 }

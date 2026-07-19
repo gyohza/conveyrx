@@ -10,7 +10,6 @@ import { TileThumbnailService } from '@app/core/services/tile-thumbnail.service'
 import { UiStateService } from '@app/core/services/ui-state.service';
 import type { InteractionHandlers } from '@render/pixi-app';
 import { SETUP_HALLMARK_ID } from '@app/content/milestones';
-import { FROM_COST } from '@sim/content/economy';
 import { STAGE1_MINES } from '@sim/content/stage1-layout';
 
 /** Fast-forwards past the scripted onboarding arc, as if the player had already completed it. */
@@ -161,34 +160,14 @@ describe('GameCanvasComponent', () => {
     expect(Object.values(engine.state().conveyors)).toHaveLength(1);
   });
 
-  it('erases on paint when the erase tool is active', async () => {
+  it('does not erase on paint — erase is drag-only from the toolbar', async () => {
     const { handlers } = await mount();
-    const tools = TestBed.inject(BuildToolService);
     const engine = TestBed.inject(SimEngineService);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 4 });
-    tools.select('erase');
 
     handlers.current!.onPaint({ x: 4, y: 4 }, null, null);
 
-    expect(Object.values(engine.state().conveyors)).toHaveLength(0);
-  });
-
-  it('removes the subscription box when clicking it with the erase tool via onSubscriberClick', async () => {
-    const { handlers } = await mount();
-    const tools = TestBed.inject(BuildToolService);
-    const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.cash = 100;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
-    engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
-    engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
-    completeOnboardingSetup();
-    tools.select('erase');
-
-    handlers.current!.onSubscriberClick({ x: 5, y: 2 });
-
-    expect(engine.state().base).toBeNull();
-    expect(engine.state().subscriber).toBeNull();
-    expect(Object.values(engine.state().sinks)).toHaveLength(0);
+    expect(Object.values(engine.state().conveyors)).toHaveLength(1);
   });
 
   it('selects an erasable cell when clicked in cursor mode, and clears selection on an empty cell', async () => {
@@ -203,49 +182,6 @@ describe('GameCanvasComponent', () => {
 
     handlers.current!.onPaint({ x: 5, y: 5 }, null, null);
     expect(tools.selectedCell()).toBeNull();
-  });
-
-  it('blocks erasing a conveyor that is part of an active stream', async () => {
-    const { handlers } = await mount();
-    const tools = TestBed.inject(BuildToolService);
-    const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.cash = 100;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
-    const minePos = STAGE1_MINES[0].position;
-    engine.place({ type: 'conveyor', direction: 'east' }, { x: minePos.x + 1, y: minePos.y });
-    engine.place({ type: 'conveyor', direction: 'east' }, { x: minePos.x + 2, y: minePos.y });
-    engine.place({ type: 'conveyor', direction: 'east' }, { x: minePos.x + 3, y: minePos.y });
-    engine.place({ type: 'subscriber' }, { x: minePos.x + 4, y: minePos.y });
-    completeOnboardingSetup();
-    engine.toggleSubscribe();
-    tools.select('erase');
-    const midConveyor = { x: minePos.x + 2, y: minePos.y };
-
-    handlers.current!.onPaint(midConveyor, null, null);
-
-    expect(
-      Object.values(engine.state().conveyors).find(
-        (c) => c.position.x === midConveyor.x && c.position.y === midConveyor.y,
-      ),
-    ).toBeDefined();
-  });
-
-  it('allows erasing a conveyor that is not part of an active stream', async () => {
-    const { handlers } = await mount();
-    const tools = TestBed.inject(BuildToolService);
-    const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.cash = 100;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
-    engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
-    engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
-    completeOnboardingSetup();
-    engine.place({ type: 'conveyor', direction: 'east' }, { x: 6, y: 6 });
-    engine.toggleSubscribe();
-    tools.select('erase');
-
-    handlers.current!.onPaint({ x: 6, y: 6 }, null, null);
-
-    expect(Object.values(engine.state().conveyors)).toHaveLength(1);
   });
 
   it('toggles the subscription when a filled slot is clicked with no tool selected', async () => {
@@ -349,23 +285,6 @@ describe('GameCanvasComponent', () => {
     expect(engine.state().subscriber?.committedDirection).toBe('north');
   });
 
-  it('erases the source instead of toggling it, when clicked with the erase tool active', async () => {
-    const { handlers } = await mount();
-    const tools = TestBed.inject(BuildToolService);
-    const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.cash = 100;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
-    completeOnboardingSetup();
-    const sourceId = Number(Object.keys(engine.state().sources)[0]);
-    const cashAfterBuilding = engine.state().economy.cash;
-    tools.select('erase');
-
-    handlers.current!.onSourceClick(sourceId);
-
-    expect(Object.keys(engine.state().sources)).toHaveLength(0);
-    expect(engine.state().economy.cash).toBe(cashAfterBuilding + FROM_COST);
-  });
-
   it("closes any open cell selection (e.g. an of source's config picker) the instant a press arms a pipe-lay drag", async () => {
     const { handlers } = await mount();
     const tools = TestBed.inject(BuildToolService);
@@ -415,39 +334,6 @@ describe('GameCanvasComponent', () => {
     handlers.current!.onSourceClick(sourceId);
 
     expect(tools.selectedCell()).toEqual(sourcePos);
-  });
-
-  it('refuses to erase the source (via click or paint) while onboarding setup is still in progress', async () => {
-    const { handlers } = await mount();
-    const tools = TestBed.inject(BuildToolService);
-    const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.cash = 100;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
-    const sourceId = Number(Object.keys(engine.state().sources)[0]);
-    const sourcePos = engine.state().sources[sourceId].position;
-    tools.select('erase');
-
-    handlers.current!.onSourceClick(sourceId);
-    expect(Object.keys(engine.state().sources)).toHaveLength(1);
-
-    handlers.current!.onPaint(sourcePos, null, null);
-    expect(Object.keys(engine.state().sources)).toHaveLength(1);
-  });
-
-  it('erases the source once onboarding setup has completed', async () => {
-    const { handlers } = await mount();
-    const tools = TestBed.inject(BuildToolService);
-    const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.cash = 100;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
-    completeOnboardingSetup();
-    const sourceId = Number(Object.keys(engine.state().sources)[0]);
-    const sourcePos = engine.state().sources[sourceId].position;
-    tools.select('erase');
-
-    handlers.current!.onPaint(sourcePos, null, null);
-
-    expect(Object.keys(engine.state().sources)).toHaveLength(0);
   });
 
   it('places a conveyor facing the drag direction when one is given, ignoring adjacency', async () => {
@@ -505,17 +391,13 @@ describe('GameCanvasComponent', () => {
     expect(app.setSelection).toHaveBeenLastCalledWith(null);
   });
 
-  it('reports empty cells as unclickable in cursor mode, and any cell as clickable with a tool active', async () => {
+  it('reports empty cells as unclickable and cells with erasable entities as clickable', async () => {
     const { handlers } = await mount();
-    const tools = TestBed.inject(BuildToolService);
     const engine = TestBed.inject(SimEngineService);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 2, y: 2 });
 
     expect(handlers.current!.isClickable({ x: 5, y: 5 })).toBe(false);
     expect(handlers.current!.isClickable({ x: 2, y: 2 })).toBe(true);
-
-    tools.select('erase');
-    expect(handlers.current!.isClickable({ x: 5, y: 5 })).toBe(true);
   });
 
   it('shows the omnidirectional ghost with no feeding neighbor, and a specific direction once one exists', async () => {

@@ -97,7 +97,7 @@ describe('ToolbarComponent', () => {
     expect(ofButton.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('selects erase on click and marks it pressed — erase is the one tool still click-armable', () => {
+  it('ignores a click on the erase button — erase is drag-only like build tools', () => {
     const tools = TestBed.inject(BuildToolService);
     const fixture = TestBed.createComponent(ToolbarComponent);
     fixture.detectChanges();
@@ -106,11 +106,11 @@ describe('ToolbarComponent', () => {
     eraseButton.click();
     fixture.detectChanges();
 
-    expect(tools.tool()).toBe('erase');
-    expect(eraseButton.getAttribute('aria-pressed')).toBe('true');
+    expect(tools.tool()).toBeNull();
+    expect(eraseButton.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('the cursor tool is pressed by default and deselects any active tool on click', () => {
+  it('the cursor tool is pressed by default and deselects any active selection on click', () => {
     const tools = TestBed.inject(BuildToolService);
     const fixture = TestBed.createComponent(ToolbarComponent);
     fixture.detectChanges();
@@ -118,14 +118,13 @@ describe('ToolbarComponent', () => {
     const cursorButton = findButton(fixture, 'Cursor');
     expect(cursorButton.getAttribute('aria-pressed')).toBe('true');
 
-    tools.select('erase');
+    tools.selectCell({ x: 1, y: 1 });
     fixture.detectChanges();
-    expect(cursorButton.getAttribute('aria-pressed')).toBe('false');
 
     cursorButton.click();
     fixture.detectChanges();
 
-    expect(tools.tool()).toBeNull();
+    expect(tools.selectedCell()).toBeNull();
     expect(cursorButton.getAttribute('aria-pressed')).toBe('true');
   });
 
@@ -204,7 +203,7 @@ describe('ToolbarComponent', () => {
   });
 
   describe('keyboard shortcuts', () => {
-    it('only erase and cursor respond to hotkeys, case-insensitively — build tools are drag-only', () => {
+    it('only cursor responds to hotkeys, case-insensitively — all tools are drag-only', () => {
       const tools = TestBed.inject(BuildToolService);
       const engine = TestBed.inject(SimEngineService);
       engine.state().economy.cash = 100; // enough to afford every tool, including source
@@ -218,9 +217,9 @@ describe('ToolbarComponent', () => {
       expect(tools.tool()).toBeNull();
       pressKey('m');
       expect(tools.tool()).toBeNull();
+      pressKey('e');
+      expect(tools.tool()).toBeNull();
 
-      pressKey('E');
-      expect(tools.tool()).toBe('erase');
       pressKey('c');
       expect(tools.tool()).toBeNull();
       pressKey('Escape');
@@ -506,6 +505,77 @@ describe('ToolbarComponent', () => {
       const machines = Object.values(engine.state().machines);
       expect(machines).toHaveLength(1);
       expect(machines[0].kind).toBe('filter');
+    });
+  });
+
+  describe('dragging erase onto the grid', () => {
+    function registerViewport(cell: GridPos | null): void {
+      TestBed.inject(GameViewportService).register({
+        cellAtClientPoint: () => cell,
+      } as unknown as PixiGameApp);
+    }
+
+    function startDrag(fixture: ComponentFixture<ToolbarComponent>): void {
+      findButton(fixture, 'Erase').dispatchEvent(
+        new PointerEvent('pointerdown', { clientX: 10, clientY: 10, bubbles: true }),
+      );
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 60, clientY: 60 }));
+      fixture.detectChanges();
+    }
+
+    it('a press-and-drag past the threshold starts a drag with an "Erase" ghost', () => {
+      const ui = TestBed.inject(UiStateService);
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      fixture.detectChanges();
+
+      startDrag(fixture);
+
+      expect(ui.toolbarDrag()?.kind).toBe('erase');
+      const ghost = (fixture.nativeElement as HTMLElement).querySelector(
+        '.pointer-events-none.fixed',
+      );
+      expect(ghost?.textContent).toContain('Erase');
+    });
+
+    it('dropping on an existing conveyor erases it', () => {
+      const engine = TestBed.inject(SimEngineService);
+      engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 4 });
+      registerViewport({ x: 4, y: 4 });
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      fixture.detectChanges();
+
+      startDrag(fixture);
+      document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
+
+      expect(Object.values(engine.state().conveyors)).toHaveLength(0);
+    });
+
+    it('dropping on an empty cell erases nothing', () => {
+      const engine = TestBed.inject(SimEngineService);
+      registerViewport({ x: 4, y: 4 });
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      fixture.detectChanges();
+
+      startDrag(fixture);
+      document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
+
+      expect(Object.values(engine.state().conveyors)).toHaveLength(0);
+      expect(Object.values(engine.state().machines)).toHaveLength(0);
+      expect(Object.values(engine.state().sources)).toHaveLength(0);
+    });
+
+    it('refuses to erase the source during onboarding setup', () => {
+      const engine = TestBed.inject(SimEngineService);
+      engine.state().economy.cash = 100;
+      engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+      registerViewport(STAGE1_MINES[0].position);
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      fixture.detectChanges();
+
+      startDrag(fixture);
+      document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
+
+      expect(Object.values(engine.state().sources)).toHaveLength(1);
     });
   });
 });

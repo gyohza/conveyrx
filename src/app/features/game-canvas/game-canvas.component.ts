@@ -104,17 +104,11 @@ export class GameCanvasComponent {
       onSourceClick: (sourceId) => {
         const position = this.engine.state().sources[sourceId]?.position;
         if (!position) return;
-        if (this.tools.tool() === 'erase') {
-          if (this.canEraseAt(position)) this.engine.erase(position);
-        } else if (this.tools.tool() === null) {
+        if (this.tools.tool() === null) {
           this.tools.selectCell(position);
         }
       },
       onSubscriberClick: (pos) => {
-        if (this.tools.tool() === 'erase') {
-          if (this.canEraseBase()) this.engine.removeBase();
-          return;
-        }
         if (this.engine.state().base === null) {
           this.engine.place({ type: 'subscriber' }, pos);
           return;
@@ -196,7 +190,6 @@ export class GameCanvasComponent {
       this.pixiApp?.setSelection(selected);
       return;
     }
-    if (tool === 'erase' && this.canEraseAt(pos)) this.engine.erase(pos);
   }
 
   private isClickable(pos: GridPos): boolean {
@@ -232,14 +225,6 @@ export class GameCanvasComponent {
     return kind !== 'source' || this.onboarding.canEraseSource();
   }
 
-  private canEraseBase(): boolean {
-    return (
-      this.engine.state().base !== null &&
-      !this.engine.state().subscribed &&
-      this.onboarding.canEraseSource()
-    );
-  }
-
   private refreshPreview(): void {
     if (!this.pixiApp) return;
     this.pixiApp.setPreview(this.buildPreview());
@@ -264,7 +249,6 @@ export class GameCanvasComponent {
         valid: this.engine.canPlace({ type: 'conveyor', direction }, pos),
       };
     }
-    if (this.tools.tool() === 'erase') return { kind: 'erase', pos, valid: this.canEraseAt(pos) };
     return { kind: 'hover', pos };
   }
 

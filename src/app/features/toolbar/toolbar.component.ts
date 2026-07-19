@@ -58,9 +58,10 @@ const HEADER_CLASSES =
             [cost]="button.cost"
             [hotkey]="button.hotkey"
             [icon]="button.icon"
-            [pressed]="tools.tool() === button.id"
+            [pressed]="button.id === null"
             [affordable]="isAffordable(button)"
             (picked)="onSelectButton(button.id)"
+            (pointerdown)="onDragPointerDown($event, button)"
           />
         }
       </section>
@@ -130,7 +131,7 @@ export class ToolbarComponent {
   protected readonly DIVIDER_CLASSES = DIVIDER_CLASSES;
   protected readonly HEADER_CLASSES = HEADER_CLASSES;
   private dragStart: { x: number; y: number } | null = null;
-  private dragKind: SourceKind | MachineKind | null = null;
+  private dragKind: SourceKind | MachineKind | 'erase' | null = null;
 
   protected readonly toolButtons = computed<ToolButton[]>(() => [
     {
@@ -141,7 +142,7 @@ export class ToolbarComponent {
       hotkey: 'c',
       icon: 'cursor',
     },
-    { id: 'erase', label: 'Erase', detail: 'full refund', cost: null, hotkey: 'e', icon: 'erase' },
+    { id: 'erase', label: 'Erase', detail: 'full refund', cost: null, icon: 'erase' },
   ]);
 
   protected readonly creationButtons = computed<ToolButton[]>(() => {
@@ -199,14 +200,15 @@ export class ToolbarComponent {
     else this.tools.select(id);
   }
 
-  protected dragLabel(kind: SourceKind | MachineKind): string {
+  protected dragLabel(kind: SourceKind | MachineKind | 'erase'): string {
+    if (kind === 'erase') return 'Erase';
     return kind in SOURCE_KINDS
       ? SOURCE_KINDS[kind as SourceKind].label
       : MACHINE_DEFS[kind as MachineKind].label;
   }
 
   protected onDragPointerDown(event: PointerEvent, button: ToolButton): void {
-    if (!this.isAffordable(button) || button.id === null || button.id === 'erase') return;
+    if (!this.isAffordable(button) || button.id === null) return;
     this.dragStart = { x: event.clientX, y: event.clientY };
     this.dragKind = button.id;
   }
@@ -229,6 +231,10 @@ export class ToolbarComponent {
     this.ui.toolbarDrag.set(null);
     const pos = this.viewport.cellAtClientPoint(event.clientX, event.clientY);
     if (!pos) return;
+    if (drag.kind === 'erase') {
+      if (this.canErase(pos)) this.engine.erase(pos);
+      return;
+    }
     const request =
       drag.kind in SOURCE_KINDS
         ? ({ type: 'source', kind: drag.kind as SourceKind } as const)

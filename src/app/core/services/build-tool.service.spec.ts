@@ -8,18 +8,8 @@ describe('BuildToolService', () => {
     expect(service.tool()).toBeNull();
   });
 
-  it('selects erase, and selecting it again deselects it', () => {
-    const service = new BuildToolService();
-
-    service.select('erase');
-    expect(service.tool()).toBe('erase');
-
-    service.select('erase');
-    expect(service.tool()).toBeNull();
-  });
-
-  it.each(['map', 'filter', 'take', 'of', 'from'] as const)(
-    'ignores selecting %s — build tools are drag-only and never click-armed',
+  it.each(['map', 'filter', 'take', 'of', 'from', 'erase'] as const)(
+    'ignores selecting %s — all tools are drag-only and never click-armed',
     (kind) => {
       const service = new BuildToolService();
 
@@ -29,7 +19,7 @@ describe('BuildToolService', () => {
     },
   );
 
-  it('leaves a selected cell untouched when a build-tool selection is ignored', () => {
+  it('leaves a selected cell untouched when a tool selection is ignored', () => {
     const service = new BuildToolService();
     service.selectCell({ x: 5, y: 5 });
 
@@ -38,7 +28,7 @@ describe('BuildToolService', () => {
     expect(service.selectedCell()).toEqual({ x: 5, y: 5 });
   });
 
-  it('tracks a selected cell, cleared by arming erase or deselecting', () => {
+  it('tracks a selected cell, cleared only by deselecting', () => {
     const service = new BuildToolService();
     expect(service.selectedCell()).toBeNull();
 
@@ -46,7 +36,7 @@ describe('BuildToolService', () => {
     expect(service.selectedCell()).toEqual({ x: 2, y: 3 });
 
     service.select('erase');
-    expect(service.selectedCell()).toBeNull();
+    expect(service.selectedCell()).toEqual({ x: 2, y: 3 });
 
     service.selectCell({ x: 1, y: 1 });
     service.deselect();
