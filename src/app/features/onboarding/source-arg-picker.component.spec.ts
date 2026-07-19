@@ -48,7 +48,7 @@ describe('SourceArgPickerComponent', () => {
     const fixture = TestBed.createComponent(SourceArgPickerComponent);
     fixture.detectChanges();
 
-    const tiles = fixture.nativeElement.querySelectorAll('[role="group"] button');
+    const tiles = fixture.nativeElement.querySelectorAll('[role="group"] button[aria-pressed]');
     expect(tiles).toHaveLength(STAGE1_MINES[0].sequence.length);
   });
 
@@ -95,7 +95,7 @@ describe('SourceArgPickerComponent', () => {
     expect(tools.selectedCell()).toBeNull();
   });
 
-  it('appends a clicked tile as the next argument, in click order', () => {
+  it('appends a clicked tile as the next argument, in click order, once saved', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
     const pos = placeOfSource(engine);
@@ -104,18 +104,27 @@ describe('SourceArgPickerComponent', () => {
     fixture.detectChanges();
 
     const tiles = [
-      ...fixture.nativeElement.querySelectorAll('[role="group"] button'),
+      ...fixture.nativeElement.querySelectorAll('[role="group"] button[aria-pressed]'),
     ] as HTMLButtonElement[];
     tiles[0].click(); // carbon
     fixture.detectChanges();
     tiles[2].click(); // ice
     fixture.detectChanges();
 
+    // Toggling alone is a local draft — nothing is committed until Save.
+    expect(Object.values(engine.state().sources)[0].sequence).toEqual([]);
+
+    (
+      fixture.nativeElement.querySelector('[aria-label="Save values"]') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+
     const source = Object.values(engine.state().sources)[0];
     expect(source.sequence).toEqual(['carbon', 'ice']);
+    expect(tools.selectedCell()).toBeNull();
   });
 
-  it('clicking a selected tile again removes it and shifts later args down', () => {
+  it('clicking a selected tile again removes it, and Save shifts later args down', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
     const pos = placeOfSource(engine);
@@ -125,13 +134,110 @@ describe('SourceArgPickerComponent', () => {
     fixture.detectChanges();
 
     const tiles = [
-      ...fixture.nativeElement.querySelectorAll('[role="group"] button'),
+      ...fixture.nativeElement.querySelectorAll('[role="group"] button[aria-pressed]'),
     ] as HTMLButtonElement[];
     tiles[0].click(); // untoggle the first carbon (index 0)
+    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector('[aria-label="Save values"]') as HTMLButtonElement
+    ).click();
     fixture.detectChanges();
 
     const source = Object.values(engine.state().sources)[0];
     expect(source.sequence).toEqual(['ice']);
+  });
+
+  it('discards an in-progress toggle when the cross button is clicked instead of Save', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const tools = TestBed.inject(BuildToolService);
+    const pos = placeOfSource(engine);
+    engine.reconfigureSource(pos, ['carbon']);
+    tools.selectCell(pos);
+    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    fixture.detectChanges();
+
+    const tiles = [
+      ...fixture.nativeElement.querySelectorAll('[role="group"] button[aria-pressed]'),
+    ] as HTMLButtonElement[];
+    tiles[2].click(); // add ice to the draft, but never save
+    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector('[aria-label="Discard changes"]') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+
+    expect(tools.selectedCell()).toBeNull();
+    expect(Object.values(engine.state().sources)[0].sequence).toEqual(['carbon']);
+  });
+
+  it('discards an in-progress toggle on Escape, same as the cross button', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const tools = TestBed.inject(BuildToolService);
+    const pos = placeOfSource(engine);
+    tools.selectCell(pos);
+    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    fixture.detectChanges();
+
+    const tiles = [
+      ...fixture.nativeElement.querySelectorAll('[role="group"] button[aria-pressed]'),
+    ] as HTMLButtonElement[];
+    tiles[0].click();
+    fixture.detectChanges();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    expect(tools.selectedCell()).toBeNull();
+    expect(Object.values(engine.state().sources)[0].sequence).toEqual([]);
+  });
+
+  it('discards an in-progress toggle when the backdrop is clicked, same as the cross button', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const tools = TestBed.inject(BuildToolService);
+    const pos = placeOfSource(engine);
+    tools.selectCell(pos);
+    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    fixture.detectChanges();
+
+    const tiles = [
+      ...fixture.nativeElement.querySelectorAll('[role="group"] button[aria-pressed]'),
+    ] as HTMLButtonElement[];
+    tiles[0].click();
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('button.fixed.inset-0') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(tools.selectedCell()).toBeNull();
+    expect(Object.values(engine.state().sources)[0].sequence).toEqual([]);
+  });
+
+  it('starts a fresh draft from the already-saved args each time the picker reopens on the same cell', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const tools = TestBed.inject(BuildToolService);
+    const pos = placeOfSource(engine);
+    engine.reconfigureSource(pos, ['carbon']);
+    tools.selectCell(pos);
+    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    fixture.detectChanges();
+
+    let tiles = [
+      ...fixture.nativeElement.querySelectorAll('[role="group"] button[aria-pressed]'),
+    ] as HTMLButtonElement[];
+    tiles[2].click(); // draft ice in, but cancel instead of saving
+    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector('[aria-label="Discard changes"]') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+
+    tools.selectCell(pos);
+    fixture.detectChanges();
+    tiles = [
+      ...fixture.nativeElement.querySelectorAll('[role="group"] button[aria-pressed]'),
+    ] as HTMLButtonElement[];
+    expect(tiles[0].getAttribute('aria-pressed')).toBe('true');
+    expect(tiles[2].getAttribute('aria-pressed')).toBe('false');
   });
 
   it('marks selected tiles as pressed, with a badge for their argument position', () => {
@@ -144,7 +250,7 @@ describe('SourceArgPickerComponent', () => {
     fixture.detectChanges();
 
     const tiles = [
-      ...fixture.nativeElement.querySelectorAll('[role="group"] button'),
+      ...fixture.nativeElement.querySelectorAll('[role="group"] button[aria-pressed]'),
     ] as HTMLButtonElement[];
     // sequence is [carbon, carbon, ice, ice]; ['ice', 'carbon'] greedily matches ice@2, carbon@0
     expect(tiles[2].getAttribute('aria-pressed')).toBe('true');

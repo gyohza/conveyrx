@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { MATERIALS, materialColorHex } from '@sim/content/materials';
 import type { MaterialId } from '@sim/content/materials';
 import type { SourceEntity } from '@sim/core/entities';
@@ -21,11 +21,11 @@ interface PickerTarget {
       <button
         type="button"
         class="pointer-events-auto fixed inset-0 z-40 cursor-default"
-        aria-label="Save values and close"
-        (click)="close()"
+        aria-label="Discard and close"
+        (click)="cancel()"
       ></button>
       <div
-        class="pointer-events-auto fixed z-50 flex max-w-56 flex-wrap gap-1.5 rounded-lg border border-slate-700 bg-slate-900/95 p-2 shadow-xl"
+        class="pointer-events-auto fixed z-50 flex max-w-56 flex-wrap items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/95 p-2 shadow-xl"
         role="group"
         aria-label="Pick values for of"
         [style.top.px]="placement().top"
@@ -51,11 +51,48 @@ interface PickerTarget {
             }
           </button>
         }
+        <span class="mx-0.5 h-6 w-px shrink-0 bg-slate-700" aria-hidden="true"></span>
+        <button
+          type="button"
+          class="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-emerald-600 text-emerald-50 hover:bg-emerald-500"
+          aria-label="Save values"
+          (click)="save()"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            class="size-4"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M4 12l5 5L20 6" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-red-950/60 text-red-300 hover:bg-red-900/60"
+          aria-label="Discard changes"
+          (click)="cancel()"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            class="size-4"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
       </div>
     }
   `,
   host: {
-    '(document:keydown.escape)': 'close()',
+    '(document:keydown.escape)': 'cancel()',
   },
 })
 export class SourceArgPickerComponent {
@@ -84,7 +121,7 @@ export class SourceArgPickerComponent {
    * are only distinguishable by *which* tile the player clicked — reconstructed here by greedily
    * matching each already-chosen material to the first not-yet-claimed tile of that material.
    */
-  private readonly selectedIndices = computed<number[]>(() => {
+  private readonly committedIndices = computed<number[]>(() => {
     const t = this.target();
     if (!t) return [];
     const used = new Set<number>();
@@ -97,6 +134,27 @@ export class SourceArgPickerComponent {
     }
     return indices;
   });
+
+  /**
+   * Edits are a local draft, not written to the engine until `save()` — so opening the picker,
+   * toggling tiles, then dismissing any way *other* than the checkmark (backdrop click, Escape, the
+   * cross) leaves the source's actually-committed args untouched. `null` means "no draft open,"
+   * distinct from `[]` ("open, currently zero args picked").
+   */
+  private readonly draft = signal<number[] | null>(null);
+  private draftSessionKey: string | null = null;
+
+  constructor() {
+    effect(() => {
+      const t = this.target();
+      const key = t ? `${t.pos.x},${t.pos.y}` : null;
+      if (key === this.draftSessionKey) return;
+      this.draftSessionKey = key;
+      this.draft.set(t ? this.committedIndices() : null);
+    });
+  }
+
+  private readonly selectedIndices = computed<number[]>(() => this.draft() ?? []);
 
   /**
    * To the cell's right, not below it — the "configure-source" coach-mark anchors its own bubble
@@ -117,18 +175,24 @@ export class SourceArgPickerComponent {
     return position === -1 ? null : position + 1;
   }
 
-  protected close(): void {
+  protected toggle(index: number): void {
+    const current = this.draft() ?? [];
+    const next = current.includes(index) ? current.filter((i) => i !== index) : [...current, index];
+    this.draft.set(next);
+  }
+
+  protected save(): void {
+    const t = this.target();
+    if (t) {
+      this.engine.reconfigureSource(
+        t.pos,
+        (this.draft() ?? []).map((i) => t.yields[i]),
+      );
+    }
     this.tools.selectCell(null);
   }
 
-  protected toggle(index: number): void {
-    const t = this.target();
-    if (!t) return;
-    const current = this.selectedIndices();
-    const next = current.includes(index) ? current.filter((i) => i !== index) : [...current, index];
-    this.engine.reconfigureSource(
-      t.pos,
-      next.map((i) => t.yields[i]),
-    );
+  protected cancel(): void {
+    this.tools.selectCell(null);
   }
 }
