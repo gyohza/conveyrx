@@ -133,7 +133,7 @@ function makeLabel(text: string, size: number, color: number, bold = false): Tex
     text,
     resolution: LABEL_RESOLUTION,
     style: {
-      fontFamily: 'Segoe UI, system-ui, sans-serif',
+      fontFamily: 'Chakra Petch, Segoe UI, system-ui, sans-serif',
       fontSize: size,
       fill: color,
       fontWeight: bold ? '700' : '600',
