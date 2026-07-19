@@ -8,6 +8,7 @@ import type { SimState } from '@sim/core/state';
 import type { GridPos } from '@sim/core/types';
 import { warmGameTextures } from './sprites/game-textures';
 import { drawConveyorTile, drawMachineTile, drawSourceTile } from './sprites/shapes';
+import { TILE_MACHINE_KINDS, TILE_SOURCE_KINDS } from './sprites/tile-registry';
 import { CELL_SIZE, WorldRenderer } from './sync/world-renderer';
 import type { Preview } from './sync/world-renderer';
 import {
@@ -199,15 +200,24 @@ export class PixiGameApp {
       g.destroy();
       return dataUrl;
     };
-    const [conveyor, map, filter, take, of, from] = await Promise.all([
+    const [conveyor, machineEntries, sourceEntries] = await Promise.all([
       extract(drawConveyorTile, '#76767c'),
-      extract(() => drawMachineTile('map')),
-      extract(() => drawMachineTile('filter')),
-      extract(() => drawMachineTile('take')),
-      extract(() => drawSourceTile('of')),
-      extract(() => drawSourceTile('from')),
+      Promise.all(
+        TILE_MACHINE_KINDS.map(
+          async (kind) => [kind, await extract(() => drawMachineTile(kind))] as const,
+        ),
+      ),
+      Promise.all(
+        TILE_SOURCE_KINDS.map(
+          async (kind) => [kind, await extract(() => drawSourceTile(kind))] as const,
+        ),
+      ),
     ]);
-    return { conveyor, map, filter, take, of, from };
+    return {
+      conveyor,
+      ...Object.fromEntries(machineEntries),
+      ...Object.fromEntries(sourceEntries),
+    } as Record<MachineKind | 'conveyor' | SourceKind, string>;
   }
 
   destroy(): void {

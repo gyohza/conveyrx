@@ -19,6 +19,7 @@ import {
   drawSourceTile,
   drawSpringTile,
 } from './shapes';
+import { TILE_MACHINE_KINDS, TILE_SOURCE_KINDS } from './tile-registry';
 
 export interface GameTextures {
   packet: Texture;
@@ -44,13 +45,16 @@ const TILE_TEXTURE_RESOLUTION = 3;
 export function warmGameTextures(renderer: Renderer): GameTextures {
   const bake = (draw: () => Graphics) =>
     bakeTexture<Graphics, Texture>(renderer, draw, TILE_TEXTURE_RESOLUTION);
+  const machine = Object.fromEntries(
+    TILE_MACHINE_KINDS.map((kind) => [kind, bake(() => drawMachineTile(kind))]),
+  ) as Record<MachineKind, Texture>;
+  const source = Object.fromEntries(
+    TILE_SOURCE_KINDS.map((kind) => [kind, bake(() => drawSourceTile(kind))]),
+  ) as Record<SourceKind, Texture>;
+
   return {
     packet: bake(drawPacketShape),
-    machine: {
-      map: bake(() => drawMachineTile('map')),
-      filter: bake(() => drawMachineTile('filter')),
-      take: bake(() => drawMachineTile('take')),
-    },
+    machine,
     conveyor: bake(drawConveyorTile),
     conveyorCurve: bake(drawConveyorCurveTile),
     conveyorGlow: bake(drawConveyorGlow),
@@ -59,10 +63,7 @@ export function warmGameTextures(renderer: Renderer): GameTextures {
     conveyorCurveStub: bake(drawConveyorCurveStubTile),
     conveyorPlug: bake(drawConveyorPlugTile),
     conveyorPlugPlugged: bake(drawConveyorPlugPluggedTile),
-    source: {
-      of: bake(() => drawSourceTile('of')),
-      from: bake(() => drawSourceTile('from')),
-    },
+    source,
     mine: bake(drawMineTile),
     spring: bake(drawSpringTile),
     highlight: bake(drawCellHighlight),
