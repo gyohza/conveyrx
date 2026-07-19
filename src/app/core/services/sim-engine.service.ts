@@ -29,11 +29,14 @@ import {
   addSubscriberFunction,
   growSubscriberBox as growSubscriberBoxCore,
   isEdgeGrowable,
+  isSubscriberBoxEmpty,
   isSubscriberRegion,
+  subscriberDestroyCorner,
   subscriberSlotInfo,
 } from '@sim/core/subscriber';
 import type {
   SubscriberColumn,
+  SubscriberDestroyAnchor,
   SubscriberFunctionKind,
   SubscriberSlotInfo,
 } from '@sim/core/subscriber';
@@ -267,6 +270,17 @@ export class SimEngineService {
     return state.subscriber && state.base
       ? subscriberSlotInfo(state.subscriber, state.base, pos)
       : null;
+  }
+
+  /** Where to anchor the Subscriber's destroy control — null until a base is placed. */
+  subscriberDestroyCorner(): SubscriberDestroyAnchor | null {
+    return subscriberDestroyCorner(this.stateSignal());
+  }
+
+  /** Whether the placed Subscriber has any function in any column — gates the destroy confirmation. */
+  isSubscriberBoxEmpty(): boolean {
+    const box = this.stateSignal().subscriber;
+    return box === null || isSubscriberBoxEmpty(box);
   }
 
   private publish(state: SimState): void {
