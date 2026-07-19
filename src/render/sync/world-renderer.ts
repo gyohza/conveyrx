@@ -22,6 +22,7 @@ import {
 import type { SubscriberBox, SubscriberColumn, SubscriberSlotState } from '@sim/core/subscriber';
 import { directionToRadians, translate } from '@sim/core/types';
 import type { Direction, EntityId, GridPos, GridRect, PacketId } from '@sim/core/types';
+import { createHash2 } from '../hash-utils';
 import type { GameTextures } from '../sprites/game-textures';
 import { CELL_SIZE, PLUG_PRONG_LENGTH, drawDashedRoundedRect } from '../sprites/shapes';
 import { generateBaseTraces, oppositeDirection, TRACE_SUBDIVISIONS } from './base-traces';
@@ -148,11 +149,7 @@ function makeLabel(text: string, size: number, color: number, bold = false): Tex
 
 /** Module-scoped so the crater field stays stable across every buildStatic rebuild within a session, but still varies between sessions. */
 const SURFACE_SEED = Math.random() * 1000;
-
-function hash2(x: number, y: number): number {
-  const h = Math.sin((x + SURFACE_SEED) * 127.1 + (y + SURFACE_SEED * 1.37) * 311.7) * 43758.5453;
-  return h - Math.floor(h);
-}
+const hash2 = createHash2(SURFACE_SEED);
 
 export interface CraterSpec {
   cx: number;

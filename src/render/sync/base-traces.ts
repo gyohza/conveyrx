@@ -1,5 +1,6 @@
 import { DIRECTIONS } from '@sim/core/types';
 import type { Direction, GridPos, GridRect } from '@sim/core/types';
+import { mulberry32 } from '../hash-utils';
 
 /** Cell-local resolution the trace routing snaps to; 4 sub-units per grid cell. */
 export const TRACE_SUBDIVISIONS = 4;
@@ -27,16 +28,6 @@ function hashCell(x: number, y: number): number {
   h = Math.imul(h ^ (h >>> 13), 3266489917);
   h ^= h >>> 16;
   return h >>> 0;
-}
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 function seedFor(x: number, y: number, dir: Direction): number {
