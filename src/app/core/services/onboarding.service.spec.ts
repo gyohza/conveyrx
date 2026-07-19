@@ -321,6 +321,8 @@ describe('OnboardingService', () => {
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
+    // Real players see unsubscribe-hallmark earlier, well before operators unlock.
+    onboarding.dismiss('unsubscribe-hallmark');
     engine.state().economy.cash = 500;
     engine.state().economy.peakCash = 500;
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 0, y: 2 });
@@ -520,6 +522,8 @@ describe('OnboardingService', () => {
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
+    // Real players see unsubscribe-hallmark earlier, well before operators unlock.
+    onboarding.dismiss('unsubscribe-hallmark');
     engine.state().economy.cash = 500;
     engine.state().economy.peakCash = 500;
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 0, y: 2 });
