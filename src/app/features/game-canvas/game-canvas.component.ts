@@ -111,7 +111,10 @@ export class GameCanvasComponent {
         }
       },
       onSubscriberClick: (pos) => {
-        if (this.tools.tool() === 'erase') return;
+        if (this.tools.tool() === 'erase') {
+          if (this.canEraseBase()) this.engine.removeBase();
+          return;
+        }
         if (this.engine.state().base === null) {
           this.engine.place({ type: 'subscriber' }, pos);
           return;
@@ -227,6 +230,14 @@ export class GameCanvasComponent {
     if (this.engine.isActive(pos)) return false;
     const kind = findEntityAt(this.engine.state(), pos)?.kind;
     return kind !== 'source' || this.onboarding.canEraseSource();
+  }
+
+  private canEraseBase(): boolean {
+    return (
+      this.engine.state().base !== null &&
+      !this.engine.state().subscribed &&
+      this.onboarding.canEraseSource()
+    );
   }
 
   private refreshPreview(): void {

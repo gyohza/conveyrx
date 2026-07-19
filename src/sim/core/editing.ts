@@ -14,7 +14,7 @@ import { createPort } from './port';
 import { feederDirection, machinePorts } from './routing';
 import type { SimState } from './state';
 import { createSubscriberBox } from './subscriber';
-import { resetSequence } from './subscription';
+import { resetSequence, toggleSubscribe } from './subscription';
 import { DIRECTIONS, translate } from './types';
 import type { Direction, GridPos, PacketId } from './types';
 
@@ -353,4 +353,21 @@ export function clearAll(state: SimState): { refund: number; events: SimEvent[] 
     }
   }
   return { refund, events };
+}
+
+export function removeBase(state: SimState): EraseResult {
+  if (!state.base || !state.subscriber) return { ok: false, reason: 'empty' };
+
+  const events: SimEvent[] = [];
+  if (state.subscribed) events.push(...toggleSubscribe(state));
+
+  const sinkId = Object.values(state.sinks)[0]?.id;
+  if (sinkId !== undefined) delete state.sinks[sinkId];
+
+  state.base = null;
+  state.subscriber = null;
+  state.evalOrder = computeEvalOrder(state);
+
+  state.economy.cash += SUBSCRIBER_COST;
+  return { ok: true, refund: SUBSCRIBER_COST, events };
 }

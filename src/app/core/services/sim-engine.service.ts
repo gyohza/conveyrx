@@ -9,6 +9,7 @@ import {
   reconfigureMachine,
   reconfigureSource,
   redirectConveyor,
+  removeBase,
 } from '@sim/core/editing';
 import type {
   BuildRequest,
@@ -153,6 +154,19 @@ export class SimEngineService {
     const state = this.stateSignal();
     const before = structuredClone(state);
     const result = erase(state, pos);
+    if (result.ok) {
+      this.pushUndo(before);
+      if (result.events.length > 0) this.events.next(result.events);
+      this.publish(state);
+      this.layoutChanged.next();
+    }
+    return result;
+  }
+
+  removeBase(): EraseResult {
+    const state = this.stateSignal();
+    const before = structuredClone(state);
+    const result = removeBase(state);
     if (result.ok) {
       this.pushUndo(before);
       if (result.events.length > 0) this.events.next(result.events);
