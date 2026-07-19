@@ -224,6 +224,7 @@ export class GameCanvasComponent {
    */
   private canEraseAt(pos: GridPos): boolean {
     if (!this.engine.canErase(pos)) return false;
+    if (this.engine.isActive(pos)) return false;
     const kind = findEntityAt(this.engine.state(), pos)?.kind;
     return kind !== 'source' || this.onboarding.canEraseSource();
   }

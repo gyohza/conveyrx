@@ -37,6 +37,7 @@ import type {
   SubscriberSlotInfo,
 } from '@sim/core/subscriber';
 import { toggleSubscribe } from '@sim/core/subscription';
+import { activeEntityIds } from '@sim/core/routing';
 import { createStage1State } from '@sim/content/stage1-layout';
 import { loadGame, saveGame } from './game-save';
 
@@ -236,6 +237,11 @@ export class SimEngineService {
   canErase(pos: GridPos): boolean {
     const target = findEntityAt(this.stateSignal(), pos);
     return target !== undefined && target.kind !== 'sink';
+  }
+
+  isActive(pos: GridPos): boolean {
+    const target = findEntityAt(this.stateSignal(), pos);
+    return target !== undefined && activeEntityIds(this.stateSignal()).has(target.id);
   }
 
   isSubscriberRegion(pos: GridPos): boolean {

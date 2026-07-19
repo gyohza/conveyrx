@@ -124,8 +124,20 @@ export function conveyorLanes(state: SimState): Record<EntityId, number> {
   return lanes;
 }
 
+/** Conveyor IDs on active paths from subscribed sources — the subset of `activeEntityIds` that are conveyors. */
 export function poweredConveyors(state: SimState): Set<EntityId> {
+  const active = activeEntityIds(state);
   const powered = new Set<EntityId>();
+  for (const id of Object.keys(state.conveyors)) {
+    if (active.has(Number(id))) powered.add(Number(id));
+  }
+  return powered;
+}
+
+/** All entity IDs (sources, conveyors, machines) on active paths from subscribed sources. */
+export function activeEntityIds(state: SimState): Set<EntityId> {
+  const ids = new Set<EntityId>();
+  if (!state.subscribed) return ids;
   const visited = new Set<string>();
 
   function follow(pos: GridPos, dir: Direction): void {
@@ -136,9 +148,9 @@ export function poweredConveyors(state: SimState): Set<EntityId> {
     const key = `${target.kind}:${target.id}`;
     if (visited.has(key)) return;
     visited.add(key);
+    ids.add(target.id);
 
     if (target.kind === 'conveyor') {
-      powered.add(target.id);
       const conveyor = state.conveyors[target.id];
       follow(conveyor.position, conveyor.direction);
     } else if (target.kind === 'machine') {
@@ -148,13 +160,13 @@ export function poweredConveyors(state: SimState): Set<EntityId> {
     }
   }
 
-  if (!state.subscribed) return powered;
   for (const source of Object.values(state.sources)) {
+    ids.add(source.id);
     const { outSide } = machinePorts(state, source.position);
     if (outSide) follow(source.position, outSide);
   }
 
-  return powered;
+  return ids;
 }
 
 export function isBasePowered(state: SimState): boolean {

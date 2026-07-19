@@ -239,6 +239,7 @@ export class ToolbarComponent {
 
   /** The source is fixed in place while the scripted onboarding setup arc is still in progress. */
   private canErase(pos: GridPos): boolean {
+    if (this.engine.isActive(pos)) return false;
     const kind = findEntityAt(this.engine.state(), pos)?.kind;
     return kind !== 'source' || this.onboarding.canEraseSource();
   }
