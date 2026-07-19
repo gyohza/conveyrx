@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { buildCost, canPlace, clearAll, erase, place, redirectConveyor } from './editing';
+import {
+  buildCost,
+  canPlace,
+  clearAll,
+  erase,
+  place,
+  redirectConveyor,
+  removeBase,
+} from './editing';
 import { CONVEYOR_COST, FROM_COST, OF_COST, START_CASH } from '../content/economy';
 import { RECIPES } from '../content/recipes';
 import { STAGE1_MINES, STAGE1_SINK_POS, createStage1State } from '../content/stage1-layout';
 import { addPacket } from '../testing/state-builder';
+import { createSubscriberBox } from './subscriber';
 import type { GridRect } from './types';
 
 /** A fresh base rect around the sink, matching the shape a placed Subscriber could grow to. */
@@ -604,5 +613,69 @@ describe('grid editing', () => {
       expect(changed).toBe(false);
       expect(Object.values(state.conveyors)[1].direction).toBe('south'); // unchanged
     });
+  });
+});
+
+describe('removeBase', () => {
+  function setupBaseState(subscribed?: boolean) {
+    const state = createStage1State();
+    state.sinks[1] = {
+      id: 1,
+      position: STAGE1_SINK_POS,
+      sinkType: 'cash',
+      input: { capacity: 4, queue: [] },
+    };
+    state.base = { min: { ...STAGE1_SINK_POS }, max: { ...STAGE1_SINK_POS } };
+    state.subscriber = createSubscriberBox();
+    if (subscribed) state.subscribed = true;
+    return state;
+  }
+
+  it('clears the base rect, subscriber, and sink when base exists', () => {
+    const state = setupBaseState();
+
+    const result = removeBase(state);
+
+    expect(result.ok).toBe(true);
+    expect(state.base).toBeNull();
+    expect(state.subscriber).toBeNull();
+    expect(Object.values(state.sinks)).toHaveLength(0);
+  });
+
+  it('returns empty when no base exists', () => {
+    const state = createStage1State();
+
+    const result = removeBase(state);
+
+    expect(result.ok).toBe(false);
+    expect(result).toEqual({ ok: false, reason: 'empty' });
+  });
+
+  it('unsubscribes and discards packets when subscribed', () => {
+    const state = setupBaseState(true);
+    const conveyorId = state.nextEntityId++;
+    state.conveyors[conveyorId] = {
+      id: conveyorId,
+      position: { x: 0, y: 0 },
+      direction: 'east',
+      slot: 42,
+    };
+    state.packets[42] = { id: 42, material: 'carbon', bornTick: 0 };
+
+    const result = removeBase(state);
+
+    expect(result.ok).toBe(true);
+    expect(state.subscribed).toBe(false);
+    expect(state.conveyors[conveyorId].slot).toBeNull();
+    expect(state.packets[42]).toBeUndefined();
+  });
+
+  it('refunds the subscriber cost', () => {
+    const state = setupBaseState();
+    const cashBefore = state.economy.cash;
+
+    removeBase(state);
+
+    expect(state.economy.cash).toBe(cashBefore + 15);
   });
 });

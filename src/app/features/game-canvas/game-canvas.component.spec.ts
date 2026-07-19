@@ -173,6 +173,24 @@ describe('GameCanvasComponent', () => {
     expect(Object.values(engine.state().conveyors)).toHaveLength(0);
   });
 
+  it('removes the subscription box when clicking it with the erase tool via onSubscriberClick', async () => {
+    const { handlers } = await mount();
+    const tools = TestBed.inject(BuildToolService);
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 100;
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
+    engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
+    completeOnboardingSetup();
+    tools.select('erase');
+
+    handlers.current!.onSubscriberClick({ x: 5, y: 2 });
+
+    expect(engine.state().base).toBeNull();
+    expect(engine.state().subscriber).toBeNull();
+    expect(Object.values(engine.state().sinks)).toHaveLength(0);
+  });
+
   it('selects an erasable cell when clicked in cursor mode, and clears selection on an empty cell', async () => {
     const { app, handlers } = await mount();
     const tools = TestBed.inject(BuildToolService);
