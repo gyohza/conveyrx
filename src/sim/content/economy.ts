@@ -3,7 +3,7 @@ export const OF_COST = 20;
 export const FROM_COST = 70;
 export const FILTER_COST = 90;
 export const SUBSCRIBER_COST = 15;
-export const START_CASH = 60;
+export const START_CASH = 68;
 
 /** Charged every tick a source is subscribed, regardless of whether it's actively delivering. */
 export const SUBSCRIPTION_UPKEEP_PER_TICK = 0.01;
