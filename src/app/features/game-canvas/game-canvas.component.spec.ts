@@ -187,6 +187,49 @@ describe('GameCanvasComponent', () => {
     expect(tools.selectedCell()).toBeNull();
   });
 
+  it('blocks erasing a conveyor that is part of an active stream', async () => {
+    const { handlers } = await mount();
+    const tools = TestBed.inject(BuildToolService);
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 100;
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    const minePos = STAGE1_MINES[0].position;
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: minePos.x + 1, y: minePos.y });
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: minePos.x + 2, y: minePos.y });
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: minePos.x + 3, y: minePos.y });
+    engine.place({ type: 'subscriber' }, { x: minePos.x + 4, y: minePos.y });
+    completeOnboardingSetup();
+    engine.toggleSubscribe();
+    tools.select('erase');
+    const midConveyor = { x: minePos.x + 2, y: minePos.y };
+
+    handlers.current!.onPaint(midConveyor, null, null);
+
+    expect(
+      Object.values(engine.state().conveyors).find(
+        (c) => c.position.x === midConveyor.x && c.position.y === midConveyor.y,
+      ),
+    ).toBeDefined();
+  });
+
+  it('allows erasing a conveyor that is not part of an active stream', async () => {
+    const { handlers } = await mount();
+    const tools = TestBed.inject(BuildToolService);
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 100;
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
+    engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
+    completeOnboardingSetup();
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 6, y: 6 });
+    engine.toggleSubscribe();
+    tools.select('erase');
+
+    handlers.current!.onPaint({ x: 6, y: 6 }, null, null);
+
+    expect(Object.values(engine.state().conveyors)).toHaveLength(1);
+  });
+
   it('toggles the subscription when a filled slot is clicked with no tool selected', async () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);

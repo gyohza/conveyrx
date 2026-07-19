@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  activeEntityIds,
   conveyorLanes,
   feederDirection,
   inferConveyorDirection,
@@ -485,5 +486,44 @@ describe('traceReachableMaterials', () => {
 
     // filter passes carbon+slag through, map only accepts carbon of those -> diamond only
     expect(traceReachableMaterials(state, { x: 6, y: 3 })).toEqual(new Set(['diamond']));
+  });
+});
+
+describe('activeEntityIds', () => {
+  it('returns empty set when not subscribed', () => {
+    const state = emptyState();
+    state.subscribed = false;
+    addSource(state, { x: 0, y: 1 });
+    addConveyor(state, { x: 1, y: 1 }, 'east');
+
+    expect(activeEntityIds(state).size).toBe(0);
+  });
+
+  it('includes source, conveyors, and machines on active paths when subscribed', () => {
+    const state = emptyState();
+    state.subscribed = true;
+    const src = addSource(state, { x: 0, y: 1 });
+    const c1 = addConveyor(state, { x: 1, y: 1 }, 'east');
+    const m = addMachine(state, 'map', { x: 2, y: 1 });
+    const c2 = addConveyor(state, { x: 3, y: 1 }, 'east');
+
+    const active = activeEntityIds(state);
+
+    expect(active.has(src.id)).toBe(true);
+    expect(active.has(c1.id)).toBe(true);
+    expect(active.has(m.id)).toBe(true);
+    expect(active.has(c2.id)).toBe(true);
+  });
+
+  it('excludes entities not connected to any source', () => {
+    const state = emptyState();
+    state.subscribed = true;
+    addSource(state, { x: 0, y: 1 });
+    addConveyor(state, { x: 1, y: 1 }, 'east');
+    const orphan = addConveyor(state, { x: 6, y: 3 }, 'east');
+
+    const active = activeEntityIds(state);
+
+    expect(active.has(orphan.id)).toBe(false);
   });
 });
