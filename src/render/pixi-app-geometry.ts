@@ -1,4 +1,3 @@
-import type { BaseEdge } from '@sim/core/base';
 import { edgeAxis as baseEdgeAxis, edgeIsMax } from '@sim/core/base';
 import type { Direction, GridPos, GridRect } from '@sim/core/types';
 
@@ -9,7 +8,7 @@ export function directionBetween(from: GridPos, to: GridPos): Direction | null {
   return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'east' : 'west') : dy > 0 ? 'south' : 'north';
 }
 
-export function edgeAxis(edge: BaseEdge): 'x' | 'y' {
+export function edgeAxis(edge: Direction): 'x' | 'y' {
   return baseEdgeAxis(edge);
 }
 
@@ -32,7 +31,7 @@ export function hitWallAt(
   rect: GridRect | null,
   cellSize: number,
   tolerance: number,
-): BaseEdge | null {
+): Direction | null {
   if (!rect) return null;
   const eastX = (rect.max.x + 1) * cellSize;
   const northY = rect.min.y * cellSize;
@@ -47,7 +46,7 @@ export function hitWallAt(
   return null;
 }
 
-export function edgeValue(rect: GridRect, edge: BaseEdge): number {
+export function edgeValue(rect: GridRect, edge: Direction): number {
   const axis = edgeAxis(edge);
   return edgeIsMax(edge) ? rect.max[axis] : rect.min[axis];
 }

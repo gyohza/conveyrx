@@ -6,12 +6,11 @@ import {
   isInsideBase,
   stepBaseEdge,
 } from './base';
-import type { BaseEdge } from './base';
 import type { ConveyorEntity } from './entities';
 import { findEntityAt, inBounds } from './grid';
 import type { SimState } from './state';
 import { oppositeDirection, samePos, translate } from './types';
-import type { GridPos, GridRect } from './types';
+import type { Direction, GridPos, GridRect } from './types';
 
 export type SubscriberColumn = 'next' | 'error' | 'complete';
 export type SubscriberFunctionKind = 'sell';
@@ -28,7 +27,7 @@ export interface SubscriberBox {
    * `'next'` revealed) — set on the first successful growth call, cleared again once collapse
    * returns the box to that same baseline.
    */
-  committedDirection: BaseEdge | null;
+  committedDirection: Direction | null;
 }
 
 export function createSubscriberBox(): SubscriberBox {
@@ -201,7 +200,7 @@ export function isSubscriberRegion(state: SimState, pos: GridPos): boolean {
  * anything but the box's already-committed direction once one exists. Shared by `growSubscriberBox`
  * and the cursor-feedback path, so there's exactly one place that answers "can this wall move."
  */
-export function isEdgeGrowable(state: SimState, edge: BaseEdge): boolean {
+export function isEdgeGrowable(state: SimState, edge: Direction): boolean {
   const box = state.subscriber;
   if (!box || !state.base) return false;
   if (blockedEntryEdge(state) === edge) return false;
@@ -216,7 +215,7 @@ export function isEdgeGrowable(state: SimState, edge: BaseEdge): boolean {
  * every later call is restricted to it (see {@link isEdgeGrowable}) until a full collapse frees it
  * again. Reuses `stepBaseEdge`'s existing bounds/obstacle/sink checks for the actual rect move.
  */
-export function growSubscriberBox(state: SimState, edge: BaseEdge, direction: 1 | -1): boolean {
+export function growSubscriberBox(state: SimState, edge: Direction, direction: 1 | -1): boolean {
   const box = state.subscriber;
   if (!box || !state.base) return false;
   const expanding = edgeIsMax(edge) ? direction > 0 : direction < 0;
@@ -225,7 +224,12 @@ export function growSubscriberBox(state: SimState, edge: BaseEdge, direction: 1 
     : collapseStep(state, box, edge, direction);
 }
 
-function growStep(state: SimState, box: SubscriberBox, edge: BaseEdge, direction: 1 | -1): boolean {
+function growStep(
+  state: SimState,
+  box: SubscriberBox,
+  edge: Direction,
+  direction: 1 | -1,
+): boolean {
   if (!isEdgeGrowable(state, edge)) return false;
   const column = nextRevealableColumn(box);
   if (column === null) return false;
@@ -238,7 +242,7 @@ function growStep(state: SimState, box: SubscriberBox, edge: BaseEdge, direction
 function collapseStep(
   state: SimState,
   box: SubscriberBox,
-  edge: BaseEdge,
+  edge: Direction,
   direction: 1 | -1,
 ): boolean {
   if (box.committedDirection !== edge) return false;

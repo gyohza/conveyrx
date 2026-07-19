@@ -1,6 +1,5 @@
 import { Application, Container, Graphics } from 'pixi.js';
 import type { FederatedPointerEvent } from 'pixi.js';
-import type { BaseEdge } from '@sim/core/base';
 import type { MachineKind } from '@sim/core/entities';
 import type { SourceKind } from '@sim/content/source-kinds';
 import type { Direction, EntityId, GridRect } from '@sim/core/types';
@@ -54,9 +53,9 @@ export interface InteractionHandlers {
   /** Fires instead of `onPaint` for any press inside {@link isSubscriberRegion} — the placed Subscriber's box, or either subscription CTA. */
   onSubscriberClick(pos: GridPos): void;
   /** Fires once per grid-line the pointer crosses while dragging one of the box's walls, instead of `onPaint`. */
-  onSubscriberEdgeDrag(edge: BaseEdge, direction: 1 | -1): void;
+  onSubscriberEdgeDrag(edge: Direction, direction: 1 | -1): void;
   /** Whether `edge` may currently grow — false shows a `not-allowed` cursor instead of the resize cursor when hovering that wall. */
-  canGrowSubscriberEdge(edge: BaseEdge): boolean;
+  canGrowSubscriberEdge(edge: Direction): boolean;
   /** Whether `pos` belongs to the Subscriber (box cell or either CTA), so it skips the normal build/paint flow the same way a source tile does. */
   isSubscriberRegion(pos: GridPos): boolean;
   isClickable(pos: GridPos): boolean;
@@ -82,7 +81,7 @@ export class PixiGameApp {
   private lastPaintedCell: GridPos | null = null;
   private pendingPipeStart: { pos: GridPos; sourceId?: EntityId } | null = null;
   private lastHoveredCell: GridPos | null = null;
-  private resizingEdge: BaseEdge | null = null;
+  private resizingEdge: Direction | null = null;
   private readonly backdrop = new Graphics();
   private resizeObserver: ResizeObserver | null = null;
 
@@ -295,7 +294,7 @@ export class PixiGameApp {
     return cellAtLocalPoint(this.toLocalPoint(event), this.gridSize, CELL_SIZE);
   }
 
-  private hitWall(point: { x: number; y: number }): BaseEdge | null {
+  private hitWall(point: { x: number; y: number }): Direction | null {
     return hitWallAt(point, this.baseRect, CELL_SIZE, WALL_HIT_TOLERANCE);
   }
 
@@ -414,7 +413,7 @@ export class PixiGameApp {
     return this.lastPaintedCell?.x === pos.x && this.lastPaintedCell?.y === pos.y;
   }
 
-  private updateCursor(pos: GridPos | null, hoveredWall: BaseEdge | null): void {
+  private updateCursor(pos: GridPos | null, hoveredWall: Direction | null): void {
     if (this.painting) {
       this.app.canvas.style.cursor = 'grabbing';
       return;

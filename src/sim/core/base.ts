@@ -4,8 +4,6 @@ import type { SimState } from './state';
 import { oppositeDirection, samePos, translate } from './types';
 import type { Direction, GridPos, GridRect } from './types';
 
-export type BaseEdge = 'north' | 'south' | 'east' | 'west';
-
 export function isInsideBase(rect: GridRect | null, pos: GridPos): boolean {
   if (!rect) return false;
   return pos.x >= rect.min.x && pos.x <= rect.max.x && pos.y >= rect.min.y && pos.y <= rect.max.y;
@@ -37,19 +35,19 @@ export function findBaseEntryConveyor(state: SimState): ConveyorEntity | undefin
  * any committed growth direction. Derived fresh from the entry conveyor each time rather than
  * cached, since the conveyor is the single source of truth and never moves once placed.
  */
-export function blockedEntryEdge(state: SimState): BaseEdge | null {
+export function blockedEntryEdge(state: SimState): Direction | null {
   const entry = findBaseEntryConveyor(state);
   return entry ? oppositeDirection(entry.direction) : null;
 }
 
-const EDGE_AXIS: Record<BaseEdge, 'x' | 'y'> = {
+const EDGE_AXIS: Record<Direction, 'x' | 'y'> = {
   north: 'y',
   south: 'y',
   east: 'x',
   west: 'x',
 };
 
-const EDGE_IS_MAX: Record<BaseEdge, boolean> = {
+const EDGE_IS_MAX: Record<Direction, boolean> = {
   north: false,
   west: false,
   south: true,
@@ -57,20 +55,20 @@ const EDGE_IS_MAX: Record<BaseEdge, boolean> = {
 };
 
 /** Which axis a given wall moves along when dragged. */
-export function edgeAxis(edge: BaseEdge): 'x' | 'y' {
+export function edgeAxis(edge: Direction): 'x' | 'y' {
   return EDGE_AXIS[edge];
 }
 
 /** True for the two walls anchored to `rect.max` (south/east); false for `rect.min` (north/west). */
-export function edgeIsMax(edge: BaseEdge): boolean {
+export function edgeIsMax(edge: Direction): boolean {
   return EDGE_IS_MAX[edge];
 }
 
-function otherAxisRange(rect: GridRect, edge: BaseEdge): [number, number] {
+function otherAxisRange(rect: GridRect, edge: Direction): [number, number] {
   return EDGE_AXIS[edge] === 'x' ? [rect.min.y, rect.max.y] : [rect.min.x, rect.max.x];
 }
 
-function stripCells(rect: GridRect, edge: BaseEdge, coord: number): GridPos[] {
+function stripCells(rect: GridRect, edge: Direction, coord: number): GridPos[] {
   const axis = EDGE_AXIS[edge];
   const [lo, hi] = otherAxisRange(rect, edge);
   const cells: GridPos[] = [];
@@ -80,7 +78,7 @@ function stripCells(rect: GridRect, edge: BaseEdge, coord: number): GridPos[] {
   return cells;
 }
 
-function stripIsClear(state: SimState, rect: GridRect, edge: BaseEdge, coord: number): boolean {
+function stripIsClear(state: SimState, rect: GridRect, edge: Direction, coord: number): boolean {
   return stripCells(rect, edge, coord).every(
     (pos) => inBounds(state, pos) && !findEntityAt(state, pos) && !findMine(state, pos),
   );
@@ -89,7 +87,7 @@ function stripIsClear(state: SimState, rect: GridRect, edge: BaseEdge, coord: nu
 function stripContainsSink(
   state: SimState,
   rect: GridRect,
-  edge: BaseEdge,
+  edge: Direction,
   coord: number,
 ): boolean {
   const cells = stripCells(rect, edge, coord);
@@ -104,7 +102,7 @@ function stripContainsSink(
  * removed contains the sink, or if it would invert the rect. Single-step so a drag gesture can
  * call it once per grid-line crossed and get a natural, obstacle-respecting creep.
  */
-export function stepBaseEdge(state: SimState, edge: BaseEdge, direction: 1 | -1): boolean {
+export function stepBaseEdge(state: SimState, edge: Direction, direction: 1 | -1): boolean {
   const rect = state.base;
   if (!rect) return false;
   const axis = EDGE_AXIS[edge];

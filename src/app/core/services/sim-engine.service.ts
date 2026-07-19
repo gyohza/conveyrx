@@ -20,7 +20,6 @@ import type {
   ReconfigureSourceResult,
 } from '@sim/core/editing';
 import type { MaterialId } from '@sim/content/materials';
-import type { BaseEdge } from '@sim/core/base';
 import { findEntityAt } from '@sim/core/grid';
 import type { SimEvent } from '@sim/core/events';
 import type { SimState } from '@sim/core/state';
@@ -136,7 +135,7 @@ export class SimEngineService {
   }
 
   /** Grows or collapses one wall of the Subscriber box by one cell — see `growSubscriberBox` in `@sim/core/subscriber`. */
-  growSubscriberBox(edge: BaseEdge, direction: 1 | -1): boolean {
+  growSubscriberBox(edge: Direction, direction: 1 | -1): boolean {
     const state = this.stateSignal();
     const before = structuredClone(state);
     const grown = growSubscriberBoxCore(state, edge, direction);
@@ -149,7 +148,7 @@ export class SimEngineService {
   }
 
   /** Whether `edge` may currently grow — never the entry wall, never anything but the committed direction once one exists. */
-  isEdgeGrowable(edge: BaseEdge): boolean {
+  isEdgeGrowable(edge: Direction): boolean {
     return isEdgeGrowable(this.stateSignal(), edge);
   }
 
