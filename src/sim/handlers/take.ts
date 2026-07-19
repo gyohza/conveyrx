@@ -1,9 +1,15 @@
-import { tryDeliverTo } from '../core/delivery';
 import type { SimEvent } from '../core/events';
-import { peekPort, tryPushToPort, tryTakeFromPort } from '../core/port';
-import { machinePorts, traceUpstreamSource } from '../core/routing';
+import {
+  peekPort,
+  portHasRoom,
+  singleInput,
+  singleOutput,
+  tryPushToPort,
+  tryTakeFromPort,
+} from '../core/port';
+import { traceUpstreamSource } from '../core/routing';
 import { unsubscribeAll } from '../core/subscription';
-import { translate } from '../core/types';
+import { drainOutput } from './shared';
 import type { MachineHandler } from './registry';
 
 export const takeHandler: MachineHandler = {
@@ -20,22 +26,14 @@ export const takeHandler: MachineHandler = {
     }
     machine.internal.sourceWasSubscribed = sourceSubscribed;
 
-    const inputPort = machine.inputs[0];
-    const outputPort = machine.outputs[0];
+    const inputPort = singleInput(machine.inputs);
+    const outputPort = singleOutput(machine.outputs);
 
-    const finished = peekPort(outputPort);
-    if (finished !== undefined) {
-      const { outSide } = machinePorts(state, machine.position);
-      const target = outSide ? translate(machine.position, outSide) : null;
-      if (target && tryDeliverTo(state, target, finished, events, machine.position)) {
-        tryTakeFromPort(outputPort);
-      }
-    }
+    drainOutput(state, machine, events);
 
     const waitingId = peekPort(inputPort);
     if (waitingId !== undefined && machine.internal.passed < machine.config.count) {
-      const outputHasRoom = outputPort.queue.length < outputPort.capacity;
-      if (outputHasRoom) {
+      if (portHasRoom(outputPort)) {
         tryTakeFromPort(inputPort);
         tryPushToPort(outputPort, waitingId);
         machine.internal.passed += 1;
