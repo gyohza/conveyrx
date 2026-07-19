@@ -5,8 +5,10 @@ import {
   danglingConveyorTarget,
   growSubscriberBox,
   isEdgeGrowable,
+  isSubscriberBoxEmpty,
   isSubscriberRegion,
   nextRevealableColumn,
+  subscriberDestroyCorner,
   subscriberLayout,
   subscriberSlotAt,
   subscriberSlotInfo,
@@ -432,6 +434,102 @@ describe('danglingConveyorTarget', () => {
     addConveyor(state, { x: 3, y: 2 }, 'east');
 
     expect(danglingConveyorTarget(state)).toBeNull();
+  });
+});
+
+describe('isSubscriberBoxEmpty', () => {
+  it('is true for a freshly created box', () => {
+    expect(isSubscriberBoxEmpty(createSubscriberBox())).toBe(true);
+  });
+
+  it('is false once any column holds a function', () => {
+    const box = createSubscriberBox();
+    box.functions.error = ['sell'];
+
+    expect(isSubscriberBoxEmpty(box)).toBe(false);
+  });
+});
+
+describe('subscriberDestroyCorner', () => {
+  function stateWithEntry(entryDirection: Direction) {
+    const state = emptyState(10, 10);
+    const basePos = { x: 5, y: 5 };
+    state.base = { min: { ...basePos }, max: { ...basePos } };
+    state.subscriber = createSubscriberBox();
+    addConveyor(state, translate(basePos, oppositeDirection(entryDirection)), entryDirection);
+    return state;
+  }
+
+  it('returns null when no base is placed', () => {
+    const state = emptyState(10, 10);
+    state.base = null;
+
+    expect(subscriberDestroyCorner(state)).toBeNull();
+  });
+
+  it.each(['east', 'west', 'south', 'north'] as const)(
+    'resolves a stable corner for a 1x1 box regardless of entry direction (%s)',
+    (entryDirection) => {
+      const state = stateWithEntry(entryDirection);
+
+      expect(subscriberDestroyCorner(state)?.pos).toEqual({ x: 5, y: 5 });
+    },
+  );
+
+  it('picks the far-east corner, min-y tie-break, when the pipe enters from the west', () => {
+    const state = stateWithEntry('east');
+    state.base = { min: { x: 5, y: 5 }, max: { x: 6, y: 7 } };
+
+    expect(subscriberDestroyCorner(state)).toEqual({
+      pos: { x: 6, y: 5 },
+      xSide: 'max',
+      ySide: 'min',
+    });
+  });
+
+  it('picks the far-west corner, min-y tie-break, when the pipe enters from the east', () => {
+    const state = stateWithEntry('west');
+    state.base = { min: { x: 4, y: 5 }, max: { x: 5, y: 7 } };
+
+    expect(subscriberDestroyCorner(state)).toEqual({
+      pos: { x: 4, y: 5 },
+      xSide: 'min',
+      ySide: 'min',
+    });
+  });
+
+  it('picks the far-south corner, min-x tie-break, when the pipe enters from the north', () => {
+    const state = stateWithEntry('south');
+    state.base = { min: { x: 5, y: 5 }, max: { x: 7, y: 6 } };
+
+    expect(subscriberDestroyCorner(state)).toEqual({
+      pos: { x: 5, y: 6 },
+      xSide: 'min',
+      ySide: 'max',
+    });
+  });
+
+  it('picks the far-north corner, min-x tie-break, when the pipe enters from the south', () => {
+    const state = stateWithEntry('north');
+    state.base = { min: { x: 5, y: 4 }, max: { x: 7, y: 5 } };
+
+    expect(subscriberDestroyCorner(state)).toEqual({
+      pos: { x: 5, y: 4 },
+      xSide: 'min',
+      ySide: 'min',
+    });
+  });
+
+  it('falls back to an east-style corner if the entry conveyor was erased out from under the base', () => {
+    const state = emptyState(10, 10);
+    state.base = { min: { x: 5, y: 5 }, max: { x: 6, y: 7 } };
+    state.subscriber = createSubscriberBox();
+
+    expect(subscriberDestroyCorner(state)).toEqual({
+      pos: { x: 6, y: 5 },
+      xSide: 'max',
+      ySide: 'min',
+    });
   });
 });
 
