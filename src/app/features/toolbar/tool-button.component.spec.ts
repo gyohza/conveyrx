@@ -15,7 +15,7 @@ function setInputs(
 ): void {
   fixture.componentRef.setInput('label', inputs.label ?? 'map');
   fixture.componentRef.setInput('detail', inputs.detail ?? 'transforms items in a stream');
-  fixture.componentRef.setInput('hotkey', inputs.hotkey ?? 'm');
+  if (inputs.hotkey !== undefined) fixture.componentRef.setInput('hotkey', inputs.hotkey);
   if (inputs.cost !== undefined) fixture.componentRef.setInput('cost', inputs.cost);
   if (inputs.affordable !== undefined)
     fixture.componentRef.setInput('affordable', inputs.affordable);
@@ -38,6 +38,14 @@ describe('ToolButtonComponent', () => {
     expect(text).toContain('transforms items in a stream');
     expect(text).toContain('Ƶ70');
     expect(text).toContain('m');
+  });
+
+  it('renders no hotkey badge for a drag-only tool that has no hotkey', () => {
+    const fixture = TestBed.createComponent(ToolButtonComponent);
+    setInputs(fixture, {});
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[aria-hidden="true"]')).toBeNull();
   });
 
   it('keeps cost out of the truncated detail text so a long description never clips it', () => {

@@ -176,18 +176,7 @@ export class GameCanvasComponent {
       this.pixiApp?.setSelection(selected);
       return;
     }
-    if (tool === 'erase') {
-      if (this.canEraseAt(pos)) this.engine.erase(pos);
-      return;
-    }
-    const request = this.tools.buildRequest();
-    if (!request) return;
-    const result = this.engine.place(request, pos);
-    // `of` starts with an empty argument list — nothing spawns until it's configured, so open its
-    // config immediately rather than leaving the player to guess they need to select it themselves.
-    if (result.ok && request.type === 'source' && request.kind === 'of') {
-      this.tools.selectCell(pos);
-    }
+    if (tool === 'erase' && this.canEraseAt(pos)) this.engine.erase(pos);
   }
 
   private isClickable(pos: GridPos): boolean {
@@ -243,18 +232,8 @@ export class GameCanvasComponent {
         valid: this.engine.canPlace({ type: 'conveyor', direction }, pos),
       };
     }
-    const tool = this.tools.tool();
-    if (tool === null) return { kind: 'hover', pos };
-    if (tool === 'erase') return { kind: 'erase', pos, valid: this.canEraseAt(pos) };
-    const request = this.tools.buildRequest();
-    if (!request) return { kind: 'hover', pos };
-    return {
-      kind: 'build',
-      pos,
-      tool,
-      direction: 'east',
-      valid: this.engine.canPlace(request, pos),
-    };
+    if (this.tools.tool() === 'erase') return { kind: 'erase', pos, valid: this.canEraseAt(pos) };
+    return { kind: 'hover', pos };
   }
 
   private teardown(): void {

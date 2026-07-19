@@ -50,11 +50,13 @@ import { Component, input, output } from '@angular/core';
         <span class="min-w-0 flex-1">
           <span class="flex items-center gap-1.5 font-semibold">
             {{ label() }}
-            <span
-              class="rounded bg-slate-950/70 px-1 text-[9px] font-normal text-slate-400 uppercase"
-              aria-hidden="true"
-              >{{ hotkey() }}</span
-            >
+            @if (hotkey(); as key) {
+              <span
+                class="rounded bg-slate-950/70 px-1 text-[9px] font-normal text-slate-400 uppercase"
+                aria-hidden="true"
+                >{{ key }}</span
+              >
+            }
           </span>
           <span class="flex items-baseline gap-1 text-[11px] text-slate-400">
             <span class="min-w-0 flex-1 truncate">{{ detail() }}</span>
@@ -84,7 +86,8 @@ export class ToolButtonComponent {
   readonly detail = input.required<string>();
   readonly tooltip = input<string | undefined>(undefined);
   readonly cost = input<number | null>(null);
-  readonly hotkey = input.required<string>();
+  /** Absent for drag-only tools — a plain click/hotkey press must never arm them. */
+  readonly hotkey = input<string | undefined>(undefined);
   readonly thumbnailUrl = input<string | undefined>(undefined);
   readonly icon = input<'cursor' | 'erase' | undefined>(undefined);
   readonly pressed = input(false);

@@ -4,6 +4,7 @@ import { MACHINE_DEFS } from '@sim/content/machine-defs';
 import { SOURCE_KINDS } from '@sim/content/source-kinds';
 import type { SourceKind } from '@sim/content/source-kinds';
 import { buildCost } from '@sim/core/editing';
+import type { MachineKind } from '@sim/core/entities';
 import { findEntityAt } from '@sim/core/grid';
 import type { GridPos } from '@sim/core/types';
 import { BuildToolService } from '@app/core/services/build-tool.service';
@@ -24,7 +25,8 @@ interface ToolButton {
   label: string;
   detail: string;
   cost: number | null;
-  hotkey: string;
+  /** Absent for drag-only build tools — a plain click/hotkey press must never arm them. */
+  hotkey?: string;
   thumbnailKey?: ThumbnailKey;
   icon?: 'cursor' | 'erase';
   tooltip?: string;
@@ -73,14 +75,11 @@ const HEADER_CLASSES =
             [label]="button.label"
             [detail]="button.detail"
             [cost]="button.cost"
-            [hotkey]="button.hotkey"
             [thumbnailUrl]="thumbnailUrl(button.thumbnailKey)"
             [tooltip]="button.tooltip"
             [docsUrl]="button.docsUrl"
-            [pressed]="tools.tool() === button.id"
             [affordable]="isAffordable(button)"
-            (picked)="onSelectButton(button.id)"
-            (pointerdown)="onCreationPointerDown($event, button)"
+            (pointerdown)="onDragPointerDown($event, button)"
           />
         }
       </section>
@@ -95,13 +94,11 @@ const HEADER_CLASSES =
             [label]="button.label"
             [detail]="button.detail"
             [cost]="button.cost"
-            [hotkey]="button.hotkey"
             [thumbnailUrl]="thumbnailUrl(button.thumbnailKey)"
             [tooltip]="button.tooltip"
             [docsUrl]="button.docsUrl"
-            [pressed]="tools.tool() === button.id"
             [affordable]="isAffordable(button)"
-            (picked)="onSelectButton(button.id)"
+            (pointerdown)="onDragPointerDown($event, button)"
           />
         }
       </section>
@@ -112,7 +109,7 @@ const HEADER_CLASSES =
         [style.left.px]="drag.x"
         [style.top.px]="drag.y"
       >
-        {{ SOURCE_KINDS[drag.kind].label }}
+        {{ dragLabel(drag.kind) }}
       </div>
     }
   `,
@@ -132,15 +129,14 @@ export class ToolbarComponent {
   protected readonly SECTION_CLASSES = SECTION_CLASSES;
   protected readonly DIVIDER_CLASSES = DIVIDER_CLASSES;
   protected readonly HEADER_CLASSES = HEADER_CLASSES;
-  protected readonly SOURCE_KINDS = SOURCE_KINDS;
   private dragStart: { x: number; y: number } | null = null;
-  private dragKind: SourceKind | null = null;
+  private dragKind: SourceKind | MachineKind | null = null;
 
   protected readonly toolButtons = computed<ToolButton[]>(() => [
     {
       id: null,
       label: 'Cursor',
-      detail: 'select / inspect',
+      detail: 'select / inspect / draw pipe',
       cost: null,
       hotkey: 'c',
       icon: 'cursor',
@@ -158,7 +154,6 @@ export class ToolbarComponent {
           label: def.label,
           detail: def.description,
           cost: def.cost,
-          hotkey: kind === 'of' ? 'o' : 'f',
           thumbnailKey: kind,
           tooltip: def.expandedDescription,
           docsUrl: def.docsUrl,
@@ -177,7 +172,6 @@ export class ToolbarComponent {
           label: def.label,
           detail: def.description,
           cost: buildCost({ type: 'machine', kind }),
-          hotkey: kind === 'map' ? 'm' : kind === 'filter' ? 'l' : 't',
           thumbnailKey: kind,
           tooltip: def.expandedDescription,
           docsUrl: def.docsUrl,
@@ -205,10 +199,16 @@ export class ToolbarComponent {
     else this.tools.select(id);
   }
 
-  protected onCreationPointerDown(event: PointerEvent, button: ToolButton): void {
-    if (!this.isAffordable(button)) return;
+  protected dragLabel(kind: SourceKind | MachineKind): string {
+    return kind in SOURCE_KINDS
+      ? SOURCE_KINDS[kind as SourceKind].label
+      : MACHINE_DEFS[kind as MachineKind].label;
+  }
+
+  protected onDragPointerDown(event: PointerEvent, button: ToolButton): void {
+    if (!this.isAffordable(button) || button.id === null || button.id === 'erase') return;
     this.dragStart = { x: event.clientX, y: event.clientY };
-    this.dragKind = button.id as SourceKind;
+    this.dragKind = button.id;
   }
 
   protected onDocPointerMove(event: PointerEvent): void {
@@ -229,7 +229,11 @@ export class ToolbarComponent {
     this.ui.toolbarDrag.set(null);
     const pos = this.viewport.cellAtClientPoint(event.clientX, event.clientY);
     if (!pos) return;
-    const result = this.engine.place({ type: 'source', kind: drag.kind }, pos);
+    const request =
+      drag.kind in SOURCE_KINDS
+        ? ({ type: 'source', kind: drag.kind as SourceKind } as const)
+        : ({ type: 'machine', kind: drag.kind as MachineKind } as const);
+    const result = this.engine.place(request, pos);
     if (result.ok && drag.kind === 'of') this.tools.selectCell(pos);
   }
 

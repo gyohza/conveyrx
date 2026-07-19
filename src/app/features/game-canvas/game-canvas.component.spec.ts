@@ -313,18 +313,6 @@ describe('GameCanvasComponent', () => {
     expect(handlers.current!.canStartPipeDrag({ x: 4, y: 2 })).toBe(false);
   });
 
-  it("auto-selects a freshly placed 'of' source, so its empty-argument config prompts immediately", async () => {
-    const { handlers } = await mount();
-    const tools = TestBed.inject(BuildToolService);
-    const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.cash = 100;
-    tools.select('of');
-
-    handlers.current!.onPaint(STAGE1_MINES[0].position, null, null);
-
-    expect(tools.selectedCell()).toEqual(STAGE1_MINES[0].position);
-  });
-
   it('does not auto-select a conveyor laid via a pipe-lay drag, which starts already configured', async () => {
     const { handlers } = await mount();
     const tools = TestBed.inject(BuildToolService);
@@ -452,20 +440,6 @@ describe('GameCanvasComponent', () => {
 
     tools.select('erase');
     expect(handlers.current!.isClickable({ x: 5, y: 5 })).toBe(true);
-  });
-
-  it('shows a build ghost when hovering with a tool selected', async () => {
-    const { app, handlers } = await mount();
-    const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.cash = 100;
-    engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 4 });
-    TestBed.inject(BuildToolService).select('map');
-
-    handlers.current!.onHover({ x: 4, y: 4 });
-
-    expect(app.setPreview).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'build', tool: 'map', valid: true }),
-    );
   });
 
   it('shows the omnidirectional ghost with no feeding neighbor, and a specific direction once one exists', async () => {

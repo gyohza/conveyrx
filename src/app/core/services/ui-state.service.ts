@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import type { SourceKind } from '@sim/content/source-kinds';
+import type { MachineKind } from '@sim/core/entities';
 import type { SubscriberColumn } from '@sim/core/subscriber';
 import type { GridPos } from '@sim/core/types';
 
@@ -9,9 +10,9 @@ export interface FunctionPickerTarget {
   pos: GridPos;
 }
 
-/** A creation-tool button being dragged from the toolbar, tracked at the current pointer position. */
+/** A creation-tool or operator button being dragged from the toolbar, tracked at the pointer. */
 export interface ToolbarDrag {
-  kind: SourceKind;
+  kind: SourceKind | MachineKind;
   x: number;
   y: number;
 }

@@ -10,6 +10,7 @@ import { UiStateService } from '@app/core/services/ui-state.service';
 import type { PixiGameApp } from '@render/pixi-app';
 import type { GridPos } from '@sim/core/types';
 import { SETUP_HALLMARK_ID } from '@app/content/milestones';
+import { MACHINE_DEFS } from '@sim/content/machine-defs';
 import { OF_COST } from '@sim/content/economy';
 import { RECIPES } from '@sim/content/recipes';
 import { SOURCE_KINDS } from '@sim/content/source-kinds';
@@ -83,7 +84,7 @@ describe('ToolbarComponent', () => {
     expect(nav?.className).toMatch(/\bz-(3[1-9]|[4-9]\d|\d{3,})\b|z-\[3[1-9]\]/);
   });
 
-  it('selects a tool on click and marks it pressed', () => {
+  it('ignores a click on a build-tool button — placing it is drag-only', () => {
     const tools = TestBed.inject(BuildToolService);
     const fixture = TestBed.createComponent(ToolbarComponent);
     fixture.detectChanges();
@@ -92,8 +93,21 @@ describe('ToolbarComponent', () => {
     ofButton.click();
     fixture.detectChanges();
 
-    expect(tools.tool()).toBe('of');
-    expect(ofButton.getAttribute('aria-pressed')).toBe('true');
+    expect(tools.tool()).toBeNull();
+    expect(ofButton.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('selects erase on click and marks it pressed — erase is the one tool still click-armable', () => {
+    const tools = TestBed.inject(BuildToolService);
+    const fixture = TestBed.createComponent(ToolbarComponent);
+    fixture.detectChanges();
+
+    const eraseButton = findButton(fixture, 'Erase');
+    eraseButton.click();
+    fixture.detectChanges();
+
+    expect(tools.tool()).toBe('erase');
+    expect(eraseButton.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('the cursor tool is pressed by default and deselects any active tool on click', () => {
@@ -115,16 +129,21 @@ describe('ToolbarComponent', () => {
     expect(cursorButton.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('shows a discoverable letter hotkey badge and a pointer cursor on every tool button', () => {
+  it('shows a discoverable letter hotkey badge on tools that have one, and a pointer cursor everywhere', () => {
     const fixture = TestBed.createComponent(ToolbarComponent);
     fixture.detectChanges();
 
     const cursorButton = findButton(fixture, 'Cursor');
     expect(cursorButton.textContent?.toUpperCase()).toContain('C');
     expect(cursorButton.className).toContain('cursor-pointer');
+  });
 
-    const ofButton = findButton(fixture, SOURCE_KINDS.of.label);
-    expect(ofButton.textContent?.toUpperCase()).toContain('O');
+  it('shows no hotkey badge on a drag-only build tool, since a key press must never arm it', () => {
+    const fixture = TestBed.createComponent(ToolbarComponent);
+    fixture.detectChanges();
+
+    const ofHost = findToolButtonHost(fixture, SOURCE_KINDS.of.label);
+    expect(ofHost.querySelector('[aria-hidden="true"]')).toBeNull();
   });
 
   it('disables tools the player cannot afford', () => {
@@ -165,16 +184,6 @@ describe('ToolbarComponent', () => {
 
       expect(findButton(fixture, 'filter').disabled).toBe(true);
     });
-
-    it('does not select a hidden operator via its hotkey', () => {
-      const tools = TestBed.inject(BuildToolService);
-      const fixture = TestBed.createComponent(ToolbarComponent);
-      fixture.detectChanges();
-
-      pressKey('l');
-
-      expect(tools.tool()).toBeNull();
-    });
   });
 
   it('shows a docs link for an operator, opening in a new tab without also selecting the tool', () => {
@@ -195,22 +204,23 @@ describe('ToolbarComponent', () => {
   });
 
   describe('keyboard shortcuts', () => {
-    it('selects tools with their letter mnemonics, case-insensitively', () => {
+    it('only erase and cursor respond to hotkeys, case-insensitively — build tools are drag-only', () => {
       const tools = TestBed.inject(BuildToolService);
       const engine = TestBed.inject(SimEngineService);
-      engine.state().economy.cash = 100; // enough to select every tool, including source
+      engine.state().economy.cash = 100; // enough to afford every tool, including source
       engine.state().economy.peakCash = 100;
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
 
       pressKey('o');
-      expect(tools.tool()).toBe('of');
+      expect(tools.tool()).toBeNull();
       pressKey('f');
-      expect(tools.tool()).toBe('from');
+      expect(tools.tool()).toBeNull();
+      pressKey('m');
+      expect(tools.tool()).toBeNull();
+
       pressKey('E');
       expect(tools.tool()).toBe('erase');
-      pressKey('m');
-      expect(tools.tool()).toBe('map');
       pressKey('c');
       expect(tools.tool()).toBeNull();
       pressKey('Escape');
@@ -398,6 +408,104 @@ describe('ToolbarComponent', () => {
       document.dispatchEvent(new PointerEvent('pointermove', { clientX: 300, clientY: 250 }));
 
       expect(ui.toolbarDrag()).toEqual({ kind: 'of', x: 300, y: 250 });
+    });
+  });
+
+  describe('dragging an operator onto the grid', () => {
+    const PIPE_POS = { x: STAGE1_MINES[0].position.x + 1, y: STAGE1_MINES[0].position.y };
+
+    function registerViewport(cell: GridPos | null): void {
+      TestBed.inject(GameViewportService).register({
+        cellAtClientPoint: () => cell,
+      } as unknown as PixiGameApp);
+    }
+
+    function makeOperatorsAffordable(): void {
+      const engine = TestBed.inject(SimEngineService);
+      engine.state().economy.cash = 500;
+      engine.state().economy.peakCash = 500;
+    }
+
+    function layPipe(): void {
+      TestBed.inject(SimEngineService).place({ type: 'conveyor', direction: 'east' }, PIPE_POS);
+    }
+
+    function startDrag(fixture: ComponentFixture<ToolbarComponent>, label: string): void {
+      findButton(fixture, label).dispatchEvent(
+        new PointerEvent('pointerdown', { clientX: 10, clientY: 10, bubbles: true }),
+      );
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 60, clientY: 60 }));
+      fixture.detectChanges();
+    }
+
+    it('a press-and-drag past the threshold starts a drag with a ghost, without selecting the tool', () => {
+      makeOperatorsAffordable();
+      const tools = TestBed.inject(BuildToolService);
+      const ui = TestBed.inject(UiStateService);
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      fixture.detectChanges();
+
+      startDrag(fixture, MACHINE_DEFS.map.label);
+
+      expect(ui.toolbarDrag()?.kind).toBe('map');
+      expect(tools.tool()).toBeNull();
+      const ghost = (fixture.nativeElement as HTMLElement).querySelector(
+        '.pointer-events-none.fixed',
+      );
+      expect(ghost?.textContent).toContain(MACHINE_DEFS.map.label);
+    });
+
+    it('dropping on an existing pipe segment builds the operator there, still with no tool armed', () => {
+      makeOperatorsAffordable();
+      layPipe();
+      const engine = TestBed.inject(SimEngineService);
+      const tools = TestBed.inject(BuildToolService);
+      registerViewport(PIPE_POS);
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      fixture.detectChanges();
+
+      startDrag(fixture, MACHINE_DEFS.map.label);
+      document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
+
+      const machines = Object.values(engine.state().machines);
+      expect(machines).toHaveLength(1);
+      expect(machines[0].kind).toBe('map');
+      expect(tools.tool()).toBeNull();
+    });
+
+    it('dropping on a cell with no pipe builds nothing and clears the drag', () => {
+      makeOperatorsAffordable();
+      const engine = TestBed.inject(SimEngineService);
+      const ui = TestBed.inject(UiStateService);
+      registerViewport({ x: 4, y: 2 });
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      fixture.detectChanges();
+
+      startDrag(fixture, MACHINE_DEFS.map.label);
+      document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
+      fixture.detectChanges();
+
+      expect(Object.values(engine.state().machines)).toHaveLength(0);
+      expect(ui.toolbarDrag()).toBeNull();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.pointer-events-none.fixed'),
+      ).toBeNull();
+    });
+
+    it('works for other operator kinds too, e.g. filter', () => {
+      makeOperatorsAffordable();
+      layPipe();
+      const engine = TestBed.inject(SimEngineService);
+      registerViewport(PIPE_POS);
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      fixture.detectChanges();
+
+      startDrag(fixture, MACHINE_DEFS.filter.label);
+      document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
+
+      const machines = Object.values(engine.state().machines);
+      expect(machines).toHaveLength(1);
+      expect(machines[0].kind).toBe('filter');
     });
   });
 });
