@@ -16,7 +16,7 @@ import type { SimState } from './state';
 import { createSubscriberBox } from './subscriber';
 import { resetSequence, toggleSubscribe } from './subscription';
 import { DIRECTIONS, translate } from './types';
-import type { Direction, GridPos, PacketId } from './types';
+import type { Direction, EntityId, GridPos, PacketId } from './types';
 
 export type BuildRequest =
   | { type: 'conveyor'; direction: Direction }
@@ -57,10 +57,21 @@ export type ReconfigureSourceResult =
 export type EraseResult =
   { ok: true; refund: number; events: SimEvent[] } | { ok: false; reason: 'empty' | 'protected' };
 
+type MachineCostInput =
+  { kind: 'map'; recipeId: RecipeId } | { kind: 'filter' } | { kind: 'take'; count: number };
+
+/** Single source of truth for pricing a machine kind — by its default config, a placed entity's own
+ * config, or a pending {@link ConfigUpdate} — since all three only ever vary in `kind`/`recipeId`/`count`. */
+function costFor(input: MachineCostInput): number {
+  if (input.kind === 'map') return RECIPES[input.recipeId].cost;
+  if (input.kind === 'take') return takeCost(input.count);
+  return MACHINE_DEFS[input.kind].cost!;
+}
+
 function defaultMachineCost(kind: MachineKind): number {
-  if (kind === 'map') return RECIPES[MACHINE_DEFS.map.availableRecipes![0]].cost;
-  if (kind === 'take') return takeCost(MACHINE_DEFS.take.availableCounts![0]);
-  return MACHINE_DEFS[kind].cost!;
+  if (kind === 'map') return costFor({ kind, recipeId: MACHINE_DEFS.map.availableRecipes![0] });
+  if (kind === 'take') return costFor({ kind, count: MACHINE_DEFS.take.availableCounts![0] });
+  return costFor({ kind });
 }
 
 export function buildCost(request: BuildRequest): number {
@@ -71,15 +82,10 @@ export function buildCost(request: BuildRequest): number {
 }
 
 export function machineCost(machine: MachineEntity): number {
-  if (machine.kind === 'map') return RECIPES[machine.config.recipeId].cost;
-  if (machine.kind === 'take') return takeCost(machine.config.count);
-  return MACHINE_DEFS[machine.kind].cost!;
-}
-
-function configCost(update: ConfigUpdate): number {
-  if (update.kind === 'map') return RECIPES[update.recipeId].cost;
-  if (update.kind === 'take') return takeCost(update.count);
-  return MACHINE_DEFS[update.kind].cost!;
+  if (machine.kind === 'map')
+    return costFor({ kind: machine.kind, recipeId: machine.config.recipeId });
+  if (machine.kind === 'take') return costFor({ kind: machine.kind, count: machine.config.count });
+  return costFor({ kind: machine.kind });
 }
 
 export function reconfigureMachine(
@@ -92,7 +98,7 @@ export function reconfigureMachine(
   const machine = state.machines[target.id];
   if (machine.kind !== update.kind) return { ok: false, reason: 'kind-mismatch' };
 
-  const costDelta = configCost(update) - machineCost(machine);
+  const costDelta = costFor(update) - machineCost(machine);
   if (state.economy.cash < costDelta) return { ok: false, reason: 'insufficient-cash' };
 
   if (update.kind === 'map') machine.config = { recipeId: update.recipeId };
@@ -184,6 +190,37 @@ export function canPlace(state: SimState, request: BuildRequest, pos: GridPos): 
   return { ok: true };
 }
 
+function createMachineEntity(
+  id: EntityId,
+  position: GridPos,
+  kind: MachineKind,
+  pipeDirection: Direction | undefined,
+): MachineEntity {
+  const base = { id, position, inputs: [createPort(1)], outputs: [createPort(1)], pipeDirection };
+  if (kind === 'map') {
+    return {
+      ...base,
+      internal: undefined,
+      kind,
+      config: { recipeId: MACHINE_DEFS.map.availableRecipes![0] },
+    };
+  }
+  if (kind === 'filter') {
+    return {
+      ...base,
+      internal: undefined,
+      kind,
+      config: { allow: [MACHINE_DEFS.filter.filterableMaterials![0]] },
+    };
+  }
+  return {
+    ...base,
+    kind,
+    config: { count: MACHINE_DEFS.take.availableCounts![0] },
+    internal: { passed: 0, sourceWasSubscribed: false },
+  };
+}
+
 export function place(state: SimState, request: BuildRequest, pos: GridPos): PlaceResult {
   const check = canPlace(state, request, pos);
   if (!check.ok) return check;
@@ -220,32 +257,7 @@ export function place(state: SimState, request: BuildRequest, pos: GridPos): Pla
     state.base = { min: { ...pos }, max: { ...pos } };
     state.subscriber = createSubscriberBox();
   } else {
-    const base = { id, position: pos, inputs: [createPort(1)], outputs: [createPort(1)] };
-    if (request.kind === 'map') {
-      state.machines[id] = {
-        ...base,
-        internal: undefined,
-        kind: 'map',
-        config: { recipeId: MACHINE_DEFS.map.availableRecipes![0] },
-        pipeDirection,
-      };
-    } else if (request.kind === 'filter') {
-      state.machines[id] = {
-        ...base,
-        internal: undefined,
-        kind: 'filter',
-        config: { allow: [MACHINE_DEFS.filter.filterableMaterials![0]] },
-        pipeDirection,
-      };
-    } else {
-      state.machines[id] = {
-        ...base,
-        kind: 'take',
-        config: { count: MACHINE_DEFS.take.availableCounts![0] },
-        internal: { passed: 0, sourceWasSubscribed: false },
-        pipeDirection,
-      };
-    }
+    state.machines[id] = createMachineEntity(id, pos, request.kind, pipeDirection);
   }
   state.economy.cash -= buildCost(request);
   state.evalOrder = computeEvalOrder(state);
