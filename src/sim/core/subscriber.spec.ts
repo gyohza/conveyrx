@@ -3,13 +3,17 @@ import {
   addSubscriberFunction,
   createSubscriberBox,
   danglingConveyorTarget,
+  growSubscriberBox,
+  isEdgeGrowable,
   isSubscriberRegion,
   nextRevealableColumn,
-  revealSubscriberColumn,
+  subscriberLayout,
   subscriberSlotAt,
   subscriberSlotInfo,
   subscriberSlotState,
 } from './subscriber';
+import type { Direction } from './types';
+import { oppositeDirection, translate } from './types';
 import { addConveyor, emptyState } from '../testing/state-builder';
 
 describe('createSubscriberBox', () => {
@@ -18,6 +22,10 @@ describe('createSubscriberBox', () => {
 
     expect(box.functions).toEqual({ next: [], error: [], complete: [] });
     expect(box.revealedColumns).toEqual(['next']);
+  });
+
+  it('starts with no committed growth direction', () => {
+    expect(createSubscriberBox().committedDirection).toBeNull();
   });
 });
 
@@ -56,51 +64,218 @@ describe('subscriberSlotAt', () => {
     expect(subscriberSlotAt(box, base, { x: 2, y: 2 })).toBeNull();
     expect(subscriberSlotAt(box, base, { x: 4, y: 2 })).toBeNull(); // 'error' not revealed
   });
+
+  it('mirrors columns right-to-left once committed west', () => {
+    const box = createSubscriberBox();
+    box.revealedColumns = ['next', 'error'];
+    box.committedDirection = 'west';
+    const base = { min: { x: 3, y: 2 }, max: { x: 4, y: 2 } };
+
+    expect(subscriberSlotAt(box, base, { x: 4, y: 2 })).toEqual({ column: 'next', row: 0 });
+    expect(subscriberSlotAt(box, base, { x: 3, y: 2 })).toEqual({ column: 'error', row: 0 });
+  });
+
+  it('transposes to rows, top-to-bottom, once committed south', () => {
+    const box = createSubscriberBox();
+    box.revealedColumns = ['next', 'error'];
+    box.committedDirection = 'south';
+    const base = { min: { x: 3, y: 2 }, max: { x: 3, y: 3 } };
+
+    expect(subscriberSlotAt(box, base, { x: 3, y: 2 })).toEqual({ column: 'next', row: 0 });
+    expect(subscriberSlotAt(box, base, { x: 3, y: 3 })).toEqual({ column: 'error', row: 0 });
+  });
+
+  it('transposes to rows, bottom-to-top, once committed north', () => {
+    const box = createSubscriberBox();
+    box.revealedColumns = ['next', 'error'];
+    box.committedDirection = 'north';
+    const base = { min: { x: 3, y: 1 }, max: { x: 3, y: 2 } };
+
+    expect(subscriberSlotAt(box, base, { x: 3, y: 2 })).toEqual({ column: 'next', row: 0 });
+    expect(subscriberSlotAt(box, base, { x: 3, y: 1 })).toEqual({ column: 'error', row: 0 });
+  });
 });
 
-describe('revealSubscriberColumn', () => {
-  function stateWithBaseAt(width: number, min: [number, number]) {
-    const state = emptyState(width, 4);
-    state.base = { min: { x: min[0], y: min[1] }, max: { x: min[0], y: min[1] } };
+describe('subscriberLayout', () => {
+  it('defaults to east-style layout (x reveal axis, min-anchored) while uncommitted', () => {
+    const box = createSubscriberBox();
+    const base = { min: { x: 3, y: 2 }, max: { x: 3, y: 2 } };
+
+    expect(subscriberLayout(box, base)).toEqual({
+      revealAxis: 'x',
+      anchor: 3,
+      sign: 1,
+      capacityAxis: 'y',
+    });
+  });
+
+  it.each([
+    ['east', 'x', 1] as const,
+    ['west', 'x', -1] as const,
+    ['south', 'y', 1] as const,
+    ['north', 'y', -1] as const,
+  ])('resolves the correct axis and sign for a %s commitment', (direction, axis, sign) => {
+    const box = createSubscriberBox();
+    box.committedDirection = direction;
+    const base = { min: { x: 3, y: 2 }, max: { x: 5, y: 4 } };
+
+    const layout = subscriberLayout(box, base);
+
+    expect(layout.revealAxis).toBe(axis);
+    expect(layout.sign).toBe(sign);
+    expect(layout.capacityAxis).toBe(axis === 'x' ? 'y' : 'x');
+  });
+});
+
+describe('growSubscriberBox / isEdgeGrowable', () => {
+  /**
+   * A 1x1 base at `basePos`, with an entry conveyor placed just outside it so the pipe flows in
+   * `entryDirection` — e.g. `entryDirection: 'east'` sits the conveyor one cell *west* of the box,
+   * pointing east into it, matching every existing fixture's default layout. Pass `entryDirection:
+   * null` for a base with no entry conveyor at all (nothing is ever blocked).
+   */
+  function stateWithBox(
+    basePos: { x: number; y: number },
+    entryDirection: Direction | null = 'east',
+    size: { width: number; height: number } = { width: 10, height: 10 },
+  ) {
+    const state = emptyState(size.width, size.height);
+    state.base = { min: { ...basePos }, max: { ...basePos } };
     state.subscriber = createSubscriberBox();
+    if (entryDirection) {
+      addConveyor(state, translate(basePos, oppositeDirection(entryDirection)), entryDirection);
+    }
     return state;
   }
 
-  it("reveals 'error' and grows the base rect one cell east", () => {
-    const state = stateWithBaseAt(8, [2, 2]);
+  it("reveals 'error' and grows the base rect one cell east — matches today's behavior", () => {
+    const state = stateWithBox({ x: 5, y: 5 }, null);
 
-    const revealed = revealSubscriberColumn(state, 'error');
+    const grown = growSubscriberBox(state, 'east', 1);
 
-    expect(revealed).toBe(true);
+    expect(grown).toBe(true);
     expect(state.subscriber?.revealedColumns).toEqual(['next', 'error']);
-    expect(state.base).toEqual({ min: { x: 2, y: 2 }, max: { x: 3, y: 2 } });
+    expect(state.base).toEqual({ min: { x: 5, y: 5 }, max: { x: 6, y: 5 } });
   });
 
-  it("refuses to reveal 'complete' before 'error'", () => {
-    const state = stateWithBaseAt(8, [2, 2]);
+  it('commits the box to whichever of the 4 directions grows it first', () => {
+    for (const edge of ['east', 'west', 'north', 'south'] as const) {
+      const state = stateWithBox({ x: 5, y: 5 }, null);
 
-    const revealed = revealSubscriberColumn(state, 'complete');
+      const grown = growSubscriberBox(state, edge, edge === 'east' || edge === 'south' ? 1 : -1);
 
-    expect(revealed).toBe(false);
+      expect(grown).toBe(true);
+      expect(state.subscriber?.committedDirection).toBe(edge);
+    }
+  });
+
+  it('refuses growth in a direction other than the one already committed, without mutating state', () => {
+    const state = stateWithBox({ x: 5, y: 5 }, null);
+    growSubscriberBox(state, 'east', 1); // commits east
+
+    const grown = growSubscriberBox(state, 'north', -1);
+
+    expect(grown).toBe(false);
+    expect(state.subscriber?.revealedColumns).toEqual(['next', 'error']);
+    expect(state.base).toEqual({ min: { x: 5, y: 5 }, max: { x: 6, y: 5 } });
+  });
+
+  it('north and south are mutually exclusive with each other, not just with east/west', () => {
+    const state = stateWithBox({ x: 5, y: 5 }, null);
+    growSubscriberBox(state, 'south', 1); // commits south
+
+    const grown = growSubscriberBox(state, 'north', -1);
+
+    expect(grown).toBe(false);
+    expect(state.subscriber?.committedDirection).toBe('south');
+  });
+
+  it('refuses growth toward the entry edge unconditionally, for entry pointing each of the 4 directions', () => {
+    for (const entryDirection of ['east', 'west', 'north', 'south'] as const) {
+      const state = stateWithBox({ x: 5, y: 5 }, entryDirection);
+      const blockedEdge = oppositeDirection(entryDirection);
+      const direction = blockedEdge === 'east' || blockedEdge === 'south' ? 1 : -1;
+
+      expect(isEdgeGrowable(state, blockedEdge)).toBe(false);
+      expect(growSubscriberBox(state, blockedEdge, direction)).toBe(false);
+      expect(state.subscriber?.committedDirection).toBeNull();
+    }
+  });
+
+  it('growth stops once all 3 columns are revealed', () => {
+    const state = stateWithBox({ x: 5, y: 5 }, null);
+    growSubscriberBox(state, 'east', 1); // reveals 'error'
+    growSubscriberBox(state, 'east', 1); // reveals 'complete'
+
+    const grown = growSubscriberBox(state, 'east', 1);
+
+    expect(grown).toBe(false);
+    expect(state.subscriber?.revealedColumns).toEqual(['next', 'error', 'complete']);
+  });
+
+  it('collapses the outermost revealed column when dragged inward, LIFO', () => {
+    const state = stateWithBox({ x: 5, y: 5 }, null);
+    growSubscriberBox(state, 'east', 1); // reveals 'error'
+    growSubscriberBox(state, 'east', 1); // reveals 'complete'
+
+    const collapsed = growSubscriberBox(state, 'east', -1);
+
+    expect(collapsed).toBe(true);
+    expect(state.subscriber?.revealedColumns).toEqual(['next', 'error']);
+    expect(state.base).toEqual({ min: { x: 5, y: 5 }, max: { x: 6, y: 5 } });
+    expect(state.subscriber?.committedDirection).toBe('east'); // still 2 columns revealed
+  });
+
+  it('refuses to collapse an occupied outermost column', () => {
+    const state = stateWithBox({ x: 5, y: 5 }, null);
+    growSubscriberBox(state, 'east', 1); // reveals 'error'
+    addSubscriberFunction(state, 'error', 'sell');
+
+    const collapsed = growSubscriberBox(state, 'east', -1);
+
+    expect(collapsed).toBe(false);
+    expect(state.subscriber?.revealedColumns).toEqual(['next', 'error']);
+  });
+
+  it('refuses to collapse an edge that is not the committed one', () => {
+    const state = stateWithBox({ x: 5, y: 5 }, null);
+    growSubscriberBox(state, 'east', 1); // commits east
+
+    const collapsed = growSubscriberBox(state, 'north', 1); // 'north' direction 1 is a collapse gesture
+
+    expect(collapsed).toBe(false);
+    expect(state.subscriber?.revealedColumns).toEqual(['next', 'error']);
+  });
+
+  it('clears the committed direction once collapsed all the way back to the baseline', () => {
+    const state = stateWithBox({ x: 5, y: 5 }, null);
+    growSubscriberBox(state, 'east', 1); // commits east, reveals 'error'
+
+    const collapsed = growSubscriberBox(state, 'east', -1);
+
+    expect(collapsed).toBe(true);
     expect(state.subscriber?.revealedColumns).toEqual(['next']);
+    expect(state.subscriber?.committedDirection).toBeNull();
+    expect(state.base).toEqual({ min: { x: 5, y: 5 }, max: { x: 5, y: 5 } });
   });
 
-  it('refuses to reveal an already-revealed column', () => {
-    const state = stateWithBaseAt(8, [2, 2]);
-    revealSubscriberColumn(state, 'error');
+  it('allows growing a new direction once fully collapsed back to the baseline', () => {
+    const state = stateWithBox({ x: 5, y: 5 }, null);
+    growSubscriberBox(state, 'east', 1);
+    growSubscriberBox(state, 'east', -1); // back to baseline, committedDirection cleared
 
-    const revealedAgain = revealSubscriberColumn(state, 'error');
+    const grown = growSubscriberBox(state, 'west', -1);
 
-    expect(revealedAgain).toBe(false);
-    expect(state.subscriber?.revealedColumns).toEqual(['next', 'error']);
+    expect(grown).toBe(true);
+    expect(state.subscriber?.committedDirection).toBe('west');
   });
 
-  it('refuses to grow past the grid boundary', () => {
-    const state = stateWithBaseAt(3, [2, 2]); // base already at the east edge of a 3-wide grid
+  it('isEdgeGrowable is false for every edge when no Subscriber has been placed yet', () => {
+    const state = emptyState(10, 10);
+    state.base = null;
+    state.subscriber = null;
 
-    const revealed = revealSubscriberColumn(state, 'error');
-
-    expect(revealed).toBe(false);
+    expect(isEdgeGrowable(state, 'east')).toBe(false);
   });
 });
 
@@ -151,6 +326,19 @@ describe('addSubscriberFunction', () => {
     const added = addSubscriberFunction(state, 'error', 'sell');
 
     expect(added).toBe(false);
+  });
+
+  it('keys capacity off the x-extent, not the y-extent, once committed vertically', () => {
+    const state = stateWithBaseAt(8, [2, 2]);
+    state.base = { min: { x: 2, y: 2 }, max: { x: 4, y: 2 } }; // 3 cells wide, 1 tall
+    state.subscriber!.committedDirection = 'south'; // vertical commitment -> capacity axis is x
+
+    expect(addSubscriberFunction(state, 'next', 'sell')).toBe(true);
+    expect(addSubscriberFunction(state, 'next', 'sell')).toBe(true);
+    expect(addSubscriberFunction(state, 'next', 'sell')).toBe(true);
+    expect(state.subscriber?.functions.next).toEqual(['sell', 'sell', 'sell']);
+
+    expect(addSubscriberFunction(state, 'next', 'sell')).toBe(false);
   });
 });
 

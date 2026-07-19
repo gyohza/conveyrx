@@ -16,6 +16,7 @@ import {
   SUBSCRIBER_COLUMNS,
   danglingConveyor,
   danglingConveyorTarget,
+  subscriberLayout,
   subscriberSlotState,
 } from '@sim/core/subscriber';
 import type { SubscriberBox, SubscriberColumn, SubscriberSlotState } from '@sim/core/subscriber';
@@ -775,7 +776,8 @@ export class WorldRenderer {
    */
   private drawSubscriberColumns(rect: GridRect, box: SubscriberBox): void {
     const displayedColumns = SUBSCRIBER_COLUMNS.filter((c) => box.revealedColumns.includes(c));
-    const height = rect.max.y - rect.min.y + 1;
+    const { revealAxis, anchor, sign, capacityAxis } = subscriberLayout(box, rect);
+    const capacityExtent = rect.max[capacityAxis] - rect.min[capacityAxis] + 1;
 
     // Each cell's color wash is a plain square, which would poke past the hull's rounded corners
     // at the box's own edges — clip the whole set to the wall's inner face instead of the wall's
@@ -798,13 +800,18 @@ export class WorldRenderer {
     this.gridLayer.addChild(washLayer);
 
     displayedColumns.forEach((column, columnIndex) => {
-      const x = rect.min.x + columnIndex;
-      for (let row = 0; row < height; row++) {
+      const revealCoord = anchor + columnIndex * sign;
+      for (let capacityIndex = 0; capacityIndex < capacityExtent; capacityIndex++) {
+        const capacityCoord = rect.min[capacityAxis] + capacityIndex;
+        const pos =
+          revealAxis === 'x'
+            ? { x: revealCoord, y: capacityCoord }
+            : { x: capacityCoord, y: revealCoord };
         this.drawSubscriberSlot(
           washLayer,
           column,
-          { x, y: rect.min.y + row },
-          subscriberSlotState(box, column, row),
+          pos,
+          subscriberSlotState(box, column, capacityIndex),
         );
       }
     });

@@ -19,16 +19,16 @@ import type {
   ReconfigureSourceResult,
 } from '@sim/core/editing';
 import type { MaterialId } from '@sim/content/materials';
-import { stepBaseEdge } from '@sim/core/base';
+import type { BaseEdge } from '@sim/core/base';
 import { findEntityAt } from '@sim/core/grid';
 import type { SimEvent } from '@sim/core/events';
 import type { SimState } from '@sim/core/state';
 import type { Direction, GridPos } from '@sim/core/types';
 import {
   addSubscriberFunction,
+  growSubscriberBox as growSubscriberBoxCore,
+  isEdgeGrowable,
   isSubscriberRegion,
-  nextRevealableColumn,
-  revealSubscriberColumn,
   subscriberSlotInfo,
 } from '@sim/core/subscriber';
 import type {
@@ -130,29 +130,22 @@ export class SimEngineService {
     return added;
   }
 
-  revealSubscriberColumn(column: SubscriberColumn): boolean {
+  /** Grows or collapses one wall of the Subscriber box by one cell — see `growSubscriberBox` in `@sim/core/subscriber`. */
+  growSubscriberBox(edge: BaseEdge, direction: 1 | -1): boolean {
     const state = this.stateSignal();
     const before = structuredClone(state);
-    const revealed = revealSubscriberColumn(state, column);
-    if (revealed) {
-      this.pushUndo(before);
-      this.publish(state);
-      this.layoutChanged.next();
-    }
-    return revealed;
-  }
-
-  /** Drags the Subscriber box's north or south wall one cell — the box's height is otherwise fixed. */
-  growSubscriberBox(edge: 'north' | 'south', direction: 1 | -1): boolean {
-    const state = this.stateSignal();
-    const before = structuredClone(state);
-    const grown = stepBaseEdge(state, edge, direction);
+    const grown = growSubscriberBoxCore(state, edge, direction);
     if (grown) {
       this.pushUndo(before);
       this.publish(state);
       this.layoutChanged.next();
     }
     return grown;
+  }
+
+  /** Whether `edge` may currently grow — never the entry wall, never anything but the committed direction once one exists. */
+  isEdgeGrowable(edge: BaseEdge): boolean {
+    return isEdgeGrowable(this.stateSignal(), edge);
   }
 
   erase(pos: GridPos): EraseResult {
@@ -254,11 +247,6 @@ export class SimEngineService {
     return state.subscriber && state.base
       ? subscriberSlotInfo(state.subscriber, state.base, pos)
       : null;
-  }
-
-  nextRevealableColumn(): SubscriberColumn | null {
-    const box = this.stateSignal().subscriber;
-    return box ? nextRevealableColumn(box) : null;
   }
 
   private publish(state: SimState): void {

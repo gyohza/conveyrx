@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isInBaseBuffer, isInsideBase, stepBaseEdge } from './base';
+import { blockedEntryEdge, isInBaseBuffer, isInsideBase, stepBaseEdge } from './base';
 import { createPort } from './port';
 import { addConveyor, emptyState } from '../testing/state-builder';
 
@@ -167,5 +167,39 @@ describe('isInBaseBuffer', () => {
     expect(isInBaseBuffer(rect, { x: 6, y: 3 })).toBe(false);
     expect(isInBaseBuffer(rect, { x: 3, y: 0 })).toBe(false);
     expect(isInBaseBuffer(rect, { x: 3, y: 6 })).toBe(false);
+  });
+});
+
+describe('blockedEntryEdge', () => {
+  it('is null when there is no base placed yet', () => {
+    const state = emptyState(8, 8);
+
+    expect(blockedEntryEdge(state)).toBeNull();
+  });
+
+  it('is null when a base exists but no conveyor enters it', () => {
+    const state = withBase(8, 8, { min: [2, 2], max: [4, 4] });
+
+    expect(blockedEntryEdge(state)).toBeNull();
+  });
+
+  it("is the opposite of the entry conveyor's direction, for each of the 4 directions", () => {
+    const cases: {
+      entryPos: [number, number];
+      direction: 'north' | 'south' | 'east' | 'west';
+      expected: 'north' | 'south' | 'east' | 'west';
+    }[] = [
+      { entryPos: [1, 3], direction: 'east', expected: 'west' }, // enters through the west wall
+      { entryPos: [5, 3], direction: 'west', expected: 'east' }, // enters through the east wall
+      { entryPos: [3, 1], direction: 'south', expected: 'north' }, // enters through the north wall
+      { entryPos: [3, 5], direction: 'north', expected: 'south' }, // enters through the south wall
+    ];
+
+    for (const { entryPos, direction, expected } of cases) {
+      const state = withBase(8, 8, { min: [2, 2], max: [4, 4] });
+      addConveyor(state, { x: entryPos[0], y: entryPos[1] }, direction);
+
+      expect(blockedEntryEdge(state)).toBe(expected);
+    }
   });
 });

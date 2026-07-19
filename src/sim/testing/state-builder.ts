@@ -36,6 +36,7 @@ export function emptyState(width = 8, height = 4, cash = 100): SimState {
     subscriber: {
       functions: { next: ['sell'], error: [], complete: [] },
       revealedColumns: ['next'],
+      committedDirection: null,
     },
     subscribed: true,
   };

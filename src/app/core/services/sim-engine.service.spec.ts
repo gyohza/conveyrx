@@ -271,46 +271,24 @@ describe('SimEngineService', () => {
     });
   });
 
-  describe('revealSubscriberColumn', () => {
-    it('reveals the column, grows the base rect, and announces a layout change', () => {
+  describe('growSubscriberBox', () => {
+    it('reveals the column, grows the base rect east, commits east, and announces a layout change', () => {
       const engine = TestBed.inject(SimEngineService);
-      placeSubscriberAt(engine, { x: 5, y: 2 });
+      placeSubscriberAt(engine, { x: 5, y: 2 }); // entry conveyor points east; west is the blocked edge
       const startMaxX = engine.state().base?.max.x;
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      const revealed = engine.revealSubscriberColumn('error');
+      const grown = engine.growSubscriberBox('east', 1);
 
-      expect(revealed).toBe(true);
+      expect(grown).toBe(true);
       expect(engine.state().subscriber?.revealedColumns).toEqual(['next', 'error']);
       expect(engine.state().base?.max.x).toBe((startMaxX ?? 0) + 1);
+      expect(engine.state().subscriber?.committedDirection).toBe('east');
       expect(layoutSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('does not announce a layout change when refused (out of order)', () => {
-      const engine = TestBed.inject(SimEngineService);
-      placeSubscriberAt(engine, { x: 5, y: 2 });
-      const layoutSpy = vi.fn();
-      engine.layoutChanged.subscribe(layoutSpy);
-
-      expect(engine.revealSubscriberColumn('complete')).toBe(false);
-      expect(layoutSpy).not.toHaveBeenCalled();
-    });
-
-    it('is undoable, like every other grid edit', () => {
-      const engine = TestBed.inject(SimEngineService);
-      placeSubscriberAt(engine, { x: 5, y: 2 });
-
-      engine.revealSubscriberColumn('error');
-      expect(engine.state().subscriber?.revealedColumns).toEqual(['next', 'error']);
-
-      engine.undo();
-      expect(engine.state().subscriber?.revealedColumns).toEqual(['next']);
-    });
-  });
-
-  describe('growSubscriberBox', () => {
-    it('grows the base rect south and announces a layout change', () => {
+    it('grows the base rect south, revealing a column the transposed way, and commits south', () => {
       const engine = TestBed.inject(SimEngineService);
       placeSubscriberAt(engine, { x: 5, y: 2 });
       const startMaxY = engine.state().base?.max.y;
@@ -321,6 +299,8 @@ describe('SimEngineService', () => {
 
       expect(grown).toBe(true);
       expect(engine.state().base?.max.y).toBe((startMaxY ?? 0) + 1);
+      expect(engine.state().subscriber?.revealedColumns).toEqual(['next', 'error']);
+      expect(engine.state().subscriber?.committedDirection).toBe('south');
       expect(layoutSpy).toHaveBeenCalledTimes(1);
     });
 
@@ -333,33 +313,66 @@ describe('SimEngineService', () => {
 
       expect(grown).toBe(true);
       expect(engine.state().base?.min.y).toBe((startMinY ?? 0) - 1);
+      expect(engine.state().subscriber?.committedDirection).toBe('north');
     });
 
-    it('does not announce a layout change when refused (grid boundary)', () => {
+    it('grows the base rect west once the entry conveyor points elsewhere', () => {
+      const engine = TestBed.inject(SimEngineService);
+      // Entry conveyor points south into the box, so west is free (not the blocked edge).
+      engine.place({ type: 'conveyor', direction: 'south' }, { x: 5, y: 1 });
+      engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
+      const startMinX = engine.state().base?.min.x;
+
+      const grown = engine.growSubscriberBox('west', -1);
+
+      expect(grown).toBe(true);
+      expect(engine.state().base?.min.x).toBe((startMinX ?? 0) - 1);
+      expect(engine.state().subscriber?.committedDirection).toBe('west');
+    });
+
+    it('refuses to grow toward the entry edge', () => {
+      const engine = TestBed.inject(SimEngineService);
+      placeSubscriberAt(engine, { x: 5, y: 2 }); // entry points east, so west is blocked
+
+      expect(engine.growSubscriberBox('west', -1)).toBe(false);
+    });
+
+    it('does not announce a layout change once committed to a different direction', () => {
       const engine = TestBed.inject(SimEngineService);
       placeSubscriberAt(engine, { x: 5, y: 2 });
+      engine.growSubscriberBox('east', 1); // commits east
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      // Grow north repeatedly until it hits the top of the grid and starts refusing.
-      let grown = true;
-      for (let i = 0; i < 20 && grown; i++) grown = engine.growSubscriberBox('north', -1);
-      layoutSpy.mockClear();
-
-      expect(engine.growSubscriberBox('north', -1)).toBe(false);
+      expect(engine.growSubscriberBox('south', 1)).toBe(false);
       expect(layoutSpy).not.toHaveBeenCalled();
     });
 
-    it('is undoable, like every other grid edit', () => {
+    it('collapses the outermost revealed column when dragged inward, clearing the commitment', () => {
       const engine = TestBed.inject(SimEngineService);
       placeSubscriberAt(engine, { x: 5, y: 2 });
-      const startMaxY = engine.state().base?.max.y;
+      engine.growSubscriberBox('east', 1);
+      const layoutSpy = vi.fn();
+      engine.layoutChanged.subscribe(layoutSpy);
 
-      engine.growSubscriberBox('south', 1);
-      expect(engine.state().base?.max.y).toBe((startMaxY ?? 0) + 1);
+      const collapsed = engine.growSubscriberBox('east', -1);
+
+      expect(collapsed).toBe(true);
+      expect(engine.state().subscriber?.revealedColumns).toEqual(['next']);
+      expect(engine.state().subscriber?.committedDirection).toBeNull();
+      expect(layoutSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('is undoable, round-tripping committedDirection like every other grid edit', () => {
+      const engine = TestBed.inject(SimEngineService);
+      placeSubscriberAt(engine, { x: 5, y: 2 });
+
+      engine.growSubscriberBox('east', 1);
+      expect(engine.state().subscriber?.committedDirection).toBe('east');
 
       engine.undo();
-      expect(engine.state().base?.max.y).toBe(startMaxY);
+      expect(engine.state().subscriber?.committedDirection).toBeNull();
+      expect(engine.state().subscriber?.revealedColumns).toEqual(['next']);
     });
   });
 

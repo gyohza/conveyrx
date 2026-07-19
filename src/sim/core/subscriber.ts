@@ -1,4 +1,12 @@
-import { findBaseEntryConveyor, isInsideBase, stepBaseEdge } from './base';
+import {
+  blockedEntryEdge,
+  edgeAxis,
+  edgeIsMax,
+  findBaseEntryConveyor,
+  isInsideBase,
+  stepBaseEdge,
+} from './base';
+import type { BaseEdge } from './base';
 import type { ConveyorEntity } from './entities';
 import { findEntityAt, inBounds } from './grid';
 import type { SimState } from './state';
@@ -15,10 +23,20 @@ export interface SubscriberBox {
   functions: Record<SubscriberColumn, SubscriberFunctionKind[]>;
   /** Columns 'error' and 'complete' start hidden; 'next' is always present. */
   revealedColumns: SubscriberColumn[];
+  /**
+   * The single wall the box has committed to growing from. `null` at the 1×1 baseline (only
+   * `'next'` revealed) — set on the first successful growth call, cleared again once collapse
+   * returns the box to that same baseline.
+   */
+  committedDirection: BaseEdge | null;
 }
 
 export function createSubscriberBox(): SubscriberBox {
-  return { functions: { next: [], error: [], complete: [] }, revealedColumns: ['next'] };
+  return {
+    functions: { next: [], error: [], complete: [] },
+    revealedColumns: ['next'],
+    committedDirection: null,
+  };
 }
 
 export type SubscriberSlotState = 'filled' | 'next-empty' | 'blank';
@@ -35,18 +53,50 @@ export function subscriberSlotState(
   return 'blank';
 }
 
+export interface SubscriberLayout {
+  /** 'x' for east/west commitment (or uncommitted, at the 1×1 baseline); 'y' for north/south. */
+  revealAxis: 'x' | 'y';
+  /** Coordinate of reveal-index 0 — always the box's original placement cell. */
+  anchor: number;
+  /** +1 if reveal index grows toward `rect.max`, -1 toward `rect.min`. */
+  sign: 1 | -1;
+  /** The axis orthogonal to `revealAxis` — always `base.min`-anchored, never mirrored. */
+  capacityAxis: 'x' | 'y';
+}
+
+/**
+ * Which axis columns are revealed along, and which way, for the box's current commitment — the one
+ * place the mirroring/transposition math lives, shared by {@link subscriberSlotAt} (hit-testing) and
+ * `world-renderer.ts`'s `drawSubscriberColumns` (drawing), so they can never disagree.
+ */
+export function subscriberLayout(box: SubscriberBox, base: GridRect): SubscriberLayout {
+  const direction = box.committedDirection;
+  const revealAxis = direction ? edgeAxis(direction) : 'x';
+  const isMax = direction ? edgeIsMax(direction) : true;
+  return {
+    revealAxis,
+    anchor: isMax ? base.min[revealAxis] : base.max[revealAxis],
+    sign: isMax ? 1 : -1,
+    capacityAxis: revealAxis === 'x' ? 'y' : 'x',
+  };
+}
+
 /** Maps a grid cell inside the base rect to the column/row it represents, or null outside it. */
 export function subscriberSlotAt(
   box: SubscriberBox,
   base: GridRect,
   pos: GridPos,
 ): { column: SubscriberColumn; row: number } | null {
-  const row = pos.y - base.min.y;
-  const columnIndex = pos.x - base.min.x;
-  if (row < 0 || columnIndex < 0) return null;
+  if (!isInsideBase(base, pos)) return null;
+  const { revealAxis, anchor, sign, capacityAxis } = subscriberLayout(box, base);
+  const revealCoord = revealAxis === 'x' ? pos.x : pos.y;
+  const capacityCoord = capacityAxis === 'x' ? pos.x : pos.y;
+  const columnIndex = (revealCoord - anchor) * sign;
   const displayed = SUBSCRIBER_COLUMNS.filter((c) => box.revealedColumns.includes(c));
   const column = displayed[columnIndex];
-  return column ? { column, row } : null;
+  if (!column) return null;
+  const row = capacityCoord - base.min[capacityAxis];
+  return row < 0 ? null : { column, row };
 }
 
 export interface SubscriberSlotInfo {
@@ -107,25 +157,65 @@ export function isSubscriberRegion(state: SimState, pos: GridPos): boolean {
 }
 
 /**
- * Reveals the next hidden column, in fixed left-to-right order ('error' before 'complete') —
- * grows the base rect one cell east, reusing `stepBaseEdge`'s existing bounds/obstacle checks.
+ * Whether `edge` is currently allowed to grow: never the wall the pipe enters through, and never
+ * anything but the box's already-committed direction once one exists. Shared by `growSubscriberBox`
+ * and the cursor-feedback path, so there's exactly one place that answers "can this wall move."
  */
-export function revealSubscriberColumn(state: SimState, column: SubscriberColumn): boolean {
+export function isEdgeGrowable(state: SimState, edge: BaseEdge): boolean {
   const box = state.subscriber;
-  if (!box || box.revealedColumns.includes(column)) return false;
-  const priorIndex = SUBSCRIBER_COLUMNS.indexOf(column) - 1;
-  if (priorIndex >= 0 && !box.revealedColumns.includes(SUBSCRIBER_COLUMNS[priorIndex])) {
-    return false;
-  }
-  if (!stepBaseEdge(state, 'east', 1)) return false;
-  box.revealedColumns.push(column);
+  if (!box || !state.base) return false;
+  if (blockedEntryEdge(state) === edge) return false;
+  if (box.committedDirection !== null && box.committedDirection !== edge) return false;
   return true;
 }
 
 /**
- * Appends a function to the bottom of `column`, within the box's current height — the box itself
- * only grows taller by dragging its north/south walls (see pixi-app.ts), never as a side effect
- * of adding a function, so every revealed column always shares the same available height.
+ * Moves one wall of the Subscriber box by one cell, in either direction: growing it (revealing the
+ * next hidden column, in fixed left-to-right order) or collapsing it (retracting the most recently
+ * revealed column, only if empty). The first successful growth commits the box to that one edge —
+ * every later call is restricted to it (see {@link isEdgeGrowable}) until a full collapse frees it
+ * again. Reuses `stepBaseEdge`'s existing bounds/obstacle/sink checks for the actual rect move.
+ */
+export function growSubscriberBox(state: SimState, edge: BaseEdge, direction: 1 | -1): boolean {
+  const box = state.subscriber;
+  if (!box || !state.base) return false;
+  const expanding = edgeIsMax(edge) ? direction > 0 : direction < 0;
+  return expanding
+    ? growStep(state, box, edge, direction)
+    : collapseStep(state, box, edge, direction);
+}
+
+function growStep(state: SimState, box: SubscriberBox, edge: BaseEdge, direction: 1 | -1): boolean {
+  if (!isEdgeGrowable(state, edge)) return false;
+  const column = nextRevealableColumn(box);
+  if (column === null) return false;
+  if (!stepBaseEdge(state, edge, direction)) return false;
+  box.revealedColumns.push(column);
+  if (box.committedDirection === null) box.committedDirection = edge;
+  return true;
+}
+
+function collapseStep(
+  state: SimState,
+  box: SubscriberBox,
+  edge: BaseEdge,
+  direction: 1 | -1,
+): boolean {
+  if (box.committedDirection !== edge) return false;
+  const outermost = box.revealedColumns[box.revealedColumns.length - 1];
+  if (outermost === 'next') return false;
+  if (box.functions[outermost].length > 0) return false;
+  if (!stepBaseEdge(state, edge, direction)) return false;
+  box.revealedColumns.pop();
+  if (box.revealedColumns.length === 1) box.committedDirection = null;
+  return true;
+}
+
+/**
+ * Appends a function to `column`, within its current capacity along the axis orthogonal to the
+ * box's reveal axis (see {@link subscriberLayout}) — e.g. box height for an east/west commitment,
+ * box width for a north/south one. That axis never grows once a direction is committed (see
+ * `growSubscriberBox`), so every revealed column always shares the same available capacity: 1.
  */
 export function addSubscriberFunction(
   state: SimState,
@@ -135,8 +225,9 @@ export function addSubscriberFunction(
   const box = state.subscriber;
   const base = state.base;
   if (!box || !base || !box.revealedColumns.includes(column)) return false;
-  const height = base.max.y - base.min.y + 1;
-  if (box.functions[column].length >= height) return false;
+  const { capacityAxis } = subscriberLayout(box, base);
+  const capacity = base.max[capacityAxis] - base.min[capacityAxis] + 1;
+  if (box.functions[column].length >= capacity) return false;
   box.functions[column].push(kind);
   return true;
 }

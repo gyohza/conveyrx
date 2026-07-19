@@ -243,20 +243,22 @@ describe('GameCanvasComponent', () => {
     expect(engine.state().subscriber?.revealedColumns).toEqual(['next', 'error']);
   });
 
-  it('does nothing when the east wall is dragged inward (no "un-reveal" gesture)', async () => {
+  it('collapses the box when the committed (east) wall is dragged inward, since the revealed column is empty', async () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
     engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
+    handlers.current!.onSubscriberEdgeDrag('east', 1); // reveal 'error', commit east
 
     handlers.current!.onSubscriberEdgeDrag('east', -1);
 
     expect(engine.state().subscriber?.revealedColumns).toEqual(['next']);
+    expect(engine.state().subscriber?.committedDirection).toBeNull();
   });
 
-  it('grows the box south when the south wall is dragged, and north when the north wall is', async () => {
+  it('grows the box south when the south wall is dragged', async () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
@@ -264,13 +266,26 @@ describe('GameCanvasComponent', () => {
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
     const startMaxY = engine.state().base!.max.y;
-    const startMinY = engine.state().base!.min.y;
 
     handlers.current!.onSubscriberEdgeDrag('south', 1);
+
     expect(engine.state().base?.max.y).toBe(startMaxY + 1);
+    expect(engine.state().subscriber?.committedDirection).toBe('south');
+  });
+
+  it('grows the box north when the north wall is dragged', async () => {
+    const { handlers } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 100;
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
+    engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
+    const startMinY = engine.state().base!.min.y;
 
     handlers.current!.onSubscriberEdgeDrag('north', -1);
+
     expect(engine.state().base?.min.y).toBe(startMinY - 1);
+    expect(engine.state().subscriber?.committedDirection).toBe('north');
   });
 
   it('erases the source instead of toggling it, when clicked with the erase tool active', async () => {
@@ -516,6 +531,24 @@ describe('GameCanvasComponent', () => {
     expect(handlers.current!.isInteractionAllowed({ x: 9, y: 9 })).toBe(
       onboarding.isMapInteractionAllowed({ x: 9, y: 9 }),
     );
+  });
+
+  it('delegates canGrowSubscriberEdge to the engine, so blocked walls can show distinct cursor feedback', async () => {
+    const { handlers } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 100;
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
+    engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
+
+    expect(handlers.current!.canGrowSubscriberEdge('west')).toBe(engine.isEdgeGrowable('west'));
+    expect(handlers.current!.canGrowSubscriberEdge('west')).toBe(false); // entry points east
+    expect(handlers.current!.canGrowSubscriberEdge('south')).toBe(true);
+
+    engine.growSubscriberBox('south', 1); // commits south
+
+    expect(handlers.current!.canGrowSubscriberEdge('east')).toBe(false); // no longer the committed edge
+    expect(handlers.current!.canGrowSubscriberEdge('south')).toBe(true);
   });
 
   it('destroys a PixiGameApp that resolves only after the component was already destroyed', async () => {

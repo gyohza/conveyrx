@@ -2,11 +2,11 @@ import type { SimState } from '@sim/core/state';
 
 const SAVE_KEY = 'conveyrx.save.v1';
 /**
- * Bumped for the subscriber redesign: `state.base` is now nullable (placed, not pre-seeded),
- * `SimState.subscribed` replaces per-source `subscribed`, and sinks are no longer pre-seeded —
- * an older save's shape no longer matches `SimState` at all, so it's discarded rather than migrated.
+ * Bumped for the Subscriber directional-expansion redesign: `SubscriberBox` gained a
+ * `committedDirection` field — an older save's shape no longer matches `SimState` at all, so it's
+ * discarded rather than migrated, same precedent as every prior bump.
  */
-const SAVE_VERSION = 3;
+const SAVE_VERSION = 4;
 
 interface SavePayload {
   version: number;

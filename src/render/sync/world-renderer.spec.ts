@@ -143,6 +143,54 @@ describe('WorldRenderer', () => {
       expect(pluses).toHaveLength(1);
     });
 
+    it('mirrors revealed columns right-to-left once committed west', () => {
+      const { renderer } = buildRenderer();
+      const state = createStage1State();
+      state.base = { min: { x: 2, y: 2 }, max: { x: 3, y: 2 } };
+      const box = createSubscriberBox();
+      box.revealedColumns = ['next', 'error'];
+      box.committedDirection = 'west';
+      box.functions.next = ['sell'];
+      state.subscriber = box;
+
+      renderer.buildStatic(state);
+
+      expect(textAt(renderer.gridLayer, 'sell').position).toMatchObject(cellCenter({ x: 3, y: 2 }));
+      expect(textAt(renderer.gridLayer, '+').position).toMatchObject(cellCenter({ x: 2, y: 2 }));
+    });
+
+    it('transposes to rows, top-to-bottom, once committed south', () => {
+      const { renderer } = buildRenderer();
+      const state = createStage1State();
+      state.base = { min: { x: 2, y: 2 }, max: { x: 2, y: 3 } };
+      const box = createSubscriberBox();
+      box.revealedColumns = ['next', 'error'];
+      box.committedDirection = 'south';
+      box.functions.next = ['sell'];
+      state.subscriber = box;
+
+      renderer.buildStatic(state);
+
+      expect(textAt(renderer.gridLayer, 'sell').position).toMatchObject(cellCenter({ x: 2, y: 2 }));
+      expect(textAt(renderer.gridLayer, '+').position).toMatchObject(cellCenter({ x: 2, y: 3 }));
+    });
+
+    it('transposes to rows, bottom-to-top, once committed north', () => {
+      const { renderer } = buildRenderer();
+      const state = createStage1State();
+      state.base = { min: { x: 2, y: 1 }, max: { x: 2, y: 2 } };
+      const box = createSubscriberBox();
+      box.revealedColumns = ['next', 'error'];
+      box.committedDirection = 'north';
+      box.functions.next = ['sell'];
+      state.subscriber = box;
+
+      renderer.buildStatic(state);
+
+      expect(textAt(renderer.gridLayer, 'sell').position).toMatchObject(cellCenter({ x: 2, y: 2 }));
+      expect(textAt(renderer.gridLayer, '+').position).toMatchObject(cellCenter({ x: 2, y: 1 }));
+    });
+
     it('shows a lettered packet icon and count for each material a mine yields', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();

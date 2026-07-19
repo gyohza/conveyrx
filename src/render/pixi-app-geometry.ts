@@ -1,5 +1,6 @@
+import type { BaseEdge } from '@sim/core/base';
+import { edgeAxis as baseEdgeAxis, edgeIsMax } from '@sim/core/base';
 import type { Direction, GridPos, GridRect } from '@sim/core/types';
-import type { SubscriberBoxEdge } from './pixi-app';
 
 export function directionBetween(from: GridPos, to: GridPos): Direction | null {
   const dx = to.x - from.x;
@@ -8,8 +9,8 @@ export function directionBetween(from: GridPos, to: GridPos): Direction | null {
   return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'east' : 'west') : dy > 0 ? 'south' : 'north';
 }
 
-export function edgeAxis(edge: SubscriberBoxEdge): 'x' | 'y' {
-  return edge === 'east' ? 'x' : 'y';
+export function edgeAxis(edge: BaseEdge): 'x' | 'y' {
+  return baseEdgeAxis(edge);
 }
 
 export function cellAtLocalPoint(
@@ -23,16 +24,15 @@ export function cellAtLocalPoint(
 }
 
 /**
- * Hit-tests a raw pixel point against the Subscriber box's east/north/south wall lines (not
- * cells), with a small tolerance for grabbing. The west wall isn't draggable — columns always
- * anchor to the box's fixed west edge, so growing that way has no meaning in the current model.
+ * Hit-tests a raw pixel point against the Subscriber box's four wall lines (not cells), with a
+ * small tolerance for grabbing.
  */
 export function hitWallAt(
   point: { x: number; y: number },
   rect: GridRect | null,
   cellSize: number,
   tolerance: number,
-): SubscriberBoxEdge | null {
+): BaseEdge | null {
   if (!rect) return null;
   const eastX = (rect.max.x + 1) * cellSize;
   const northY = rect.min.y * cellSize;
@@ -41,15 +41,15 @@ export function hitWallAt(
   const withinVerticalSpan = point.y >= northY - tolerance && point.y <= southY + tolerance;
   const withinHorizontalSpan = point.x >= westX - tolerance && point.x <= eastX + tolerance;
   if (withinVerticalSpan && Math.abs(point.x - eastX) <= tolerance) return 'east';
+  if (withinVerticalSpan && Math.abs(point.x - westX) <= tolerance) return 'west';
   if (withinHorizontalSpan && Math.abs(point.y - northY) <= tolerance) return 'north';
   if (withinHorizontalSpan && Math.abs(point.y - southY) <= tolerance) return 'south';
   return null;
 }
 
-export function edgeValue(rect: GridRect, edge: SubscriberBoxEdge): number {
+export function edgeValue(rect: GridRect, edge: BaseEdge): number {
   const axis = edgeAxis(edge);
-  const isMax = edge === 'east' || edge === 'south';
-  return isMax ? rect.max[axis] : rect.min[axis];
+  return edgeIsMax(edge) ? rect.max[axis] : rect.min[axis];
 }
 
 export function targetCellFromPoint(

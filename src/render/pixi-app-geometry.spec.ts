@@ -29,8 +29,9 @@ describe('directionBetween', () => {
 });
 
 describe('edgeAxis', () => {
-  it('maps the east edge to the x axis', () => {
+  it('maps the east and west edges to the x axis', () => {
     expect(edgeAxis('east')).toBe('x');
+    expect(edgeAxis('west')).toBe('x');
   });
 
   it('maps the north and south edges to the y axis', () => {
@@ -80,6 +81,14 @@ describe('hitWallAt', () => {
     expect(hitWallAt({ x: 3 * cellSize, y: southY }, rect, cellSize, tolerance)).toBe('south');
   });
 
+  it('detects the west wall within its vertical span and tolerance', () => {
+    const westX = rect.min.x * cellSize;
+    expect(hitWallAt({ x: westX, y: 2 * cellSize }, rect, cellSize, tolerance)).toBe('west');
+    expect(hitWallAt({ x: westX - tolerance, y: 2 * cellSize }, rect, cellSize, tolerance)).toBe(
+      'west',
+    );
+  });
+
   it('ignores a wall-aligned coordinate outside that wall’s span', () => {
     const eastX = (rect.max.x + 1) * cellSize;
     expect(hitWallAt({ x: eastX, y: 0 }, rect, cellSize, tolerance)).toBeNull();
@@ -100,6 +109,10 @@ describe('edgeValue', () => {
   it('reads the min y for the north edge and the max y for the south edge', () => {
     expect(edgeValue(rect, 'north')).toBe(1);
     expect(edgeValue(rect, 'south')).toBe(3);
+  });
+
+  it('reads the min x for the west edge', () => {
+    expect(edgeValue(rect, 'west')).toBe(2);
   });
 });
 

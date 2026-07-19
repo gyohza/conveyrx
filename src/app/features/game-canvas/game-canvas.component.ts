@@ -124,14 +124,9 @@ export class GameCanvasComponent {
         if (this.onboarding.canSubscribe()) this.engine.toggleSubscribe();
       },
       onSubscriberEdgeDrag: (edge, direction) => {
-        if (edge === 'east') {
-          if (direction < 0) return; // no "un-reveal a column" gesture is defined
-          const column = this.engine.nextRevealableColumn();
-          if (column) this.engine.revealSubscriberColumn(column);
-          return;
-        }
         this.engine.growSubscriberBox(edge, direction);
       },
+      canGrowSubscriberEdge: (edge) => this.engine.isEdgeGrowable(edge),
       isSubscriberRegion: (pos) => this.engine.isSubscriberRegion(pos),
       isClickable: (pos) => this.isClickable(pos),
       isInteractionAllowed: (pos) => this.onboarding.isMapInteractionAllowed(pos),

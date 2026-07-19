@@ -1,7 +1,7 @@
 import { findEntityAt, inBounds } from './grid';
 import type { ConveyorEntity } from './entities';
 import type { SimState } from './state';
-import { translate } from './types';
+import { oppositeDirection, translate } from './types';
 import type { Direction, GridPos, GridRect } from './types';
 
 export type BaseEdge = 'north' | 'south' | 'east' | 'west';
@@ -32,6 +32,16 @@ export function findBaseEntryConveyor(state: SimState): ConveyorEntity | undefin
   );
 }
 
+/**
+ * The wall the pipe enters through — permanently off-limits for Subscriber growth, regardless of
+ * any committed growth direction. Derived fresh from the entry conveyor each time rather than
+ * cached, since the conveyor is the single source of truth and never moves once placed.
+ */
+export function blockedEntryEdge(state: SimState): BaseEdge | null {
+  const entry = findBaseEntryConveyor(state);
+  return entry ? oppositeDirection(entry.direction) : null;
+}
+
 const EDGE_AXIS: Record<BaseEdge, 'x' | 'y'> = {
   north: 'y',
   south: 'y',
@@ -45,6 +55,16 @@ const EDGE_IS_MAX: Record<BaseEdge, boolean> = {
   south: true,
   east: true,
 };
+
+/** Which axis a given wall moves along when dragged. */
+export function edgeAxis(edge: BaseEdge): 'x' | 'y' {
+  return EDGE_AXIS[edge];
+}
+
+/** True for the two walls anchored to `rect.max` (south/east); false for `rect.min` (north/west). */
+export function edgeIsMax(edge: BaseEdge): boolean {
+  return EDGE_IS_MAX[edge];
+}
 
 function otherAxisRange(rect: GridRect, edge: BaseEdge): [number, number] {
   return EDGE_AXIS[edge] === 'x' ? [rect.min.y, rect.max.y] : [rect.min.x, rect.max.x];

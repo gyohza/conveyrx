@@ -27,6 +27,17 @@ export function translate(pos: GridPos, direction: Direction): GridPos {
   return { x: pos.x + offset.x, y: pos.y + offset.y };
 }
 
+const OPPOSITE: Record<Direction, Direction> = {
+  north: 'south',
+  south: 'north',
+  east: 'west',
+  west: 'east',
+};
+
+export function oppositeDirection(direction: Direction): Direction {
+  return OPPOSITE[direction];
+}
+
 const RADIANS: Record<Direction, number> = {
   east: 0,
   south: Math.PI / 2,
