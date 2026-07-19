@@ -168,6 +168,36 @@ describe('SimEngineService', () => {
       expect(engine.state().economy.cash).toBe(cashAfterConveyor - RECIPES.crystallize.cost);
       expect(emitted).toEqual([]); // no packet was riding it, so nothing to despawn
     });
+
+    it('announces a subscription-changed notification when placing an operator auto-unsubscribes an active stream', () => {
+      const engine = TestBed.inject(SimEngineService);
+      engine.state().economy.cash = 200;
+      const minePos = STAGE1_MINES[0].position;
+      engine.place({ type: 'source', kind: 'from' }, minePos);
+      // Directly east of the mine, so the source's output feeds it — a genuinely powered pipe.
+      engine.place(CONVEYOR_EAST, { x: minePos.x + 1, y: minePos.y });
+      engine.toggleSubscribe(); // subscribe
+      const subscriptionChanges: unknown[] = [];
+      engine.sourceSubscriptionChanged.subscribe((change) => subscriptionChanges.push(change));
+
+      const result = engine.place(MAP, { x: minePos.x + 1, y: minePos.y });
+
+      expect(result.ok).toBe(true);
+      expect(engine.state().subscribed).toBe(false);
+      expect(subscriptionChanges).toEqual([{ subscribed: false }]);
+    });
+
+    it('does not announce a subscription-changed notification when placing an operator with no active subscription', () => {
+      const engine = TestBed.inject(SimEngineService);
+      engine.state().economy.cash = 100;
+      engine.place(CONVEYOR_EAST, { x: 3, y: 1 });
+      const subscriptionChanges: unknown[] = [];
+      engine.sourceSubscriptionChanged.subscribe((change) => subscriptionChanges.push(change));
+
+      engine.place(MAP, { x: 3, y: 1 });
+
+      expect(subscriptionChanges).toEqual([]);
+    });
   });
 
   describe('reconfigureMachine', () => {
