@@ -27,7 +27,7 @@ export const takeHandler: MachineHandler = {
     if (finished !== undefined) {
       const { outSide } = machinePorts(state, machine.position);
       const target = outSide ? translate(machine.position, outSide) : null;
-      if (target && tryDeliverTo(state, target, finished, events)) {
+      if (target && tryDeliverTo(state, target, finished, events, machine.position)) {
         tryTakeFromPort(outputPort);
       }
     }

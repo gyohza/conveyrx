@@ -1,18 +1,27 @@
-import { isInsideBase } from './base';
+import { findBaseEntryConveyor, isInsideBase } from './base';
 import { findEntityAt } from './grid';
 import type { SimEvent } from './events';
 import { tryPushToPort } from './port';
 import type { SimState } from './state';
 import type { GridPos, PacketId } from './types';
 
-/** Returning false is the whole backpressure model: the packet simply stays put until the target can accept it. */
+/**
+ * Returning false is the whole backpressure model: the packet simply stays put until the target
+ * can accept it.  `fromPos` identifies the grid cell that owns the packet being delivered — only
+ * the base's designated entry conveyor may deliver directly into the base rect.
+ */
 export function tryDeliverTo(
   state: SimState,
   targetPos: GridPos,
   packetId: PacketId,
   events: SimEvent[],
+  fromPos?: GridPos,
 ): boolean {
   if (isInsideBase(state.base, targetPos)) {
+    const entry = findBaseEntryConveyor(state);
+    if (!entry || !fromPos || entry.position.x !== fromPos.x || entry.position.y !== fromPos.y) {
+      return false;
+    }
     const sink = Object.values(state.sinks)[0];
     if (!sink || !tryPushToPort(sink.input, packetId)) return false;
     events.push({ type: 'packetMoved', packetId, position: sink.position });

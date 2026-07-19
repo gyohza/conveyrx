@@ -16,7 +16,8 @@ export function stepSource(state: SimState, source: SourceEntity): SimEvent[] {
     const { outSide } = machinePorts(state, source.position);
     if (outSide) {
       const target = translate(source.position, outSide);
-      if (tryDeliverTo(state, target, waiting, events)) tryTakeFromPort(source.output);
+      if (tryDeliverTo(state, target, waiting, events, source.position))
+        tryTakeFromPort(source.output);
     }
   }
 
