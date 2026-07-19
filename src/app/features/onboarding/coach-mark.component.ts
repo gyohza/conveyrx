@@ -1,8 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { computeBubblePlacement } from './coach-mark-placement';
-import { computeSpotlightLayout } from './coach-mark-spotlight';
+import { buildSpotlightMaskPath, computeSpotlightHoles } from './coach-mark-spotlight';
 import { renderMiniMarkdown } from './mini-markdown';
-import type { MilestoneAnchor } from '@app/content/milestones';
+import type { MilestoneDef, SingleMilestoneAnchor } from '@app/content/milestones';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { OnboardingService } from '@app/core/services/onboarding.service';
 
@@ -51,23 +51,23 @@ import { OnboardingService } from '@app/core/services/onboarding.service';
           </div>
         </div>
       } @else {
-        @if (milestone.spotlight !== false && spotlight().hole; as hole) {
-          @for (band of spotlight().bands; track $index) {
+        @if (milestone.spotlight !== false && spotlightHoles().length > 0) {
+          <svg
+            class="pointer-events-none fixed inset-0 z-30"
+            [attr.width]="viewportSize().width"
+            [attr.height]="viewportSize().height"
+          >
+            <path [attr.d]="spotlightPath()" fill="black" fill-opacity="0.7" fill-rule="evenodd" />
+          </svg>
+          @for (hole of spotlightHoles(); track $index) {
             <div
-              class="pointer-events-auto fixed z-30 bg-black/70"
-              [style.top.px]="band.top"
-              [style.left.px]="band.left"
-              [style.width.px]="band.width"
-              [style.height.px]="band.height"
+              class="pointer-events-none fixed z-30 rounded-md ring-2 ring-sky-400"
+              [style.top.px]="hole.top"
+              [style.left.px]="hole.left"
+              [style.width.px]="hole.width"
+              [style.height.px]="hole.height"
             ></div>
           }
-          <div
-            class="pointer-events-none fixed z-30 rounded-md ring-2 ring-sky-400"
-            [style.top.px]="hole.top"
-            [style.left.px]="hole.left"
-            [style.width.px]="hole.width"
-            [style.height.px]="hole.height"
-          ></div>
         }
         <div
           class="pointer-events-auto fixed z-40 w-80 max-w-[calc(100vw-16px)] rounded-xl border border-sky-800/60 bg-slate-900/95 p-3 shadow-xl backdrop-blur-sm"
@@ -124,28 +124,41 @@ export class CoachMarkComponent {
   protected readonly visibleMilestone = computed(() => {
     const milestone = this.onboarding.active();
     if (!milestone) return null;
-    const kind = milestone.anchor.kind;
-    if ((kind === 'grid' || kind === 'gridRect') && !this.viewport.ready()) return null;
+    const needsViewport = this.anchorsOf(milestone).some(
+      (a) => a.kind === 'grid' || a.kind === 'gridRect',
+    );
+    if (needsViewport && !this.viewport.ready()) return null;
     return milestone;
   });
 
-  private readonly anchorRect = computed(() => {
+  /** One resolved rect per anchor, in the same order — `null` entries mark anchors that can't be resolved yet. */
+  private readonly anchorRects = computed(() => {
     this.viewportTick();
     const milestone = this.visibleMilestone();
-    return milestone ? this.resolveAnchor(milestone.anchor) : null;
+    if (!milestone) return [];
+    return this.anchorsOf(milestone).map((a) => this.resolveAnchor(a));
   });
 
-  private readonly viewportSize = computed(() => {
+  /** The bubble tooltip positions itself against the first anchor that actually resolves. */
+  private readonly primaryAnchorRect = computed(
+    () => this.anchorRects().find((rect) => rect !== null) ?? null,
+  );
+
+  protected readonly viewportSize = computed(() => {
     this.viewportTick();
     return { width: window.innerWidth, height: window.innerHeight };
   });
 
   protected readonly placement = computed(() =>
-    computeBubblePlacement(this.anchorRect(), this.viewportSize()),
+    computeBubblePlacement(this.primaryAnchorRect(), this.viewportSize()),
   );
 
-  protected readonly spotlight = computed(() =>
-    computeSpotlightLayout(this.anchorRect(), this.viewportSize()),
+  protected readonly spotlightHoles = computed(() =>
+    computeSpotlightHoles(this.anchorRects(), this.viewportSize()),
+  );
+
+  protected readonly spotlightPath = computed(() =>
+    buildSpotlightMaskPath(this.spotlightHoles(), this.viewportSize()),
   );
 
   protected readonly arrowBorderClasses = computed(() =>
@@ -154,8 +167,13 @@ export class CoachMarkComponent {
       : 'border-b border-r border-sky-800/60',
   );
 
-  private resolveAnchor(anchor: MilestoneAnchor): DOMRect | null {
-    if (anchor.kind === 'none') return null;
+  private anchorsOf(milestone: MilestoneDef): readonly SingleMilestoneAnchor[] {
+    const anchor = milestone.anchor;
+    if (anchor.kind === 'none') return [];
+    return anchor.kind === 'multi' ? anchor.anchors : [anchor];
+  }
+
+  private resolveAnchor(anchor: SingleMilestoneAnchor): DOMRect | null {
     if (anchor.kind === 'dom') {
       return document.querySelector(anchor.selector)?.getBoundingClientRect() ?? null;
     }

@@ -3,11 +3,15 @@ import {
   MILESTONES,
   SETUP_HALLMARK_ID,
   groupContaining,
-  hasDrainingExhaustedSource,
+  hasFullyDrainedSource,
   isGroupHallmark,
   isMilestoneComplete,
 } from '@app/content/milestones';
-import type { MilestoneContext, MilestoneDef } from '@app/content/milestones';
+import type {
+  MilestoneContext,
+  MilestoneDef,
+  SingleMilestoneAnchor,
+} from '@app/content/milestones';
 import { isInsideBase } from '@sim/core/base';
 import { isSourceConnectedToBase } from '@sim/core/routing';
 import type { GridPos } from '@sim/core/types';
@@ -63,7 +67,7 @@ export class OnboardingService {
 
   constructor() {
     effect(() => {
-      if (hasDrainingExhaustedSource(this.engine.state())) this.hasLeaked.set(true);
+      if (hasFullyDrainedSource(this.engine.state())) this.hasLeaked.set(true);
     });
     this.engine.sourceSubscriptionChanged.subscribe(({ subscribed }) => {
       if (!subscribed) this.hasUnsubscribedOnce.set(true);
@@ -92,7 +96,7 @@ export class OnboardingService {
   }
 
   /**
-   * A spotlighted milestone darkens everything outside its anchor, so the map must reject
+   * A spotlighted milestone darkens everything outside its anchor(s), so the map must reject
    * hover/click there too — otherwise the game's own cursor highlight visibly reacts to a cell the
    * player can't actually act on. `{ spotlight: false }` milestones (e.g. wiring pipes across the
    * whole grid) opt out entirely and always allow interaction.
@@ -102,12 +106,18 @@ export class OnboardingService {
     if (!milestone || milestone.spotlight === false || milestone.anchor.kind === 'none') {
       return true;
     }
-    if (milestone.anchor.kind === 'dom') return false;
-    if (milestone.anchor.kind === 'gridRect') {
-      const rect = milestone.anchor.rect(this.context());
+    const anchors =
+      milestone.anchor.kind === 'multi' ? milestone.anchor.anchors : [milestone.anchor];
+    return anchors.some((anchor) => this.matchesAnchor(anchor, pos));
+  }
+
+  private matchesAnchor(anchor: SingleMilestoneAnchor, pos: GridPos): boolean {
+    if (anchor.kind === 'dom') return false;
+    if (anchor.kind === 'gridRect') {
+      const rect = anchor.rect(this.context());
       return rect !== null && isInsideBase(rect, pos);
     }
-    const target = milestone.anchor.pos(this.context());
+    const target = anchor.pos(this.context());
     return target !== null && target.x === pos.x && target.y === pos.y;
   }
 

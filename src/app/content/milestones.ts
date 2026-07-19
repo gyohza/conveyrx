@@ -5,6 +5,7 @@ import type { SimState } from '@sim/core/state';
 import { danglingConveyorTarget } from '@sim/core/subscriber';
 import type { GridPos, GridRect } from '@sim/core/types';
 import { everAffordable } from '@sim/content/economy';
+import { STAGE1_SINK_POS } from '@sim/content/stage1-layout';
 import type { ToolId } from '../core/services/build-tool.service';
 
 export interface MilestoneContext {
@@ -14,11 +15,16 @@ export interface MilestoneContext {
   hasUnsubscribedOnce: boolean;
 }
 
-export type MilestoneAnchor =
+export type SingleMilestoneAnchor =
   | { kind: 'dom'; selector: string }
   | { kind: 'grid'; pos: (ctx: MilestoneContext) => GridPos | null }
-  | { kind: 'gridRect'; rect: (ctx: MilestoneContext) => GridRect | null }
-  | { kind: 'none' };
+  | { kind: 'gridRect'; rect: (ctx: MilestoneContext) => GridRect | null };
+
+export type MilestoneAnchor =
+  | SingleMilestoneAnchor
+  | { kind: 'none' }
+  /** Highlights several regions at once — e.g. the toolbar button *and* its drop target for a drag gesture that spans both. The coach-mark bubble positions itself against `anchors[0]`. */
+  | { kind: 'multi'; anchors: readonly SingleMilestoneAnchor[] };
 
 export interface MilestoneDef {
   id: string;
@@ -52,16 +58,42 @@ export interface MilestoneDef {
   link?: { label: string; url: string };
 }
 
-function domAnchor(selector: string): MilestoneAnchor {
+function domAnchor(selector: string): SingleMilestoneAnchor {
   return { kind: 'dom', selector };
 }
 
-function mineAnchor(): MilestoneAnchor {
+function mineAnchor(): SingleMilestoneAnchor {
   return { kind: 'grid', pos: ({ state }) => state.mines[0]?.position ?? null };
 }
 
-function sourceAnchor(): MilestoneAnchor {
+function sourceAnchor(): SingleMilestoneAnchor {
   return { kind: 'grid', pos: ({ state }) => Object.values(state.sources)[0]?.position ?? null };
+}
+
+/**
+ * The straight run of cells from the source to the sink — the sink itself doesn't exist as an
+ * entity yet at this point in the setup arc (it's only created once the Subscriber is placed), so
+ * this reads the sink's fixed map position directly rather than `state.sinks`, same as `mineAnchor`
+ * already reads `state.mines` instead of a placed entity. Highlights the whole path as one strip
+ * rather than just the endpoints, so the player sees exactly how far and which way to drag —
+ * without needing to already know what a "Subscriber" is.
+ */
+function layPipePathAnchor(): SingleMilestoneAnchor {
+  return {
+    kind: 'gridRect',
+    rect: ({ state }) => {
+      const source = Object.values(state.sources)[0];
+      if (!source) return null;
+      const minX = Math.min(source.position.x, STAGE1_SINK_POS.x);
+      const maxX = Math.max(source.position.x, STAGE1_SINK_POS.x);
+      return { min: { x: minX, y: source.position.y }, max: { x: maxX, y: source.position.y } };
+    },
+  };
+}
+
+/** Highlights the toolbar button a drag starts from together with the map cell it must land on. */
+function multiAnchor(...anchors: readonly SingleMilestoneAnchor[]): MilestoneAnchor {
+  return { kind: 'multi', anchors };
 }
 
 function subscriberAnchor(): MilestoneAnchor {
@@ -86,10 +118,16 @@ export function isSourceConnectedToSubscriber(state: SimState): boolean {
   return isSourceConnectedToBase(state, source);
 }
 
-export function hasDrainingExhaustedSource(state: SimState): boolean {
+/**
+ * True only once a source has stopped producing AND every packet it already emitted has finished
+ * its trip through the subscriber — not the instant the source runs dry, since packets still in
+ * flight will keep landing sales right up until they arrive.
+ */
+export function hasFullyDrainedSource(state: SimState): boolean {
   return (
     state.subscribed &&
-    Object.values(state.sources).some((source) => source.cursor >= source.sequence.length)
+    Object.values(state.sources).some((source) => source.cursor >= source.sequence.length) &&
+    Object.keys(state.packets).length === 0
   );
 }
 
@@ -102,26 +140,17 @@ export const MILESTONES: readonly MilestoneDef[] = [
     anchor: { kind: 'none' },
   },
   {
-    id: 'select-source-tool',
-    title: 'Pick your source',
-    body: 'Select of — it starts a stream from values you pick yourself.',
-    isTriggered: () => true,
-    anchor: domAnchor('[data-coachmark="tool-of"]'),
-    autoCompleteWhen: ({ tool }) => tool === 'of',
-    ephemeral: true,
-  },
-  {
     id: 'place-source',
-    title: 'Land it on a source',
-    body: 'Click the marked mine to build your source there.',
+    title: 'Place your source',
+    body: 'Drag `of()` from the Creation section onto the marked mine to build your source there.',
     isTriggered: () => true,
-    anchor: mineAnchor(),
+    anchor: multiAnchor(domAnchor('[data-coachmark="tool-of"]'), mineAnchor()),
     autoCompleteWhen: ({ state }) => Object.keys(state.sources).length > 0,
   },
   {
     id: 'configure-source',
     title: 'Pick its values',
-    body: 'Click the yield tiles next to your source to pick its values, in order — this is what of will emit.',
+    body: 'Click the yield tiles next to your source to pick its values, in order — this is what `of()` will emit.',
     isTriggered: () => true,
     anchor: sourceAnchor(),
     autoCompleteWhen: ({ state }) =>
@@ -130,11 +159,10 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'lay-pipe',
     title: 'Lay some pipe',
-    body: 'Drag from your source to lay pipe, one cell at a time, toward the Subscriber.',
+    body: 'Drag from your source, one cell at a time, to lay pipe along the highlighted path.',
     isTriggered: () => true,
-    anchor: sourceAnchor(),
+    anchor: layPipePathAnchor(),
     autoCompleteWhen: ({ state }) => Object.keys(state.conveyors).length > 0,
-    spotlight: false,
   },
   {
     id: 'place-subscriber',
@@ -165,7 +193,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'source-subscribed',
     title: 'Subscribe it',
-    body: 'Click "sub" to .subscribe() — nothing flows until you do.',
+    body: 'Click "sub" to `.subscribe()` — nothing flows until you do.',
     isTriggered: () => true,
     anchor: entryConveyorAnchor(),
     autoCompleteWhen: ({ state }) => state.subscribed,
@@ -189,22 +217,22 @@ export const MILESTONES: readonly MilestoneDef[] = [
     id: 'source-exhausted',
     title: 'Batch complete',
     body: "Your source just emitted its last item — but it's still subscribed, and upkeep never stops. Watch the balance.",
-    isTriggered: ({ state }) => hasDrainingExhaustedSource(state),
+    isTriggered: ({ state }) => hasFullyDrainedSource(state),
     anchor: cashReadoutAnchor,
   },
   {
     id: 'force-unsubscribe',
     title: 'Unsubscribe it',
     body: 'Click "unsub" to unsubscribe and stop the drain.',
-    isTriggered: ({ state }) => hasDrainingExhaustedSource(state),
+    isTriggered: ({ state }) => hasFullyDrainedSource(state),
     anchor: entryConveyorAnchor(),
     autoCompleteWhen: ({ state, hasLeakedBefore }) =>
-      hasLeakedBefore && !hasDrainingExhaustedSource(state),
+      hasLeakedBefore && !hasFullyDrainedSource(state),
   },
   {
     id: 'unsubscribe-hallmark',
     title: 'Nicely done — you just unsubscribed',
-    body: 'Calling **unsubscribe()** tears down a subscription and frees whatever it was holding onto — skipping it is exactly how memory leaks happen in real apps. You can subscribe to the same source again any time; it replays the same sequence from the start.',
+    body: 'Calling `unsubscribe()` tears down a subscription and frees whatever it was holding onto — skipping it is exactly how memory leaks happen in real apps. You can subscribe to the same source again any time; it replays the same sequence from the start.',
     isTriggered: ({ hasUnsubscribedOnce }) => hasUnsubscribedOnce,
     anchor: { kind: 'none' },
     link: { label: 'Why unsubscribing matters', url: 'https://rxjs.dev/guide/subscription' },
@@ -212,50 +240,39 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'map-unlocked',
     title: 'Try an operator',
-    body: 'You can afford map now — select it to transform packets mid-flight.',
+    body: 'You can afford `map()` now — drag it from Operators onto an existing pipe to slot it in.',
     isTriggered: ({ state }) =>
       everAffordable(state.economy.peakCash, buildCost({ type: 'machine', kind: 'map' })),
-    anchor: domAnchor('[data-coachmark="tool-map"]'),
-    autoCompleteWhen: ({ tool }) => tool === 'map',
-    ephemeral: true,
-  },
-  {
-    id: 'map-placed-on-pipe',
-    title: 'Drop it on a pipe',
-    body: 'Place map directly onto an existing pipe — it slots in without breaking the connection.',
-    isTriggered: ({ tool }) => tool === 'map',
-    anchor: sourceAnchor(),
+    anchor: multiAnchor(domAnchor('[data-coachmark="tool-map"]'), sourceAnchor()),
     autoCompleteWhen: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'map'),
-    spotlight: false,
   },
   {
     id: 'operator-hallmark',
     title: 'Your first operator',
-    body: '**map** is your first RxJS operator — code that sits between a source and a subscriber, transforming each value as it passes through. Every operator you unlock works the same way: drop it onto a pipe, and it runs on every packet that flows past.',
+    body: '`map()` is your first RxJS operator — code that sits between a source and a subscriber, transforming each value as it passes through. Every operator you unlock works the same way: drop it onto a pipe, and it runs on every packet that flows past.',
     isTriggered: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'map'),
     anchor: { kind: 'none' },
   },
   {
     id: 'filter-unlocked',
     title: 'Another operator',
-    body: "You can afford filter now — select it to drop packets that don't match.",
+    body: "You can afford `filter()` now — drag it from Operators onto an existing pipe to drop packets that don't match.",
     isTriggered: ({ state }) =>
       everAffordable(state.economy.peakCash, buildCost({ type: 'machine', kind: 'filter' })),
-    anchor: domAnchor('[data-coachmark="tool-filter"]'),
-    autoCompleteWhen: ({ tool }) => tool === 'filter',
-    ephemeral: true,
+    anchor: multiAnchor(domAnchor('[data-coachmark="tool-filter"]'), sourceAnchor()),
+    autoCompleteWhen: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'filter'),
   },
   {
     id: 'filter-placed',
     title: 'Filter it out',
-    body: "filter drops anything that doesn't match, instead of letting it flow through.",
+    body: "`filter()` drops anything that doesn't match, instead of letting it flow through.",
     isTriggered: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'filter'),
     anchor: domAnchor('[data-coachmark="tool-filter"]'),
   },
   {
     id: 'take-unlocked',
     title: 'Auto-complete',
-    body: 'take unsubscribes itself after N items — cleanup with no manual .unsubscribe().',
+    body: '`take()` unsubscribes itself after N items — cleanup with no manual `.unsubscribe()`.',
     isTriggered: ({ state }) =>
       everAffordable(state.economy.peakCash, buildCost({ type: 'machine', kind: 'take' })),
     anchor: domAnchor('[data-coachmark="tool-take"]'),
@@ -270,7 +287,6 @@ export const MILESTONES: readonly MilestoneDef[] = [
  * transient UI state, not saved game state) no longer holds.
  */
 export const SETUP_GROUP = [
-  'select-source-tool',
   'place-source',
   'configure-source',
   'lay-pipe',
@@ -283,15 +299,9 @@ export const SETUP_GROUP = [
 /** The sim clock stays frozen (see `SimClockService`) until this milestone is fully complete. */
 export const SETUP_HALLMARK_ID = SETUP_GROUP[SETUP_GROUP.length - 1];
 
-export const MAP_INTRO_GROUP = ['map-unlocked', 'map-placed-on-pipe'] as const;
-
 export const FILTER_INTRO_GROUP = ['filter-unlocked', 'filter-placed'] as const;
 
-export const MILESTONE_GROUPS: readonly (readonly string[])[] = [
-  SETUP_GROUP,
-  MAP_INTRO_GROUP,
-  FILTER_INTRO_GROUP,
-];
+export const MILESTONE_GROUPS: readonly (readonly string[])[] = [SETUP_GROUP, FILTER_INTRO_GROUP];
 
 export function groupContaining(id: string): readonly string[] | null {
   return MILESTONE_GROUPS.find((group) => group.includes(id)) ?? null;

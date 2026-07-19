@@ -7,38 +7,38 @@ export interface SpotlightHole {
   height: number;
 }
 
-export interface SpotlightBand {
-  top: number;
-  left: number;
-  width: number;
-  height: number;
-}
-
-export interface SpotlightLayout {
-  hole: SpotlightHole | null;
-  bands: readonly SpotlightBand[];
-}
-
 const PADDING = 8;
 
-export function computeSpotlightLayout(
-  anchorRect: DOMRect | null,
+/** One padded hole per resolved anchor rect — unresolved (`null`) anchors are dropped, not zeroed. */
+export function computeSpotlightHoles(
+  anchorRects: readonly (DOMRect | null)[],
   viewport: Viewport,
-): SpotlightLayout {
-  if (!anchorRect) return { hole: null, bands: [] };
+): SpotlightHole[] {
+  return anchorRects
+    .filter((rect): rect is DOMRect => rect !== null)
+    .map((rect) => pad(rect, viewport));
+}
 
-  const left = Math.max(0, anchorRect.left - PADDING);
-  const top = Math.max(0, anchorRect.top - PADDING);
-  const right = Math.min(viewport.width, anchorRect.right + PADDING);
-  const bottom = Math.min(viewport.height, anchorRect.bottom + PADDING);
-  const hole: SpotlightHole = { top, left, width: right - left, height: bottom - top };
+function pad(rect: DOMRect, viewport: Viewport): SpotlightHole {
+  const left = Math.max(0, rect.left - PADDING);
+  const top = Math.max(0, rect.top - PADDING);
+  const right = Math.min(viewport.width, rect.right + PADDING);
+  const bottom = Math.min(viewport.height, rect.bottom + PADDING);
+  return { top, left, width: right - left, height: bottom - top };
+}
 
-  const bands: SpotlightBand[] = [
-    { top: 0, left: 0, width: viewport.width, height: hole.top },
-    { top: hole.top, left: 0, width: hole.left, height: hole.height },
-    { top: hole.top, left: right, width: Math.max(0, viewport.width - right), height: hole.height },
-    { top: bottom, left: 0, width: viewport.width, height: Math.max(0, viewport.height - bottom) },
-  ];
-
-  return { hole, bands };
+/**
+ * An SVG path covering the whole viewport with one rectangular subpath per hole cut out of it —
+ * rendered with `fill-rule="evenodd"`, this darkens everything except the holes, however many
+ * there are, without the band-tiling that only works for a single hole.
+ */
+export function buildSpotlightMaskPath(
+  holes: readonly SpotlightHole[],
+  viewport: Viewport,
+): string {
+  const outer = `M0,0 H${viewport.width} V${viewport.height} H0 Z`;
+  const cutouts = holes.map(
+    (h) => `M${h.left},${h.top} H${h.left + h.width} V${h.top + h.height} H${h.left} Z`,
+  );
+  return [outer, ...cutouts].join(' ');
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildCost } from '@sim/core/editing';
-import { emptyState } from '@sim/testing/state-builder';
+import { STAGE1_SINK_POS } from '@sim/content/stage1-layout';
+import { addMachine, addSource, emptyState } from '@sim/testing/state-builder';
 import type { MilestoneContext } from './milestones';
 import { FILTER_INTRO_GROUP, MILESTONES, groupContaining, isGroupHallmark } from './milestones';
 
@@ -32,11 +33,13 @@ describe('operator unlock milestones', () => {
 
     expect(filterUnlocked.isTriggered(contextWith(0, filterCost))).toBe(true);
     expect(filterUnlocked.isTriggered(contextWith(filterCost, 0))).toBe(false);
-    expect(filterUnlocked.ephemeral).toBe(true);
+
+    const state = emptyState();
+    addMachine(state, 'filter', { x: 0, y: 0 });
     expect(
       filterUnlocked.autoCompleteWhen?.({
-        state: emptyState(),
-        tool: 'filter',
+        state,
+        tool: null,
         hasLeakedBefore: false,
         hasUnsubscribedOnce: false,
       }),
@@ -45,6 +48,46 @@ describe('operator unlock milestones', () => {
     expect(FILTER_INTRO_GROUP).toEqual(['filter-unlocked', 'filter-placed']);
     expect(groupContaining('filter-unlocked')).toEqual(FILTER_INTRO_GROUP);
     expect(isGroupHallmark('filter-placed')).toBe(true);
+  });
+});
+
+describe('lay-pipe', () => {
+  it("never mentions the Subscriber by name — the player hasn't been introduced to it yet", () => {
+    const layPipe = findMilestone('lay-pipe');
+
+    expect(layPipe.body.toLowerCase()).not.toContain('subscriber');
+  });
+
+  it('highlights the straight run of cells between the source and the sink, not just an endpoint', () => {
+    const layPipe = findMilestone('lay-pipe');
+    const state = emptyState();
+    const source = addSource(state, { x: STAGE1_SINK_POS.x - 3, y: STAGE1_SINK_POS.y });
+    const ctx: MilestoneContext = {
+      state,
+      tool: null,
+      hasLeakedBefore: false,
+      hasUnsubscribedOnce: false,
+    };
+
+    expect(layPipe.anchor.kind).toBe('gridRect');
+    if (layPipe.anchor.kind !== 'gridRect') return;
+    expect(layPipe.anchor.rect(ctx)).toEqual({
+      min: { x: source.position.x, y: source.position.y },
+      max: { x: STAGE1_SINK_POS.x, y: STAGE1_SINK_POS.y },
+    });
+  });
+
+  it('resolves no rect before a source exists', () => {
+    const layPipe = findMilestone('lay-pipe');
+    const ctx: MilestoneContext = {
+      state: emptyState(),
+      tool: null,
+      hasLeakedBefore: false,
+      hasUnsubscribedOnce: false,
+    };
+
+    if (layPipe.anchor.kind !== 'gridRect') throw new Error('expected a gridRect anchor');
+    expect(layPipe.anchor.rect(ctx)).toBeNull();
   });
 });
 
@@ -62,7 +105,7 @@ describe('milestone groups', () => {
   });
 
   it('only the last id in a group is its hallmark', () => {
-    const group = groupContaining('select-source-tool');
+    const group = groupContaining('place-source');
     expect(group).not.toBeNull();
 
     for (const id of group!.slice(0, -1)) {

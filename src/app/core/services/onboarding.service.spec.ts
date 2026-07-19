@@ -87,28 +87,12 @@ describe('OnboardingService', () => {
     expect(onboarding.active()?.id).toBe('welcome');
   });
 
-  it('does not skip "pick your source" just because the player tried a different tool first', () => {
-    const onboarding = TestBed.inject(OnboardingService);
-    const tools = TestBed.inject(BuildToolService);
-    onboarding.dismiss('welcome');
-
-    tools.select('erase');
-    TestBed.flushEffects();
-
-    expect(onboarding.active()?.id).toBe('select-source-tool');
-  });
-
   it('walks the full scripted setup arc in order, with no manual dismiss for action steps', () => {
     const onboarding = TestBed.inject(OnboardingService);
-    const tools = TestBed.inject(BuildToolService);
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 70;
 
     onboarding.dismiss('welcome');
-    expect(onboarding.active()?.id).toBe('select-source-tool');
-
-    tools.select('of');
-    TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('place-source');
 
     engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
@@ -222,6 +206,27 @@ describe('OnboardingService', () => {
     expect(onboarding.active()?.id).not.toBe('force-unsubscribe');
   });
 
+  it('withholds source-exhausted until the last in-flight packet reaches the subscriber', () => {
+    runUpToSubscribing();
+    subscribeSource();
+    const onboarding = TestBed.inject(OnboardingService);
+    const engine = TestBed.inject(SimEngineService);
+    onboarding.dismiss('flowing');
+
+    const sourceId = Object.values(engine.state().sources)[0].id;
+    engine.state().sources[sourceId].cursor = engine.state().sources[sourceId].sequence.length;
+    const packetId = engine.state().nextPacketId++;
+    engine.state().packets[packetId] = { id: packetId, material: 'carbon', bornTick: 0 };
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 0, y: 1 });
+    TestBed.flushEffects();
+    expect(onboarding.active()?.id).not.toBe('source-exhausted');
+
+    delete engine.state().packets[packetId];
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 0, y: 2 });
+    TestBed.flushEffects();
+    expect(onboarding.active()?.id).toBe('source-exhausted');
+  });
+
   it('congratulates the player the first time they ever unsubscribe', () => {
     runUpToSubscribing();
     subscribeSource();
@@ -285,7 +290,7 @@ describe('OnboardingService', () => {
     expect(onboarding.active()?.id).not.toBe('force-unsubscribe');
   });
 
-  it('proactively suggests map once it is affordable and nothing is subscribed, then forces it onto a pipe', () => {
+  it('completes map-unlocked once map is dragged straight onto a pipe', () => {
     runUpToSubscribing();
     subscribeSource();
     const onboarding = TestBed.inject(OnboardingService);
@@ -302,29 +307,23 @@ describe('OnboardingService', () => {
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('map-unlocked');
 
-    tools.select('map');
-    TestBed.flushEffects();
-    expect(onboarding.active()?.id).toBe('map-placed-on-pipe');
-
     engine.place({ type: 'machine', kind: 'map' }, { x: SOURCE_POS.x + 1, y: SOURCE_POS.y });
     TestBed.flushEffects();
 
-    expect(onboarding.active()?.id).not.toBe('map-placed-on-pipe');
-    expect(loadSeenIds().has('map-placed-on-pipe')).toBe(true);
+    expect(tools.tool()).toBeNull();
+    expect(onboarding.active()?.id).not.toBe('map-unlocked');
+    expect(loadSeenIds().has('map-unlocked')).toBe(true);
   });
 
   it('congratulates the player on placing their first operator', () => {
     runUpToSubscribing();
     subscribeSource();
     const onboarding = TestBed.inject(OnboardingService);
-    const tools = TestBed.inject(BuildToolService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
     engine.state().economy.cash = 500;
     engine.state().economy.peakCash = 500;
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 0, y: 2 });
-    TestBed.flushEffects();
-    tools.select('map');
     TestBed.flushEffects();
 
     engine.place({ type: 'machine', kind: 'map' }, { x: SOURCE_POS.x + 1, y: SOURCE_POS.y });
@@ -394,17 +393,19 @@ describe('OnboardingService', () => {
 
   it('does not persist a mid-group step, so a reload restarts the whole group from its first step', () => {
     const onboarding = TestBed.inject(OnboardingService);
-    const tools = TestBed.inject(BuildToolService);
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 70;
     onboarding.dismiss('welcome');
-    tools.select('of');
+    engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
+    engine.reconfigureSource(SOURCE_POS, ['carbon', 'carbon']);
     TestBed.flushEffects();
-    expect(onboarding.active()?.id).toBe('place-source');
-    expect(loadSeenIds().has('select-source-tool')).toBe(false);
+    expect(onboarding.active()?.id).toBe('lay-pipe');
+    expect(loadSeenIds().has('place-source')).toBe(false);
 
     TestBed.resetTestingModule();
     const onboardingAfterReload = TestBed.inject(OnboardingService);
 
-    expect(onboardingAfterReload.active()?.id).toBe('select-source-tool');
+    expect(onboardingAfterReload.active()?.id).toBe('place-source');
   });
 
   it("persists the whole group once its hallmark completes, so a later reload doesn't repeat it", () => {
@@ -419,7 +420,6 @@ describe('OnboardingService', () => {
     expect(onboardingAfterReload.active()?.id).toBe('flowing');
     expect(onboardingAfterReload.isSetupComplete()).toBe(true);
     for (const id of [
-      'select-source-tool',
       'place-source',
       'lay-pipe',
       'place-subscriber',
@@ -477,12 +477,9 @@ describe('OnboardingService', () => {
 
   it('refuses to let the source be subscribed until the Subscriber is placed and wired up', () => {
     const onboarding = TestBed.inject(OnboardingService);
-    const tools = TestBed.inject(BuildToolService);
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 70;
     onboarding.dismiss('welcome');
-    tools.select('of');
-    TestBed.flushEffects();
     engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
     TestBed.flushEffects();
 
@@ -506,21 +503,34 @@ describe('OnboardingService', () => {
 
   it("locks map interaction to the active milestone's grid anchor", () => {
     const onboarding = TestBed.inject(OnboardingService);
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 70;
     onboarding.dismiss('welcome');
-    const tools = TestBed.inject(BuildToolService);
-    tools.select('of');
+    engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
     TestBed.flushEffects();
-    expect(onboarding.active()?.id).toBe('place-source');
+    expect(onboarding.active()?.id).toBe('configure-source');
 
-    expect(onboarding.isMapInteractionAllowed(STAGE1_MINES[0].position)).toBe(true);
+    expect(onboarding.isMapInteractionAllowed(SOURCE_POS)).toBe(true);
     expect(onboarding.isMapInteractionAllowed({ x: 9, y: 9 })).toBe(false);
   });
 
   it('locks out the whole map for a milestone anchored to a DOM element instead of a grid cell', () => {
+    runUpToSubscribing();
+    subscribeSource();
     const onboarding = TestBed.inject(OnboardingService);
-    expect(onboarding.active()?.id).toBe('welcome');
-    onboarding.dismiss('welcome');
-    expect(onboarding.active()?.id).toBe('select-source-tool');
+    const engine = TestBed.inject(SimEngineService);
+    onboarding.dismiss('flowing');
+    engine.state().economy.cash = 500;
+    engine.state().economy.peakCash = 500;
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 0, y: 2 });
+    TestBed.flushEffects();
+    engine.place({ type: 'machine', kind: 'map' }, { x: SOURCE_POS.x + 1, y: SOURCE_POS.y });
+    TestBed.flushEffects();
+    onboarding.dismiss('operator-hallmark');
+
+    engine.place({ type: 'machine', kind: 'filter' }, { x: SOURCE_POS.x + 2, y: SOURCE_POS.y });
+    TestBed.flushEffects();
+    expect(onboarding.active()?.id).toBe('filter-placed');
 
     expect(onboarding.isMapInteractionAllowed({ x: 0, y: 0 })).toBe(false);
     expect(onboarding.isMapInteractionAllowed(STAGE1_MINES[0].position)).toBe(false);

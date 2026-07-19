@@ -34,6 +34,10 @@ describe('CoachMarkComponent', () => {
   });
 
   it('dismissing the active milestone advances to the next pending one', () => {
+    const viewport = TestBed.inject(GameViewportService);
+    viewport.register({
+      gridCellRect: () => new DOMRect(200, 300, 40, 40),
+    } as unknown as PixiGameApp);
     const fixture = TestBed.createComponent(CoachMarkComponent);
     fixture.detectChanges();
 
@@ -41,7 +45,7 @@ describe('CoachMarkComponent', () => {
     button.click();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Pick your source');
+    expect(fixture.nativeElement.textContent).toContain('Place your source');
   });
 
   it("positions itself and cuts a spotlight hole against the starting mine's on-screen rect", () => {
@@ -50,9 +54,6 @@ describe('CoachMarkComponent', () => {
     const rect = new DOMRect(200, 300, 40, 40);
     viewport.register({ gridCellRect: () => rect } as unknown as PixiGameApp);
     onboarding.dismiss('welcome');
-    const tools = TestBed.inject(BuildToolService);
-    tools.select('of');
-    TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('place-source');
     const fixture = TestBed.createComponent(CoachMarkComponent);
 
@@ -60,16 +61,19 @@ describe('CoachMarkComponent', () => {
 
     const bubble: HTMLElement = fixture.nativeElement.querySelector('[role="status"]');
     expect(parseFloat(bubble.style.top)).toBeGreaterThan(rect.bottom - 1);
-    const bands = fixture.nativeElement.querySelectorAll('.bg-black\\/70');
-    expect(bands.length).toBe(4);
+    // The toolbar button isn't mounted in this isolated test, so only the mine's hole resolves.
+    expect(fixture.nativeElement.querySelectorAll('.ring-sky-400').length).toBe(1);
+    expect(fixture.nativeElement.querySelector('svg path')).toBeTruthy();
+    // The mask svg is purely visual — it spans the full viewport, so without this it would swallow
+    // every click/drag on the canvas underneath, holes included, regardless of what the gating
+    // logic (`isMapInteractionAllowed`) permits.
+    const svg: SVGSVGElement = fixture.nativeElement.querySelector('svg');
+    expect(svg.classList.contains('pointer-events-none')).toBe(true);
   });
 
   it('renders nothing yet for a grid-anchored milestone until the Pixi viewport is ready', () => {
     const onboarding = TestBed.inject(OnboardingService);
     onboarding.dismiss('welcome');
-    const tools = TestBed.inject(BuildToolService);
-    tools.select('of');
-    TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('place-source');
     const fixture = TestBed.createComponent(CoachMarkComponent);
 
@@ -117,14 +121,14 @@ describe('CoachMarkComponent', () => {
       expect(onboarding.active()?.id).toBe('unsubscribe-hallmark');
     }
 
-    it('renders its markdown-formatted body as real elements, not literal asterisks', () => {
+    it('renders its markdown-formatted body as real elements, not literal backticks', () => {
       reachUnsubscribeHallmark();
       const fixture = TestBed.createComponent(CoachMarkComponent);
 
       fixture.detectChanges();
 
-      expect(fixture.nativeElement.querySelector('strong')?.textContent).toBe('unsubscribe()');
-      expect(fixture.nativeElement.textContent).not.toContain('**');
+      expect(fixture.nativeElement.querySelector('code')?.textContent).toBe('unsubscribe()');
+      expect(fixture.nativeElement.textContent).not.toContain('`');
     });
 
     it('renders its reference link', () => {
@@ -138,14 +142,20 @@ describe('CoachMarkComponent', () => {
     });
   });
 
-  it('renders no spotlight bands when the anchor cannot be resolved', () => {
+  it('renders no spotlight hole for the half of a multi-anchor milestone that cannot be resolved', () => {
     const onboarding = TestBed.inject(OnboardingService);
+    const viewport = TestBed.inject(GameViewportService);
+    viewport.register({
+      gridCellRect: () => new DOMRect(200, 300, 40, 40),
+    } as unknown as PixiGameApp);
     onboarding.dismiss('welcome');
     const fixture = TestBed.createComponent(CoachMarkComponent);
 
     expect(() => fixture.detectChanges()).not.toThrow();
-    expect(onboarding.active()?.id).toBe('select-source-tool');
-    expect(fixture.nativeElement.querySelectorAll('.bg-black\\/70').length).toBe(0);
+    expect(onboarding.active()?.id).toBe('place-source');
+    // The toolbar button isn't mounted in this isolated test, so its half of the anchor never
+    // resolves — only the mine's hole should render, not a broken/empty second one.
+    expect(fixture.nativeElement.querySelectorAll('.ring-sky-400').length).toBe(1);
     expect(fixture.nativeElement.querySelector('[role="status"]')).toBeTruthy();
   });
 
@@ -158,12 +168,16 @@ describe('CoachMarkComponent', () => {
 
   it('hides "Got it" for a scripted step that must be completed by acting, not by dismissing', () => {
     const onboarding = TestBed.inject(OnboardingService);
+    const viewport = TestBed.inject(GameViewportService);
+    viewport.register({
+      gridCellRect: () => new DOMRect(200, 300, 40, 40),
+    } as unknown as PixiGameApp);
     onboarding.dismiss('welcome');
     const fixture = TestBed.createComponent(CoachMarkComponent);
 
     fixture.detectChanges();
 
-    expect(onboarding.active()?.id).toBe('select-source-tool');
+    expect(onboarding.active()?.id).toBe('place-source');
     expect(fixture.nativeElement.querySelector('button')).toBeNull();
   });
 
