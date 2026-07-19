@@ -76,12 +76,14 @@ export class SimEngineService {
   place(request: BuildRequest, pos: GridPos): PlaceResult {
     const state = this.stateSignal();
     const before = structuredClone(state);
+    const wasSubscribed = state.subscribed;
     const result = place(state, request, pos);
     if (result.ok) {
       this.pushUndo(before);
       if (result.events && result.events.length > 0) this.events.next(result.events);
       this.publish(state);
       this.layoutChanged.next();
+      this.notifySubscriptionChange(wasSubscribed, state);
     }
     return result;
   }
@@ -209,6 +211,13 @@ export class SimEngineService {
     if (events.length > 0) this.events.next(events);
     this.publish(state);
     this.sourceSubscriptionChanged.next({ subscribed: state.subscribed });
+  }
+
+  /** Placing an operator on a live pipe implicitly unsubscribes as a side effect — only announce it when that actually happened. */
+  private notifySubscriptionChange(wasSubscribed: boolean, state: SimState): void {
+    if (state.subscribed !== wasSubscribed) {
+      this.sourceSubscriptionChanged.next({ subscribed: state.subscribed });
+    }
   }
 
   undo(): void {
