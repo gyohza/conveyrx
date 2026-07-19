@@ -125,6 +125,17 @@ today (the only existing drag is painting a line of pipes across the grid itself
 plus a drop handler wired into `GameCanvasComponent`/`PixiGameApp`'s pointer-event handling.
 Deliberately low priority — revisit when there's room for it, nothing currently blocks it.
 
+**Subjects** — introducing RxJS `Subject`s as a game mechanic, giving players an imperative escape
+hatch alongside the declarative pipe-building loop. Rough shape floated so far: a Subject gets
+instantiated somewhere in the pipe (likely inside a `map`-like machine), and the player then
+interacts with it — calling `.next()` or similar — from functions/methods introduced inside `tap()`
+or inside the Subscriber's own subscribe block. That's a genuine RxJS teaching point (a way to push
+values into a stream from outside its normal flow) and a nice twist on the existing "operators only
+ever react to what arrives" model. Not yet shaped beyond that: which specific Subject variant
+(plain `Subject`, `BehaviorSubject`, `ReplaySubject`?), what in-game action triggers a `.next()`
+call, whether it's its own placeable entity or an option on an existing operator, and how it fits
+into the existing tier sequencing. Needs its own design pass before it can be scoped into a tier.
+
 **Terraforming / ecological system** — a more hopeful, positive counterweight to the
 mining-and-selling loop, ecology- or terraforming-flavored. Not yet shaped at all: unclear whether
 it's a new material, a new sink type, a passive meter tied to how the player plays (e.g. filtering
