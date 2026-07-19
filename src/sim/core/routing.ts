@@ -4,7 +4,7 @@ import { findBaseEntryConveyor } from './base';
 import { findEntityAt } from './grid';
 import type { ConveyorEntity, MachineEntity, SinkEntity, SourceEntity } from './entities';
 import type { SimState } from './state';
-import { DIRECTIONS, translate } from './types';
+import { DIRECTIONS, samePos, translate } from './types';
 import type { Direction, EntityId, GridPos } from './types';
 
 export interface MachinePorts {
@@ -12,10 +12,6 @@ export interface MachinePorts {
   outSide: Direction | null;
   inCount: number;
   outCount: number;
-}
-
-function samePos(a: GridPos, b: GridPos): boolean {
-  return a.x === b.x && a.y === b.y;
 }
 
 export function machinePorts(state: SimState, position: GridPos): MachinePorts {

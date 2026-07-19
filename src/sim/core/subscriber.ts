@@ -10,7 +10,7 @@ import type { BaseEdge } from './base';
 import type { ConveyorEntity } from './entities';
 import { findEntityAt, inBounds } from './grid';
 import type { SimState } from './state';
-import { oppositeDirection, translate } from './types';
+import { oppositeDirection, samePos, translate } from './types';
 import type { GridPos, GridRect } from './types';
 
 export type SubscriberColumn = 'next' | 'error' | 'complete';
@@ -190,10 +190,10 @@ export function isSubscriberRegion(state: SimState, pos: GridPos): boolean {
   if (isInsideBase(state.base, pos)) return true;
   if (state.base === null) {
     const target = danglingConveyorTarget(state);
-    return target !== null && target.x === pos.x && target.y === pos.y;
+    return target !== null && samePos(target, pos);
   }
   const entry = findBaseEntryConveyor(state);
-  return entry !== undefined && entry.position.x === pos.x && entry.position.y === pos.y;
+  return entry !== undefined && samePos(entry.position, pos);
 }
 
 /**

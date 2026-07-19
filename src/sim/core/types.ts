@@ -22,6 +22,10 @@ const OFFSETS: Record<Direction, GridPos> = {
   west: { x: -1, y: 0 },
 };
 
+export function samePos(a: GridPos, b: GridPos): boolean {
+  return a.x === b.x && a.y === b.y;
+}
+
 export function translate(pos: GridPos, direction: Direction): GridPos {
   const offset = OFFSETS[direction];
   return { x: pos.x + offset.x, y: pos.y + offset.y };

@@ -1,7 +1,7 @@
-import { findEntityAt, inBounds } from './grid';
+import { findEntityAt, findMine, inBounds } from './grid';
 import type { ConveyorEntity } from './entities';
 import type { SimState } from './state';
-import { oppositeDirection, translate } from './types';
+import { oppositeDirection, samePos, translate } from './types';
 import type { Direction, GridPos, GridRect } from './types';
 
 export type BaseEdge = 'north' | 'south' | 'east' | 'west';
@@ -80,13 +80,9 @@ function stripCells(rect: GridRect, edge: BaseEdge, coord: number): GridPos[] {
   return cells;
 }
 
-function isMineAt(state: SimState, pos: GridPos): boolean {
-  return state.mines.some((mine) => mine.position.x === pos.x && mine.position.y === pos.y);
-}
-
 function stripIsClear(state: SimState, rect: GridRect, edge: BaseEdge, coord: number): boolean {
   return stripCells(rect, edge, coord).every(
-    (pos) => inBounds(state, pos) && !findEntityAt(state, pos) && !isMineAt(state, pos),
+    (pos) => inBounds(state, pos) && !findEntityAt(state, pos) && !findMine(state, pos),
   );
 }
 
@@ -98,7 +94,7 @@ function stripContainsSink(
 ): boolean {
   const cells = stripCells(rect, edge, coord);
   return Object.values(state.sinks).some((sink) =>
-    cells.some((pos) => pos.x === sink.position.x && pos.y === sink.position.y),
+    cells.some((pos) => samePos(pos, sink.position)),
   );
 }
 

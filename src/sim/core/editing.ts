@@ -6,10 +6,10 @@ import type { RecipeId } from '../content/recipes';
 import { SOURCE_KINDS } from '../content/source-kinds';
 import type { SourceKind } from '../content/source-kinds';
 import { findBaseEntryConveyor, isBaseEntryPoint, isInBaseBuffer, isInsideBase } from './base';
-import type { MachineEntity, MachineKind, MineSpec } from './entities';
+import type { MachineEntity, MachineKind } from './entities';
 import { computeEvalOrder } from './eval-order';
 import type { SimEvent } from './events';
-import { findEntityAt, inBounds } from './grid';
+import { findEntityAt, findMine, inBounds } from './grid';
 import { createPort } from './port';
 import { feederDirection, machinePorts } from './routing';
 import type { SimState } from './state';
@@ -53,10 +53,6 @@ export type ReconfigureResult =
 
 export type ReconfigureSourceResult =
   { ok: true } | { ok: false; reason: 'not-a-source' | 'kind-mismatch' };
-
-function findMine(state: SimState, pos: GridPos): MineSpec | undefined {
-  return state.mines.find((mine) => mine.position.x === pos.x && mine.position.y === pos.y);
-}
 
 export type EraseResult =
   { ok: true; refund: number; events: SimEvent[] } | { ok: false; reason: 'empty' | 'protected' };
