@@ -25,7 +25,7 @@ interface PickerTarget {
         (click)="cancel()"
       ></button>
       <div
-        class="pointer-events-auto fixed z-50 flex max-w-56 flex-wrap items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/95 p-2 shadow-xl"
+        class="pointer-events-auto fixed z-50 flex max-w-80 flex-wrap items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/95 p-2 shadow-xl"
         role="group"
         aria-label="Pick values for of"
         [style.top.px]="placement().top"
@@ -51,43 +51,47 @@ interface PickerTarget {
             }
           </button>
         }
-        <span class="mx-0.5 h-6 w-px shrink-0 bg-slate-700" aria-hidden="true"></span>
-        <button
-          type="button"
-          class="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-emerald-600 text-emerald-50 hover:bg-emerald-500"
-          aria-label="Save values"
-          (click)="save()"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            class="size-4"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="3"
-            stroke-linecap="round"
-            stroke-linejoin="round"
+        <!-- Grouped so the save/discard pair always wraps as one unit — the discard button must
+             never end up alone on its own row, separated from the checkmark beside it. -->
+        <div class="flex shrink-0 items-center gap-1.5" data-testid="picker-actions">
+          <span class="mx-0.5 h-6 w-px shrink-0 bg-slate-700" aria-hidden="true"></span>
+          <button
+            type="button"
+            class="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-emerald-600 text-emerald-50 hover:bg-emerald-500"
+            aria-label="Save values"
+            (click)="save()"
           >
-            <path d="M4 12l5 5L20 6" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          class="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-red-950/60 text-red-300 hover:bg-red-900/60"
-          aria-label="Discard changes"
-          (click)="cancel()"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            class="size-4"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="3"
-            stroke-linecap="round"
-            stroke-linejoin="round"
+            <svg
+              viewBox="0 0 24 24"
+              class="size-4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M4 12l5 5L20 6" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-red-950/60 text-red-300 hover:bg-red-900/60"
+            aria-label="Discard changes"
+            (click)="cancel()"
           >
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
+            <svg
+              viewBox="0 0 24 24"
+              class="size-4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
       </div>
     }
   `,

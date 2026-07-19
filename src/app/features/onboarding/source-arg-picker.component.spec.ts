@@ -275,4 +275,19 @@ describe('SourceArgPickerComponent', () => {
     expect(parseFloat(panel.style.top)).toBe(rect.top);
     expect(parseFloat(panel.style.left)).toBe(rect.right + 4);
   });
+
+  it('keeps the save and discard buttons in one non-wrapping group, so they can never split apart across rows', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const tools = TestBed.inject(BuildToolService);
+    const pos = placeOfSource(engine);
+    tools.selectCell(pos);
+    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    fixture.detectChanges();
+
+    const actions: HTMLElement = fixture.nativeElement.querySelector(
+      '[data-testid="picker-actions"]',
+    );
+    expect(actions.querySelector('[aria-label="Save values"]')).not.toBeNull();
+    expect(actions.querySelector('[aria-label="Discard changes"]')).not.toBeNull();
+  });
 });
