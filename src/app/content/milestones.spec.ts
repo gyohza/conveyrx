@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildCost } from '@sim/core/editing';
 import { STAGE1_SINK_POS } from '@sim/content/stage1-layout';
-import { addMachine, addSource, emptyState } from '@sim/testing/state-builder';
+import { addConveyor, addMachine, addSource, emptyState } from '@sim/testing/state-builder';
 import type { MilestoneContext } from './milestones';
 import { FILTER_INTRO_GROUP, MILESTONES, groupContaining, isGroupHallmark } from './milestones';
 
@@ -88,6 +88,78 @@ describe('lay-pipe', () => {
 
     if (layPipe.anchor.kind !== 'gridRect') throw new Error('expected a gridRect anchor');
     expect(layPipe.anchor.rect(ctx)).toBeNull();
+  });
+});
+
+describe('map-unlocked pipe-path anchor', () => {
+  function pipePathAnchorOf(id: string) {
+    const milestone = findMilestone(id);
+    if (milestone.anchor.kind !== 'multi') throw new Error(`expected multi anchor for ${id}`);
+    const anchor = milestone.anchor.anchors[1];
+    if (anchor.kind !== 'gridRect') throw new Error(`expected gridRect pipe-path anchor for ${id}`);
+    return anchor;
+  }
+
+  function ctx(state: ReturnType<typeof emptyState>): MilestoneContext {
+    return { state, tool: null, hasLeakedBefore: false, hasUnsubscribedOnce: false };
+  }
+
+  it('spans the source through all conveyors up to the subscriber entry', () => {
+    const state = emptyState();
+    addSource(state, { x: 4, y: 0 });
+    addConveyor(state, { x: 3, y: 0 }, 'west');
+    addConveyor(state, { x: 2, y: 0 }, 'west');
+    addConveyor(state, { x: 1, y: 0 }, 'west');
+
+    expect(pipePathAnchorOf('map-unlocked').rect(ctx(state))).toEqual({
+      min: { x: 1, y: 0 },
+      max: { x: 4, y: 0 },
+    });
+  });
+
+  it('returns null when no source exists', () => {
+    expect(pipePathAnchorOf('map-unlocked').rect(ctx(emptyState()))).toBeNull();
+  });
+
+  it('includes operators in the path but not the subscriber itself', () => {
+    const state = emptyState();
+    addSource(state, { x: 5, y: 0 });
+    addConveyor(state, { x: 4, y: 0 }, 'west');
+    addConveyor(state, { x: 3, y: 0 }, 'west');
+    addMachine(state, 'map', { x: 2, y: 0 });
+    addConveyor(state, { x: 1, y: 0 }, 'west');
+
+    expect(pipePathAnchorOf('map-unlocked').rect(ctx(state))).toEqual({
+      min: { x: 1, y: 0 },
+      max: { x: 5, y: 0 },
+    });
+  });
+
+  it('covers a non-straight path via the bounding box', () => {
+    const state = emptyState();
+    addSource(state, { x: 3, y: 2 });
+    addConveyor(state, { x: 3, y: 1 }, 'north');
+    addConveyor(state, { x: 3, y: 0 }, 'west');
+    addConveyor(state, { x: 2, y: 0 }, 'west');
+    addConveyor(state, { x: 1, y: 0 }, 'west');
+
+    expect(pipePathAnchorOf('map-unlocked').rect(ctx(state))).toEqual({
+      min: { x: 1, y: 0 },
+      max: { x: 3, y: 2 },
+    });
+  });
+
+  it('filter-unlocked uses the same pipe-path anchor pattern', () => {
+    const state = emptyState();
+    addSource(state, { x: 4, y: 0 });
+    addConveyor(state, { x: 3, y: 0 }, 'west');
+    addConveyor(state, { x: 2, y: 0 }, 'west');
+    addConveyor(state, { x: 1, y: 0 }, 'west');
+
+    expect(pipePathAnchorOf('filter-unlocked').rect(ctx(state))).toEqual({
+      min: { x: 1, y: 0 },
+      max: { x: 4, y: 0 },
+    });
   });
 });
 

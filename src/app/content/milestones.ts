@@ -1,9 +1,11 @@
 import { findBaseEntryConveyor } from '@sim/core/base';
 import { buildCost } from '@sim/core/editing';
-import { isSourceConnectedToBase } from '@sim/core/routing';
+import { findEntityAt } from '@sim/core/grid';
+import { isSourceConnectedToBase, machinePorts } from '@sim/core/routing';
 import type { SimState } from '@sim/core/state';
 import { danglingConveyorTarget } from '@sim/core/subscriber';
 import type { GridPos, GridRect } from '@sim/core/types';
+import { translate } from '@sim/core/types';
 import { everAffordable } from '@sim/content/economy';
 import { STAGE1_SINK_POS } from '@sim/content/stage1-layout';
 import type { ToolId } from '../core/services/build-tool.service';
@@ -87,6 +89,64 @@ function layPipePathAnchor(): SingleMilestoneAnchor {
       const minX = Math.min(source.position.x, STAGE1_SINK_POS.x);
       const maxX = Math.max(source.position.x, STAGE1_SINK_POS.x);
       return { min: { x: minX, y: source.position.y }, max: { x: maxX, y: source.position.y } };
+    },
+  };
+}
+
+/**
+ * The bounding rect of every cell the pipe path touches — source, conveyors, and any operators
+ * between them — stopping *before* the subscriber entry conveyor so the spotlight never bleeds
+ * into the subscriber itself.
+ */
+function pipePathAnchor(): SingleMilestoneAnchor {
+  return {
+    kind: 'gridRect',
+    rect: ({ state }) => {
+      const source = Object.values(state.sources)[0];
+      if (!source) return null;
+      const entry = findBaseEntryConveyor(state);
+      if (!entry) return null;
+      const { outSide } = machinePorts(state, source.position);
+      if (!outSide) return null;
+
+      const positions: GridPos[] = [source.position];
+      let pos = source.position;
+      let dir = outSide;
+      const visited = new Set<string>();
+      for (let guard = 0; guard < 1000; guard++) {
+        const nextPos = translate(pos, dir);
+        const target = findEntityAt(state, nextPos);
+        if (!target) break;
+
+        const key = `${target.kind}:${target.id}`;
+        if (visited.has(key)) break;
+        visited.add(key);
+
+        if (target.kind === 'conveyor') {
+          const conveyor = state.conveyors[target.id];
+          positions.push(conveyor.position);
+          if (entry && target.id === entry.id) break;
+          pos = conveyor.position;
+          dir = conveyor.direction;
+        } else if (target.kind === 'machine') {
+          const machine = state.machines[target.id];
+          positions.push(machine.position);
+          const ports = machinePorts(state, machine.position);
+          if (!ports.outSide) break;
+          pos = machine.position;
+          dir = ports.outSide;
+        } else {
+          break;
+        }
+      }
+
+      if (positions.length === 0) return null;
+      const xs = positions.map((p) => p.x);
+      const ys = positions.map((p) => p.y);
+      return {
+        min: { x: Math.min(...xs), y: Math.min(...ys) },
+        max: { x: Math.max(...xs), y: Math.max(...ys) },
+      };
     },
   };
 }
@@ -243,7 +303,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     body: 'You can afford `map()` now — drag it from Operators onto an existing pipe to slot it in.',
     isTriggered: ({ state }) =>
       everAffordable(state.economy.peakCash, buildCost({ type: 'machine', kind: 'map' })),
-    anchor: multiAnchor(domAnchor('[data-coachmark="tool-map"]'), sourceAnchor()),
+    anchor: multiAnchor(domAnchor('[data-coachmark="tool-map"]'), pipePathAnchor()),
     autoCompleteWhen: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'map'),
   },
   {
@@ -259,7 +319,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     body: "You can afford `filter()` now — drag it from Operators onto an existing pipe to drop packets that don't match.",
     isTriggered: ({ state }) =>
       everAffordable(state.economy.peakCash, buildCost({ type: 'machine', kind: 'filter' })),
-    anchor: multiAnchor(domAnchor('[data-coachmark="tool-filter"]'), sourceAnchor()),
+    anchor: multiAnchor(domAnchor('[data-coachmark="tool-filter"]'), pipePathAnchor()),
     autoCompleteWhen: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'filter'),
   },
   {
