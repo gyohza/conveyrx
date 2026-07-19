@@ -484,14 +484,14 @@ describe('GameCanvasComponent', () => {
 
     handlers.current!.onPipeDragStart();
     handlers.current!.onPaint({ x: 4, y: 4 }, 'south', null);
-    handlers.current!.onHover({ x: 4, y: 4 });
+    handlers.current!.onHover({ x: 5, y: 4 });
     expect(app.setPreview).toHaveBeenLastCalledWith(
       expect.objectContaining({ kind: 'build', direction: 'south', omnidirectional: false }),
     );
 
     handlers.current!.onPaintEnd();
-    handlers.current!.onHover({ x: 4, y: 4 });
-    expect(app.setPreview).toHaveBeenLastCalledWith({ kind: 'hover', pos: { x: 4, y: 4 } });
+    handlers.current!.onHover({ x: 5, y: 4 });
+    expect(app.setPreview).toHaveBeenLastCalledWith({ kind: 'hover', pos: { x: 5, y: 4 } });
   });
 
   it('publishes the hovered cell to UiStateService, for DOM UI (e.g. the mine status strip) to react to', async () => {
@@ -564,5 +564,63 @@ describe('GameCanvasComponent', () => {
     await Promise.resolve();
 
     expect(app.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('erases a conveyor when dragging back to it during a pipe-lay drag', async () => {
+    const { handlers } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+
+    handlers.current!.onPipeDragStart();
+    handlers.current!.onPaint({ x: 4, y: 4 }, 'east', { x: 3, y: 4 });
+    handlers.current!.onPaint({ x: 5, y: 4 }, 'east', { x: 4, y: 4 });
+    expect(Object.values(engine.state().conveyors)).toHaveLength(2);
+
+    handlers.current!.onPaint({ x: 4, y: 4 }, 'west', { x: 5, y: 4 });
+
+    expect(Object.values(engine.state().conveyors)).toHaveLength(1);
+  });
+
+  it('erases multiple conveyors when dragging back further into the pipe path', async () => {
+    const { handlers } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+
+    handlers.current!.onPipeDragStart();
+    handlers.current!.onPaint({ x: 4, y: 4 }, 'east', { x: 3, y: 4 });
+    handlers.current!.onPaint({ x: 5, y: 4 }, 'east', { x: 4, y: 4 });
+    handlers.current!.onPaint({ x: 6, y: 4 }, 'east', { x: 5, y: 4 });
+    expect(Object.values(engine.state().conveyors)).toHaveLength(3);
+
+    handlers.current!.onPaint({ x: 5, y: 4 }, 'west', { x: 6, y: 4 });
+    expect(Object.values(engine.state().conveyors)).toHaveLength(2);
+
+    handlers.current!.onPaint({ x: 4, y: 4 }, 'west', { x: 5, y: 4 });
+    expect(Object.values(engine.state().conveyors)).toHaveLength(1);
+  });
+
+  it('shows erase preview when hovering over a cell in the drag path during a pipe-lay drag', async () => {
+    const { app, handlers } = await mount();
+
+    handlers.current!.onPipeDragStart();
+    handlers.current!.onPaint({ x: 4, y: 4 }, 'east', { x: 3, y: 4 });
+    handlers.current!.onHover({ x: 4, y: 4 });
+    expect(app.setPreview).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: 'erase', pos: { x: 4, y: 4 }, valid: true }),
+    );
+  });
+
+  it('does not erase conveyors that existed before the pipe-lay drag started', async () => {
+    const { handlers } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 3, y: 4 });
+
+    handlers.current!.onPipeDragStart();
+    handlers.current!.onPaint({ x: 4, y: 4 }, 'east', { x: 3, y: 4 });
+    expect(Object.values(engine.state().conveyors)).toHaveLength(2);
+
+    handlers.current!.onPaint({ x: 3, y: 4 }, 'west', { x: 4, y: 4 });
+
+    const remaining = Object.values(engine.state().conveyors);
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].position).toEqual({ x: 3, y: 4 });
   });
 });

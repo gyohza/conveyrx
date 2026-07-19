@@ -45,6 +45,8 @@ export class GameCanvasComponent {
   private hoveredCell: GridPos | null = null;
   private activeDragDirection: Direction | null = null;
   private layingPipe = false;
+  private pipeDragStart: GridPos | null = null;
+  private readonly pipeDragPath = new Set<string>();
   private destroyed = false;
 
   constructor() {
@@ -85,6 +87,8 @@ export class GameCanvasComponent {
       onPaintEnd: () => {
         this.activeDragDirection = null;
         this.layingPipe = false;
+        this.pipeDragStart = null;
+        this.pipeDragPath.clear();
         this.refreshPreview();
       },
       canStartPipeDrag: (pos) => this.canStartPipeDrag(pos),
@@ -95,6 +99,7 @@ export class GameCanvasComponent {
       },
       onPipeDragStart: () => {
         this.layingPipe = true;
+        this.pipeDragPath.clear();
       },
       onSourceClick: (sourceId) => {
         const position = this.engine.state().sources[sourceId]?.position;
@@ -157,11 +162,28 @@ export class GameCanvasComponent {
     previousCell: GridPos | null,
   ): void {
     if (this.layingPipe) {
-      // previousCell was placed pointing straight on when entered; a turn now reveals it's a
-      // corner, so re-aim it toward the cell we're entering.
-      if (dragDirection && previousCell) this.engine.redirectConveyor(previousCell, dragDirection);
-      const direction = dragDirection ?? inferConveyorDirection(this.engine.state(), pos);
-      this.engine.place({ type: 'conveyor', direction }, pos);
+      if (previousCell && this.pipeDragStart === null) {
+        this.pipeDragStart = previousCell;
+      }
+      const key = `${pos.x},${pos.y}`;
+      const backtracking =
+        this.pipeDragPath.has(key) ||
+        (this.pipeDragStart !== null &&
+          pos.x === this.pipeDragStart.x &&
+          pos.y === this.pipeDragStart.y);
+      if (backtracking && previousCell) {
+        const prevKey = `${previousCell.x},${previousCell.y}`;
+        if (this.pipeDragPath.has(prevKey)) {
+          this.engine.erase(previousCell);
+          this.pipeDragPath.delete(prevKey);
+        }
+      } else if (!backtracking) {
+        if (dragDirection && previousCell)
+          this.engine.redirectConveyor(previousCell, dragDirection);
+        const direction = dragDirection ?? inferConveyorDirection(this.engine.state(), pos);
+        this.engine.place({ type: 'conveyor', direction }, pos);
+        this.pipeDragPath.add(key);
+      }
       return;
     }
     const tool = this.tools.tool();
@@ -215,6 +237,9 @@ export class GameCanvasComponent {
     const pos = this.hoveredCell;
     if (!pos) return null;
     if (this.layingPipe) {
+      if (this.pipeDragPath.has(`${pos.x},${pos.y}`)) {
+        return { kind: 'erase', pos, valid: true };
+      }
       const state = this.engine.state();
       const feeder = this.activeDragDirection ?? feederDirection(state, pos);
       const direction = feeder ?? inferConveyorDirection(state, pos);
