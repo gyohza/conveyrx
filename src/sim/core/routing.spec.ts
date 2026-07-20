@@ -7,10 +7,12 @@ import {
   isBasePowered,
   machinePorts,
   poweredConveyors,
+  reachableFromSources,
   traceReachableMaterials,
   traceSourceChain,
   traceUpstreamSource,
 } from './routing';
+import { redirectConveyor } from './editing';
 import { addConveyor, addMachine, addSink, addSource, emptyState } from '../testing/state-builder';
 
 const POS = { x: 3, y: 3 };
@@ -525,5 +527,46 @@ describe('activeEntityIds', () => {
     const active = activeEntityIds(state);
 
     expect(active.has(orphan.id)).toBe(false);
+  });
+});
+
+describe('reachableFromSources', () => {
+  it('includes a source→conveyor→machine chain even when not subscribed', () => {
+    const state = emptyState();
+    state.subscribed = false;
+    const src = addSource(state, { x: 0, y: 1 });
+    const c1 = addConveyor(state, { x: 1, y: 1 }, 'east');
+    const m = addMachine(state, 'map', { x: 2, y: 1 });
+
+    const reachable = reachableFromSources(state);
+
+    expect(reachable.has(src.id)).toBe(true);
+    expect(reachable.has(c1.id)).toBe(true);
+    expect(reachable.has(m.id)).toBe(true);
+  });
+
+  it('excludes a conveyor orphaned by a mid-chain redirect, regardless of subscription', () => {
+    const state = emptyState();
+    state.subscribed = false;
+    addSource(state, { x: 0, y: 0 });
+    addConveyor(state, { x: 1, y: 0 }, 'south'); // B, will be redirected
+    const orphan = addConveyor(state, { x: 1, y: 1 }, 'south'); // C, becomes orphaned
+    redirectConveyor(state, { x: 1, y: 0 }, 'east');
+    const terminal = addConveyor(state, { x: 2, y: 0 }, 'east'); // D, the real new terminal
+
+    const reachable = reachableFromSources(state);
+
+    expect(reachable.has(orphan.id)).toBe(false);
+    expect(reachable.has(terminal.id)).toBe(true);
+  });
+
+  it('is not gated on state.subscribed, unlike activeEntityIds', () => {
+    const state = emptyState();
+    state.subscribed = false;
+    addSource(state, { x: 0, y: 1 });
+    addConveyor(state, { x: 1, y: 1 }, 'east');
+
+    expect(reachableFromSources(state).size).toBeGreaterThan(0);
+    expect(activeEntityIds(state).size).toBe(0);
   });
 });

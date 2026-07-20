@@ -130,10 +130,15 @@ export function poweredConveyors(state: SimState): Set<EntityId> {
   return powered;
 }
 
-/** All entity IDs (sources, conveyors, machines) on active paths from subscribed sources. */
-export function activeEntityIds(state: SimState): Set<EntityId> {
+/**
+ * All entity IDs (sources, conveyors, machines) with a physical conveyor path back to a source —
+ * independent of subscription state, unlike {@link activeEntityIds}. Shared by the "powered glow"
+ * visual (via `activeEntityIds`, subscription-gated) and by anything that needs to know what's
+ * topologically connected regardless of subscription, e.g. `danglingConveyor` and the "stranded
+ * entity" render check, so both agree on what "connected" means.
+ */
+export function reachableFromSources(state: SimState): Set<EntityId> {
   const ids = new Set<EntityId>();
-  if (!state.subscribed) return ids;
   const visited = new Set<string>();
 
   function follow(pos: GridPos, dir: Direction): void {
@@ -163,6 +168,11 @@ export function activeEntityIds(state: SimState): Set<EntityId> {
   }
 
   return ids;
+}
+
+/** All entity IDs (sources, conveyors, machines) on active paths from subscribed sources. */
+export function activeEntityIds(state: SimState): Set<EntityId> {
+  return state.subscribed ? reachableFromSources(state) : new Set();
 }
 
 export function isBasePowered(state: SimState): boolean {
