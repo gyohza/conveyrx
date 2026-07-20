@@ -10,7 +10,13 @@ import { findBaseEntryConveyor } from '@sim/core/base';
 import type { ConveyorEntity, MachineEntity, MachineKind, SourceEntity } from '@sim/core/entities';
 import type { SimEvent } from '@sim/core/events';
 import { findEntityAt } from '@sim/core/grid';
-import { conveyorLanes, isBasePowered, machinePorts, poweredConveyors } from '@sim/core/routing';
+import {
+  conveyorLanes,
+  isBasePowered,
+  machinePorts,
+  poweredConveyors,
+  reachableFromSources,
+} from '@sim/core/routing';
 import type { SimState } from '@sim/core/state';
 import {
   SUBSCRIBER_COLUMNS,
@@ -62,6 +68,9 @@ const UNSUBSCRIBED_TINT = 0x64748b;
 const COUNTER_COLOR = 0xbfdbfe;
 const COUNTER_EMPTY_COLOR = 0xef4444;
 const COUNTER_BLINK_MS = 400;
+
+const STRANDED_ALPHA = 0.5;
+const STRANDED_MARK_COLOR = 0xef4444;
 
 /** Dark blue reads clearly against the grid's mid-gray ground; the green this replaced didn't. */
 const CTA_COLOR = 0x1e3a8a;
@@ -231,6 +240,7 @@ export class WorldRenderer {
   readonly glowLayer = new Container();
   readonly packetLayer = new Container();
   readonly overlayLayer = new Container();
+  readonly strandedLayer = new Container();
 
   private readonly packetViews = new Map<PacketId, PacketView>();
   private readonly viewPool: PacketView[] = [];
@@ -260,6 +270,7 @@ export class WorldRenderer {
       this.glowLayer,
       this.packetLayer,
       this.overlayLayer,
+      this.strandedLayer,
     );
     this.highlight = new Sprite(textures.highlight);
     this.highlight.anchor.set(0.5);
@@ -280,6 +291,7 @@ export class WorldRenderer {
     this.gridLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
     this.entityLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
     this.glowLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
+    this.strandedLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
     this.sourceSprites.clear();
     this.sourceCounters.clear();
     this.conveyorGlowSprites.clear();
@@ -302,17 +314,23 @@ export class WorldRenderer {
     }
 
     const lanes = conveyorLanes(state);
+    const reachable = reachableFromSources(state);
     for (const conveyor of Object.values(state.conveyors)) {
       const { inSide } = machinePorts(state, conveyor.position);
       const curve = pickConveyorCurve(inSide, conveyor.direction);
       const isTerminal = terminalConveyor?.id === conveyor.id;
+      let tile: Sprite;
       if (curve) {
         const texture = isTerminal ? this.textures.conveyorCurveStub : this.textures.conveyorCurve;
-        const sprite = this.addTile(texture, conveyor.position, curve.rotation);
-        sprite.scale.x = curve.flip ? -1 : 1;
+        tile = this.addTile(texture, conveyor.position, curve.rotation);
+        tile.scale.x = curve.flip ? -1 : 1;
       } else {
         const texture = isTerminal ? this.textures.conveyorStub : this.textures.conveyor;
-        this.addTile(texture, conveyor.position, conveyor.direction);
+        tile = this.addTile(texture, conveyor.position, conveyor.direction);
+      }
+      if (!reachable.has(conveyor.id)) {
+        tile.alpha = STRANDED_ALPHA;
+        this.addStrandedMark(conveyor.position);
       }
 
       const glow = new Sprite(curve ? this.textures.conveyorCurveGlow : this.textures.conveyorGlow);
@@ -368,7 +386,15 @@ export class WorldRenderer {
     }
     for (const machine of Object.values(state.machines)) {
       const { outSide } = machinePorts(state, machine.position);
-      this.addTile(this.textures.machine[machine.kind], machine.position, outSide ?? 'east');
+      const tile = this.addTile(
+        this.textures.machine[machine.kind],
+        machine.position,
+        outSide ?? 'east',
+      );
+      if (!reachable.has(machine.id)) {
+        tile.alpha = STRANDED_ALPHA;
+        this.addStrandedMark(machine.position);
+      }
       const def = MACHINE_DEFS[machine.kind];
       const center = cellCenter(machine.position);
       const name = makeLabel(def.label, 13, 0xe0e7ff, true);
@@ -665,6 +691,21 @@ export class WorldRenderer {
     if (direction) sprite.rotation = directionToRadians(direction);
     this.entityLayer.addChild(sprite);
     return sprite;
+  }
+
+  /** Discreet marker for a conveyor/machine with no physical path to a source — see {@link reachableFromSources}. */
+  private addStrandedMark(pos: GridPos): void {
+    const center = cellCenter(pos);
+    const cx = center.x + CELL_SIZE * 0.32;
+    const cy = center.y - CELL_SIZE * 0.32; // top-right corner — clear of center labels/badges
+    const r = 5;
+    const mark = new Graphics()
+      .moveTo(cx - r, cy - r)
+      .lineTo(cx + r, cy + r)
+      .moveTo(cx + r, cy - r)
+      .lineTo(cx - r, cy + r)
+      .stroke({ color: STRANDED_MARK_COLOR, width: 2, alpha: 0.9 });
+    this.strandedLayer.addChild(mark);
   }
 
   private addCaption(text: string, pos: GridPos, color: number, yOffset = 13): void {

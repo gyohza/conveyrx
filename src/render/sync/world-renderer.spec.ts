@@ -6,10 +6,10 @@ import { CELL_SIZE, TICK_MS, WorldRenderer, cellCenter, craterField } from './wo
 import { STAGE1_MINES, createStage1State } from '@sim/content/stage1-layout';
 import type { MineSpec } from '@sim/core/entities';
 import { MATERIALS, countMaterials } from '@sim/content/materials';
-import { place } from '@sim/core/editing';
+import { place, redirectConveyor } from '@sim/core/editing';
 import { createSubscription } from '@sim/core/subscriber';
 import { toggleSubscribe } from '@sim/core/subscription';
-import { addConveyor, addSource, emptyState } from '@sim/testing/state-builder';
+import { addConveyor, addMachine, addSource, emptyState } from '@sim/testing/state-builder';
 import { directionToRadians } from '@sim/core/types';
 import type { GridPos } from '@sim/core/types';
 
@@ -601,6 +601,78 @@ describe('WorldRenderer', () => {
       renderer.setSubscribed(state, true);
 
       expect(baseGlow().alpha).toBeGreaterThan(0);
+    });
+  });
+
+  describe('stranded entities', () => {
+    it('renders a lone conveyor with no source at reduced alpha with a stranded mark', () => {
+      const { renderer } = buildRenderer();
+      const state = emptyState();
+      state.base = null;
+      const stray = addConveyor(state, { x: 6, y: 6 }, 'east');
+
+      renderer.buildStatic(state);
+
+      expect(spriteAt(renderer, stray.position).alpha).toBe(0.5);
+      expect(renderer.strandedLayer.children.length).toBe(1);
+    });
+
+    it('does not mark a conveyor reachable from a source, even before subscription', () => {
+      const { renderer } = buildRenderer();
+      const state = emptyState();
+      state.base = null;
+      state.subscribed = false;
+      const fed = addSource(state, { x: 0, y: 3 });
+      const conveyor = addConveyor(state, { x: 1, y: 3 }, 'east');
+
+      renderer.buildStatic(state);
+
+      expect(spriteAt(renderer, fed.position).alpha).toBe(1);
+      expect(spriteAt(renderer, conveyor.position).alpha).toBe(1);
+      expect(renderer.strandedLayer.children.length).toBe(0);
+    });
+
+    it('marks the orphaned stub left behind by a mid-chain redraw, not the real new terminal', () => {
+      const { renderer } = buildRenderer();
+      const state = emptyState();
+      state.base = null;
+      addSource(state, { x: 0, y: 0 });
+      addConveyor(state, { x: 1, y: 0 }, 'south'); // B, will be redirected
+      const orphan = addConveyor(state, { x: 1, y: 1 }, 'south'); // C, becomes orphaned
+      redirectConveyor(state, { x: 1, y: 0 }, 'east');
+      const terminal = addConveyor(state, { x: 2, y: 0 }, 'east'); // D, the real new terminal
+
+      renderer.buildStatic(state);
+
+      expect(spriteAt(renderer, orphan.position).alpha).toBe(0.5);
+      expect(spriteAt(renderer, terminal.position).alpha).toBe(1);
+    });
+
+    it('marks a stranded machine the same way as a stranded conveyor', () => {
+      const { renderer } = buildRenderer();
+      const state = emptyState();
+      state.base = null;
+      const machine = addMachine(state, 'map', { x: 5, y: 5 });
+
+      renderer.buildStatic(state);
+
+      expect(spriteAt(renderer, machine.position).alpha).toBe(0.5);
+      expect(renderer.strandedLayer.children.length).toBe(1);
+    });
+
+    it('clears stranded marks on rebuild once the connection is restored', () => {
+      const { renderer } = buildRenderer();
+      const state = emptyState();
+      state.base = null;
+      const stray = addConveyor(state, { x: 6, y: 6 }, 'east');
+      renderer.buildStatic(state);
+      expect(renderer.strandedLayer.children.length).toBe(1);
+
+      addSource(state, { x: 5, y: 6 });
+      renderer.buildStatic(state);
+
+      expect(spriteAt(renderer, stray.position).alpha).toBe(1);
+      expect(renderer.strandedLayer.children.length).toBe(0);
     });
   });
 
