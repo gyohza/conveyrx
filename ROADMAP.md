@@ -30,12 +30,22 @@ enough to plan, it lives here instead.
   its power glow (`isBasePowered`) only render once it exists. Save version bumped (v3, old saves
   discarded rather than migrated — the shape changed too much). Phases 2 (success/error/complete
   columns + a function palette) and 3 (movable/multiple instances) remain as scoped below.
+- **Resource system, Phase A — materials, mines, and single-input recipes**: the old carbon/
+  diamond/slag/ice set is replaced by the 11-material graph below. `map`'s recipe choices are now
+  `makeGlass` and `makeSilicon` (both sand → \*); `crystallize` is gone. Stage 1 has 4 mines (Sand
+  Dune, Iron Mine, Coal Seam, Copper Mine) instead of one mixed deposit. See "Resource system"
+  below for the full material table and mine positions. `filter` and `from` needed no changes —
+  both already generalize over whatever's in `MATERIALS`/a mine's sequence. Detailed execution
+  plan and phase breakdown: `PLAN-resource-system.md`.
 
 ## Resource system
 
 The production economy. Materials, sources, and recipes — the data that flows through operators.
 Replacing the original carbon→diamond single-recipe system with a multi-source, multi-recipe
-dependency graph.
+dependency graph. **Phase A (materials/mines/single-input recipes) is shipped — see "Shipped"
+above.** Phases B–E (economy calibration, `of` argument-slot generalization, multi-element
+arguments, `from` verification) are tracked in `PLAN-resource-system.md`, not here — this section
+stays the stable design-intent reference; the plan file is the working execution tracker.
 
 ### Materials
 
@@ -82,10 +92,10 @@ flowchart LR
 Solid lines = initial single-input recipes. Dashed lines = deferred until `combineLatest`
 (Tier 4) provides multi-input machine support.
 
-### Initial recipes (single-input only)
+### Initial recipes (single-input only) — shipped
 
-- **Glass**: Sand → Glass (map operator, single input)
-- **Silicon**: Sand → Silicon (map operator, single input)
+- **Glass**: Sand → Glass (`makeGlass`, map operator, single input)
+- **Silicon**: Sand → Silicon (`makeSilicon`, map operator, single input)
 
 ### Deferred recipes (require multi-input architecture)
 
@@ -121,20 +131,27 @@ mental model for teaching explicit values.
 3. `filter` → remove unwanted materials
 4. `from` → mine's full yield, needs filter (introduced after `filter`)
 
-### Mines
+### Mines — shipped
 
-Each source material has a dedicated mine tile on the stage map:
+Each source material has a dedicated mine tile on the stage map. Sand Dune and the sink keep their
+original stage-1 coordinates (the "lay pipe" tutorial draws a straight line between them); the
+other 3 mines live off that row so they don't block the tutorial's pipe run — `canPlace` rejects
+laying a conveyor on top of a mine tile, so any mine sharing that row would have made the straight
+run unbuildable:
 
-| Mine        | Position (stage 1) | Produces |
-| ----------- | ------------------ | -------- |
-| Sand Dune   | row 2, col 2       | Sand     |
-| Iron Mine   | row 2, col 4       | Iron     |
-| Coal Seam   | row 2, col 6       | Carbon   |
-| Copper Mine | row 2, col 8       | Copper   |
+| Mine        | Position (stage 1, x,y) | Produces                                 |
+| ----------- | ----------------------- | ---------------------------------------- |
+| Sand Dune   | (1, 2)                  | Sand — `mines[0]`, the tutorial's target |
+| Iron Mine   | (9, 3)                  | Iron                                     |
+| Coal Seam   | (11, 3)                 | Carbon                                   |
+| Copper Mine | (9, 4)                  | Copper                                   |
+| Sink        | (5, 2)                  | —                                        |
 
-Mine tokens in the stage map use the new material short labels (e.g. `MSSSS` for a sand
-dune, `MIIIII` for an iron mine). The `parseStageMap` function in `map-format.ts` handles
-parsing; no engine changes needed beyond updating `MATERIALS` and the map tokens.
+Mine tokens in the stage map use the material short labels, one uppercase letter each
+(`MSSSSS` for the sand dune, `MIIIII` for the iron mine, etc. — `map-format.ts`'s `MINE_TOKEN`
+regex only accepts single uppercase letters, so a material can never have a multi-character
+short label). The `parseStageMap` function in `map-format.ts` handles parsing; no engine changes
+were needed beyond updating `MATERIALS` and the map tokens.
 
 ## Operator & source progression
 
