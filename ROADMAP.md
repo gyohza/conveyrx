@@ -8,11 +8,15 @@ enough to plan, it lives here instead.
 
 ## Shipped
 
-- **Sources**: `of` (fixed 3-item sequence), `from` (6-item mine-yield sequence). Both are
-  subscribe-gated and drain a flat upkeep while subscribed-but-idle (the "memory leak" lesson).
-- **Machines**: `map` (recipe-based transform, currently one recipe: Carbon → Diamond), `filter`
-  (material allow-list, genuinely drops non-matching packets), `take` (count-based, genuinely
-  auto-unsubscribes the upstream source after N items, resets per fresh subscription).
+- **Sources**: `of` (argument-slot source — player fills empty circular slots with specific material
+  types; single-element arguments first, multi-element arguments later) and `from` (mine-yield
+  source — emits the mine's full sequence). Both are subscribe-gated and drain a flat upkeep while
+  subscribed-but-idle (the "memory leak" lesson). The `of` argument-slot mechanic teaches that
+  explicit values produce predictable streams; `from` (introduced later) teaches that data sources
+  produce varied streams.
+- **Machines**: `map` (recipe-based transform), `filter` (material allow-list, genuinely drops
+  non-matching packets), `take` (count-based, genuinely auto-unsubscribes the upstream source after
+  N items, resets per fresh subscription).
 - **Milestone-driven onboarding**: contextual coach-marks triggered by actual play progress, plus a
   Tutorials log of everything triggered so far, replacing a single upfront modal.
 - **Subscriber base**: the sell block is a walled, player-resizable region
@@ -26,6 +30,111 @@ enough to plan, it lives here instead.
   its power glow (`isBasePowered`) only render once it exists. Save version bumped (v3, old saves
   discarded rather than migrated — the shape changed too much). Phases 2 (success/error/complete
   columns + a function palette) and 3 (movable/multiple instances) remain as scoped below.
+
+## Resource system
+
+The production economy. Materials, sources, and recipes — the data that flows through operators.
+Replacing the original carbon→diamond single-recipe system with a multi-source, multi-recipe
+dependency graph.
+
+### Materials
+
+| Material    | Kind          | Role                                                            |
+| ----------- | ------------- | --------------------------------------------------------------- |
+| Sand        | Source        | Base material for glass and silicon                             |
+| Iron        | Source        | Structural material, paired with carbon for steel               |
+| Carbon      | Source        | Paired with iron for steel                                      |
+| Copper      | Source        | Electrical component for motor and solar panel                  |
+| Glass       | Processed     | Sand → Glass (single-input recipe)                              |
+| Silicon     | Processed     | Sand → Silicon (single-input recipe)                            |
+| Steel       | Processed     | Iron + Carbon → Steel (multi-input recipe — deferred)           |
+| Motor       | Manufacturing | Steel + Copper → Motor (multi-input — deferred)                 |
+| Solar Panel | Manufacturing | Glass + Silicon + Copper → Solar Panel (multi-input — deferred) |
+| Rover       | Manufacturing | Motor + Solar Panel → Rover (multi-input — deferred)            |
+| Slag        | Waste         | Negative-value byproduct; teaches filtering                     |
+
+### Dependency graph
+
+```mermaid
+flowchart LR
+  SD["Sand Dune"] --> Sand
+  IM["Iron Mine"] --> Iron
+  CM["Coal Seam"] --> Carbon
+  CP["Copper Mine"] --> Copper
+
+  Sand --> Glass
+  Sand --> Silicon
+
+  Iron -.->|deferred| Steel
+  Carbon -.->|deferred| Steel
+
+  Steel -.->|deferred| Motor
+  Copper -.->|deferred| Motor
+
+  Glass -.->|deferred| SolarPanel
+  Silicon -.->|deferred| SolarPanel
+  Copper -.->|deferred| SolarPanel
+
+  Motor -.->|deferred| Rover
+  SolarPanel -.->|deferred| Rover
+```
+
+Solid lines = initial single-input recipes. Dashed lines = deferred until `combineLatest`
+(Tier 4) provides multi-input machine support.
+
+### Initial recipes (single-input only)
+
+- **Glass**: Sand → Glass (map operator, single input)
+- **Silicon**: Sand → Silicon (map operator, single input)
+
+### Deferred recipes (require multi-input architecture)
+
+- **Steel**: Iron + Carbon → Steel
+- **Motor**: Steel + Copper → Motor
+- **Solar Panel**: Glass + Silicon + Copper → Solar Panel
+- **Rover**: Motor + Solar Panel → Rover
+
+These are blocked on the Tier 4 `combineLatest` architecture work, which allows 2+ inbound
+conveyors into one machine tile. They should be scoped into that tier's design pass, not
+attempted earlier.
+
+### `of` argument-slot mechanic
+
+`of` is the first source the player encounters. Instead of extracting from the mine's yield, the
+player configures it by filling argument slots — empty circles in the source's configuration UI.
+Each slot accepts one material type:
+
+- **Single-element argument** (initial): one circle, one color. The player picks a material and
+  the source emits that material repeatedly. Predictable, controlled, no filtering needed.
+- **Multi-element argument** (later): one circle, split into two or more colors. The player picks
+  multiple materials and the source emits them in sequence. Introduces the concept that a source
+  can produce varied output — which creates the need for `filter`.
+
+The mine tile is a placement constraint (you must build a source on a mine), not the source of
+values. This separates the concept of "where you build" from "what gets produced" — a cleaner
+mental model for teaching explicit values.
+
+**Pedagogical sequence:**
+
+1. `of` with single-element arguments → predictable, clean output
+2. `of` with multi-element arguments → varied output, need for filtering
+3. `filter` → remove unwanted materials
+4. `from` → mine's full yield, needs filter (introduced after `filter`)
+
+### Mines
+
+Each source material has a dedicated mine tile on the stage map:
+
+| Mine        | Position (stage 1) | Produces |
+| ----------- | ------------------ | -------- |
+| Sand Dune   | row 2, col 2       | Sand     |
+| Iron Mine   | row 2, col 4       | Iron     |
+| Coal Seam   | row 2, col 6       | Carbon   |
+| Copper Mine | row 2, col 8       | Copper   |
+
+Mine tokens in the stage map use the new material short labels (e.g. `MSSSS` for a sand
+dune, `MIIIII` for an iron mine). The `parseStageMap` function in `map-format.ts` handles
+parsing; no engine changes needed beyond updating `MATERIALS` and the map tokens.
 
 ## Operator & source progression
 
