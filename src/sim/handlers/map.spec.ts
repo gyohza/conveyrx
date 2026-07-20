@@ -6,38 +6,38 @@ import { RECIPES } from '../content/recipes';
 describe('mapHandler', () => {
   it("transforms a packet matching the recipe's input material and reports the transformation", () => {
     const state = emptyState();
-    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'crystallize');
-    const packet = addPacket(state, 'carbon');
+    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'makeGlass');
+    const packet = addPacket(state, 'sand');
     machine.inputs[0].queue.push(packet.id);
 
     const events = mapHandler.step({ state, machine });
 
-    expect(state.packets[packet.id].material).toBe(RECIPES.crystallize.to);
+    expect(state.packets[packet.id].material).toBe(RECIPES.makeGlass.to);
     expect(machine.inputs[0].queue).toEqual([]);
     expect(machine.outputs[0].queue).toEqual([packet.id]);
     expect(events).toEqual([
-      { type: 'packetTransformed', packetId: packet.id, material: RECIPES.crystallize.to },
+      { type: 'packetTransformed', packetId: packet.id, material: RECIPES.makeGlass.to },
     ]);
   });
 
   it("leaves a packet whose material doesn't match the recipe's input untouched (stall, not loss)", () => {
     const state = emptyState();
-    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'crystallize');
-    const packet = addPacket(state, 'diamond'); // already the recipe's output, not its input
+    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'makeGlass');
+    const packet = addPacket(state, 'glass'); // already the recipe's output, not its input
     machine.inputs[0].queue.push(packet.id);
 
     const events = mapHandler.step({ state, machine });
 
     expect(events).toEqual([]);
     expect(machine.inputs[0].queue).toEqual([packet.id]);
-    expect(state.packets[packet.id].material).toBe('diamond');
+    expect(state.packets[packet.id].material).toBe('glass');
   });
 
   it('drains a finished packet onto the conveyor it faces', () => {
     const state = emptyState();
-    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'crystallize');
+    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'makeGlass');
     const conveyor = addConveyor(state, { x: 2, y: 0 }, 'east');
-    const packet = addPacket(state, 'diamond');
+    const packet = addPacket(state, 'glass');
     machine.outputs[0].queue.push(packet.id);
 
     const events = mapHandler.step({ state, machine });
@@ -51,8 +51,8 @@ describe('mapHandler', () => {
 
   it('holds the finished packet when nothing downstream can accept it (stall, not loss)', () => {
     const state = emptyState();
-    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'crystallize');
-    const packet = addPacket(state, 'diamond');
+    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'makeGlass');
+    const packet = addPacket(state, 'glass');
     machine.outputs[0].queue.push(packet.id);
 
     const events = mapHandler.step({ state, machine });
@@ -63,20 +63,20 @@ describe('mapHandler', () => {
 
   it('leaves the input packet untouched while the output port is occupied', () => {
     const state = emptyState();
-    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'crystallize');
-    machine.outputs[0].queue.push(addPacket(state, 'diamond').id);
-    const waiting = addPacket(state, 'carbon');
+    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'makeGlass');
+    machine.outputs[0].queue.push(addPacket(state, 'glass').id);
+    const waiting = addPacket(state, 'sand');
     machine.inputs[0].queue.push(waiting.id);
 
     mapHandler.step({ state, machine });
 
     expect(machine.inputs[0].queue).toEqual([waiting.id]);
-    expect(state.packets[waiting.id].material).toBe('carbon');
+    expect(state.packets[waiting.id].material).toBe('sand');
   });
 
   it('does nothing when idle', () => {
     const state = emptyState();
-    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'crystallize');
+    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'makeGlass');
 
     expect(mapHandler.step({ state, machine })).toEqual([]);
   });

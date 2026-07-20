@@ -19,8 +19,8 @@ describe('filterHandler', () => {
 
   it('passes a packet matching any of several allowed materials', () => {
     const state = emptyState();
-    const machine = addMachine(state, 'filter', { x: 1, y: 0 }, ['carbon', 'ice']);
-    const packet = addPacket(state, 'ice');
+    const machine = addMachine(state, 'filter', { x: 1, y: 0 }, ['carbon', 'iron']);
+    const packet = addPacket(state, 'iron');
     machine.inputs[0].queue.push(packet.id);
 
     const events = filterHandler.step({ state, machine });

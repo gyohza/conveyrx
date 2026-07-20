@@ -33,13 +33,13 @@ describe('parseStageMap', () => {
     ]);
   });
 
-  it('resolves every material letter registered in MATERIALS, including ice', () => {
+  it('resolves every material letter registered in MATERIALS, including iron', () => {
     const map = `
       MI .
       .  S
     `;
 
-    expect(parseStageMap(map).mines).toEqual([{ position: { x: 0, y: 0 }, sequence: ['ice'] }]);
+    expect(parseStageMap(map).mines).toEqual([{ position: { x: 0, y: 0 }, sequence: ['iron'] }]);
   });
 
   it('throws on an unknown material letter inside a mine token', () => {
@@ -77,16 +77,16 @@ describe('buildShortLabelIndex', () => {
   it('maps each material by its shortLabel', () => {
     const materials: Record<string, MaterialDef> = {
       carbon: { id: 'carbon', label: 'Carbon', shortLabel: 'C', color: 0, sellPrice: 1 },
-      ice: { id: 'ice', label: 'Ice', shortLabel: 'I', color: 0, sellPrice: 1 },
+      iron: { id: 'iron', label: 'Iron', shortLabel: 'I', color: 0, sellPrice: 1 },
     };
 
-    expect(buildShortLabelIndex(materials)).toEqual({ C: 'carbon', I: 'ice' });
+    expect(buildShortLabelIndex(materials)).toEqual({ C: 'carbon', I: 'iron' });
   });
 
   it('throws when two materials share a shortLabel', () => {
     const materials: Record<string, MaterialDef> = {
       carbon: { id: 'carbon', label: 'Carbon', shortLabel: 'C', color: 0, sellPrice: 1 },
-      diamond: { id: 'diamond', label: 'Diamond', shortLabel: 'C', color: 0, sellPrice: 1 },
+      copper: { id: 'copper', label: 'Copper', shortLabel: 'C', color: 0, sellPrice: 1 },
     };
 
     expect(() => buildShortLabelIndex(materials)).toThrow(/duplicate/i);

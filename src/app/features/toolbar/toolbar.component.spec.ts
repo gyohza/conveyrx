@@ -44,7 +44,7 @@ describe('ToolbarComponent', () => {
 
   it('renders every tool, grouped into Tools, Creation, and Operators sections', () => {
     const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.peakCash = RECIPES.crystallize.cost;
+    engine.state().economy.peakCash = RECIPES.makeGlass.cost;
     const fixture = TestBed.createComponent(ToolbarComponent);
     fixture.detectChanges();
 
@@ -55,7 +55,7 @@ describe('ToolbarComponent', () => {
     expect(text).toContain(SOURCE_KINDS.of.label);
     expect(text).toContain(`Ƶ${OF_COST}`);
     expect(text).toContain('map');
-    expect(text).toContain(`Ƶ${RECIPES.crystallize.cost}`);
+    expect(text).toContain(`Ƶ${RECIPES.makeGlass.cost}`);
 
     const headings = [...element.querySelectorAll('h2')].map((h) => h.textContent?.trim());
     expect(headings).toEqual(['Tools', 'Creation', 'Operators']);
@@ -147,7 +147,7 @@ describe('ToolbarComponent', () => {
 
   it('disables tools the player cannot afford', () => {
     const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.peakCash = RECIPES.crystallize.cost;
+    engine.state().economy.peakCash = RECIPES.makeGlass.cost;
     engine.state().economy.cash = 0;
     const fixture = TestBed.createComponent(ToolbarComponent);
     fixture.detectChanges();

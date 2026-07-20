@@ -165,7 +165,7 @@ describe('SimEngineService', () => {
       expect(result.ok).toBe(true);
       expect(Object.keys(engine.state().conveyors)).toHaveLength(0);
       expect(Object.values(engine.state().machines)[0]).toMatchObject({ position: { x: 3, y: 1 } });
-      expect(engine.state().economy.cash).toBe(cashAfterConveyor - RECIPES.crystallize.cost);
+      expect(engine.state().economy.cash).toBe(cashAfterConveyor - RECIPES.makeGlass.cost);
       expect(emitted).toEqual([]); // no packet was riding it, so nothing to despawn
     });
 
@@ -212,14 +212,14 @@ describe('SimEngineService', () => {
 
       const result = engine.reconfigureMachine(
         { x: 3, y: 1 },
-        { kind: 'filter', allow: ['carbon', 'ice'] },
+        { kind: 'filter', allow: ['carbon', 'iron'] },
       );
 
       expect(result).toEqual({ ok: true, costDelta: 0 }); // filter's cost is flat regardless of config
       expect(engine.state().economy.cash).toBe(cashAfterPlacing);
       const machine = Object.values(engine.state().machines)[0];
       expect(machine.kind).toBe('filter');
-      if (machine.kind === 'filter') expect(machine.config.allow).toEqual(['carbon', 'ice']);
+      if (machine.kind === 'filter') expect(machine.config.allow).toEqual(['carbon', 'iron']);
       expect(layoutSpy).toHaveBeenCalledTimes(1);
     });
 
@@ -244,12 +244,12 @@ describe('SimEngineService', () => {
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      const result = engine.reconfigureSource(minePos, ['carbon', 'ice', 'carbon']);
+      const result = engine.reconfigureSource(minePos, ['carbon', 'iron', 'carbon']);
 
       expect(result).toEqual({ ok: true });
       expect(engine.state().economy.cash).toBe(cashAfterPlacing);
       const source = Object.values(engine.state().sources)[0];
-      expect(source.sequence).toEqual(['carbon', 'ice', 'carbon']);
+      expect(source.sequence).toEqual(['carbon', 'iron', 'carbon']);
       expect(layoutSpy).toHaveBeenCalledTimes(1);
     });
 

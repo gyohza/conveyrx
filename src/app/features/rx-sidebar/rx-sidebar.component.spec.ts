@@ -59,7 +59,7 @@ describe('RxSidebarComponent', () => {
     fixture.detectChanges();
 
     const text = (fixture.nativeElement.querySelector('pre') as HTMLElement).textContent ?? '';
-    expect(text).toContain('let sub = ore$.subscribe(');
+    expect(text).toContain('let sub = sand$.subscribe(');
   });
 
   it('logs an unsubscribe statement when a subscribed source is switched off', () => {
@@ -74,7 +74,7 @@ describe('RxSidebarComponent', () => {
     fixture.detectChanges();
 
     const text = (fixture.nativeElement.querySelector('pre') as HTMLElement).textContent ?? '';
-    expect(text).toContain('let sub = ore$.subscribe(');
+    expect(text).toContain('let sub = sand$.subscribe(');
     expect(text).toContain('sub.unsubscribe();');
   });
 

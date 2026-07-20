@@ -16,12 +16,6 @@ function buildWorkingLine(): SimState {
   state.economy.cash = 1000;
   const minePos = STAGE1_MINES[0].position;
   place(state, { type: 'source', kind: 'from' }, minePos);
-  // The mine itself is a mixed carbon/ice deposit (so `of` has a real choice to make); this
-  // pipeline exercises `map`'s carbon-only recipe specifically, so its source gets an
-  // all-carbon sequence instead — an ice packet would otherwise jam forever in the machine's
-  // input port, since `map` only ever takes packets matching its recipe's `from` material.
-  const source = Object.values(state.sources)[0];
-  source.sequence = Array.from({ length: STAGE1_MINES[0].sequence.length }, () => 'carbon');
   const y = minePos.y;
   const endX = STAGE1_SINK_POS.x;
   const machineX = minePos.x + 2;
@@ -48,7 +42,7 @@ describe('tick / stepN — full player-built pipeline', () => {
     expect(Object.keys(state.packets)).toHaveLength(0);
   });
 
-  it('carries packets from source through the map machine to the sink, converting carbon to diamond', () => {
+  it('carries packets from source through the map machine to the sink, converting sand to glass', () => {
     const state = buildWorkingLine();
     const cashBefore = state.economy.cash;
 
@@ -56,9 +50,9 @@ describe('tick / stepN — full player-built pipeline', () => {
     stepN(state, SOURCE_KINDS.from.rateTicks * STAGE1_MINES[0].sequence.length + 40, {
       collectEvents: false,
     });
-    // Each sale is worth the diamond price; the tiny upkeep drain is far smaller than the
+    // Each sale is worth the glass price; the tiny upkeep drain is far smaller than the
     // income from even one sale, so cash must have grown substantially.
-    expect(state.economy.cash).toBeGreaterThan(cashBefore + MATERIALS.diamond.sellPrice * 2);
+    expect(state.economy.cash).toBeGreaterThan(cashBefore + MATERIALS.glass.sellPrice * 2);
     expect(Object.keys(state.packets)).toHaveLength(0);
     expect(Object.values(state.conveyors).every((c) => c.slot === null)).toBe(true);
   });

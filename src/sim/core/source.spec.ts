@@ -120,7 +120,7 @@ describe('stepSource', () => {
     const source = addSource(
       state,
       { x: 0, y: 0 },
-      { kind: 'of', sequence: ['ice', 'carbon'], outputCapacity: 2 },
+      { kind: 'of', sequence: ['iron', 'carbon'], outputCapacity: 2 },
     );
 
     const totalTicks = SOURCE_KINDS.of.rateTicks * 5;
@@ -132,6 +132,6 @@ describe('stepSource', () => {
       }
     }
 
-    expect(spawned).toEqual(['ice', 'carbon']);
+    expect(spawned).toEqual(['iron', 'carbon']);
   });
 });

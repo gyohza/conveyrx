@@ -34,14 +34,14 @@ describe('declareAllSources', () => {
 
   it('adds a .pipe(map(...)) stage for a machine encountered along the way', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 0 }, { sequence: carbons(2) });
+    addSource(state, { x: 0, y: 0 }, { sequence: ['sand', 'sand'] });
     addConveyor(state, { x: 1, y: 0 }, 'east');
     addMachine(state, 'map', { x: 2, y: 0 });
 
     const code = declareAllSources(state);
 
     expect(code).toContain('.pipe(');
-    expect(code).toContain('map(carbon => new Diamond(carbon))');
+    expect(code).toContain('map(sand => new Glass(sand))');
   });
 
   it('represents a filter machine as a filter() predicate', () => {
@@ -55,12 +55,12 @@ describe('declareAllSources', () => {
 
   it('represents a filter allowing several materials as an "any of" predicate', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 0 }, { sequence: ['carbon', 'ice'] });
+    addSource(state, { x: 0, y: 0 }, { sequence: ['carbon', 'iron'] });
     addConveyor(state, { x: 1, y: 0 }, 'east');
-    addMachine(state, 'filter', { x: 2, y: 0 }, ['carbon', 'ice']);
+    addMachine(state, 'filter', { x: 2, y: 0 }, ['carbon', 'iron']);
 
     expect(declareAllSources(state)).toContain(
-      'filter(value => [Carbon, Ice].some(T => value instanceof T))',
+      'filter(value => [Carbon, Iron].some(T => value instanceof T))',
     );
   });
 

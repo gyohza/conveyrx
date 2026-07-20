@@ -1,6 +1,6 @@
 import type { MaterialId } from './materials';
 
-export type RecipeId = 'crystallize';
+export type RecipeId = 'makeGlass' | 'makeSilicon';
 
 export interface RecipeDef {
   id: RecipeId;
@@ -11,5 +11,6 @@ export interface RecipeDef {
 }
 
 export const RECIPES: Record<RecipeId, RecipeDef> = {
-  crystallize: { id: 'crystallize', label: 'Crystallize', from: 'carbon', to: 'diamond', cost: 70 },
+  makeGlass: { id: 'makeGlass', label: 'Make Glass', from: 'sand', to: 'glass', cost: 75 },
+  makeSilicon: { id: 'makeSilicon', label: 'Make Silicon', from: 'sand', to: 'silicon', cost: 85 },
 };

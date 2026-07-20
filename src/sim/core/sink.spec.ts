@@ -8,17 +8,17 @@ describe('stepSink', () => {
     const state = emptyState();
     const sink = addSink(state, { x: 0, y: 0 });
     const carbon = addPacket(state, 'carbon');
-    const diamond = addPacket(state, 'diamond');
-    sink.input.queue.push(carbon.id, diamond.id);
+    const iron = addPacket(state, 'iron');
+    sink.input.queue.push(carbon.id, iron.id);
 
     const events = stepSink(state, sink);
 
-    expect(state.economy.cash).toBe(100 + MATERIALS.carbon.sellPrice + MATERIALS.diamond.sellPrice);
+    expect(state.economy.cash).toBe(100 + MATERIALS.carbon.sellPrice + MATERIALS.iron.sellPrice);
     expect(state.packets[carbon.id]).toBeUndefined();
     expect(sink.input.queue).toEqual([]);
     expect(events).toEqual([
       { type: 'packetDespawned', packetId: carbon.id },
-      { type: 'packetDespawned', packetId: diamond.id },
+      { type: 'packetDespawned', packetId: iron.id },
     ]);
     expect(state.economy.saleCount).toBe(2);
   });
@@ -26,11 +26,11 @@ describe('stepSink', () => {
   it('routes packets to research instead of cash for a research sink, without counting it as a sale', () => {
     const state = emptyState();
     const sink = addSink(state, { x: 0, y: 0 }, { sinkType: 'research' });
-    sink.input.queue.push(addPacket(state, 'diamond').id);
+    sink.input.queue.push(addPacket(state, 'iron').id);
 
     stepSink(state, sink);
 
-    expect(state.economy.research).toBe(MATERIALS.diamond.sellPrice);
+    expect(state.economy.research).toBe(MATERIALS.iron.sellPrice);
     expect(state.economy.cash).toBe(100);
     expect(state.economy.saleCount).toBe(0);
   });

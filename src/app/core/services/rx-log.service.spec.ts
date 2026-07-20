@@ -21,7 +21,7 @@ describe('RxLogService', () => {
     engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     const log = TestBed.inject(RxLogService);
 
-    expect(log.code()).toContain('const ore$ = from(');
+    expect(log.code()).toContain('const sand$ = from(');
     expect(log.code()).not.toContain('.subscribe(');
   });
 
@@ -45,7 +45,7 @@ describe('RxLogService', () => {
 
     engine.toggleSubscribe();
 
-    expect(log.code()).toContain('let sub = ore$.subscribe(');
+    expect(log.code()).toContain('let sub = sand$.subscribe(');
   });
 
   it('appends an unsubscribe() line when the source is switched back off', () => {
@@ -71,8 +71,8 @@ describe('RxLogService', () => {
     engine.toggleSubscribe(); // on again (reassign)
 
     const lines = log.code().split('\n');
-    expect(lines).toContain('let sub = ore$.subscribe();');
-    expect(lines).toContain('sub = ore$.subscribe();');
+    expect(lines).toContain('let sub = sand$.subscribe();');
+    expect(lines).toContain('sub = sand$.subscribe();');
   });
 
   it('clears the activity log — but keeps the fresh declaration — once the layout changes', () => {
@@ -86,7 +86,7 @@ describe('RxLogService', () => {
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 5, y: 1 });
 
     expect(log.code()).not.toContain('.subscribe(');
-    expect(log.code()).toContain('const ore$ = from(');
+    expect(log.code()).toContain('const sand$ = from(');
   });
 
   it('resets the first-subscribe `let` behavior for a source built again after a layout change', () => {
@@ -102,6 +102,6 @@ describe('RxLogService', () => {
     engine.place({ type: 'source', kind: 'from' }, minePos);
     engine.toggleSubscribe(); // on again, for the newly built source
 
-    expect(log.code()).toContain('let sub = ore$.subscribe(');
+    expect(log.code()).toContain('let sub = sand$.subscribe(');
   });
 });

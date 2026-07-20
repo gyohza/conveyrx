@@ -106,7 +106,7 @@ export function addMachine(
       ...base,
       internal: undefined,
       kind,
-      config: { recipeId: (config as RecipeId) ?? 'crystallize' } as MapConfig,
+      config: { recipeId: (config as RecipeId) ?? 'makeGlass' } as MapConfig,
     };
   } else if (kind === 'filter') {
     machine = {

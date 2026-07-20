@@ -88,7 +88,7 @@ describe('WorldRenderer', () => {
 
       const labels = labelsIn(renderer.entityLayer);
       expect(labels).toContain('map');
-      expect(labels).toContain('C→D');
+      expect(labels).toContain('S→G');
       expect(labels).toContain('from');
       // The Subscriber is the box itself (labeled once, on the base's own hull) — it must not
       // also stamp a competing "sell" identity onto the entity layer, as if selling were the
@@ -196,7 +196,7 @@ describe('WorldRenderer', () => {
       const state = emptyState();
       const spring: MineSpec = {
         position: { x: 2, y: 2 },
-        sequence: ['ice', 'ice', 'ice', 'slag', 'slag'],
+        sequence: ['iron', 'iron', 'iron', 'slag', 'slag'],
       };
       state.mines.push(spring);
 
@@ -218,7 +218,7 @@ describe('WorldRenderer', () => {
       const state = emptyState();
       const spring: MineSpec = {
         position: { x: 2, y: 2 },
-        sequence: ['ice', 'ice', 'ice', 'slag', 'slag'],
+        sequence: ['iron', 'iron', 'iron', 'slag', 'slag'],
       };
       state.mines.push(spring);
 
@@ -798,10 +798,10 @@ describe('WorldRenderer', () => {
       renderer.applyEvents(emptyState(), [SPAWN]);
 
       renderer.applyEvents(emptyState(), [
-        { type: 'packetTransformed', packetId: 1, material: 'diamond' },
+        { type: 'packetTransformed', packetId: 1, material: 'glass' },
       ]);
 
-      expect(labelsIn(renderer.packetLayer.children[0] as Container)).toEqual(['D']);
+      expect(labelsIn(renderer.packetLayer.children[0] as Container)).toEqual(['G']);
     });
 
     it('shrinks a despawned packet away and recycles its view for the next spawn', () => {
@@ -825,7 +825,7 @@ describe('WorldRenderer', () => {
       expect(() =>
         renderer.applyEvents(emptyState(), [
           { type: 'packetMoved', packetId: 99, position: { x: 0, y: 0 } },
-          { type: 'packetTransformed', packetId: 99, material: 'diamond' },
+          { type: 'packetTransformed', packetId: 99, material: 'glass' },
           { type: 'packetDespawned', packetId: 99 },
         ]),
       ).not.toThrow();

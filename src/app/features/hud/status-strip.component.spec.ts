@@ -60,7 +60,7 @@ describe('StatusStripComponent', () => {
     const engine = TestBed.inject(SimEngineService);
     const spring: MineSpec = {
       position: { x: 3, y: 3 },
-      sequence: ['ice', 'ice', 'ice', 'slag', 'slag'],
+      sequence: ['iron', 'iron', 'iron', 'slag', 'slag'],
     };
     engine.state().mines.push(spring);
     ui.hoveredPos.set(spring.position);
@@ -69,7 +69,7 @@ describe('StatusStripComponent', () => {
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Spring');
-    expect(text).toContain('Ice');
+    expect(text).toContain('Iron');
     expect(text).toContain('Slag');
     expect(fixture.nativeElement.querySelectorAll('span.rounded-full')).toHaveLength(
       spring.sequence.length,
@@ -87,8 +87,7 @@ describe('StatusStripComponent', () => {
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Carbon');
-    expect(text).toContain('Ice');
+    expect(text).toContain('Sand');
   });
 
   describe('selected machine config', () => {
@@ -116,14 +115,14 @@ describe('StatusStripComponent', () => {
 
       const select = fixture.nativeElement.querySelector('select') as HTMLSelectElement;
       expect(select).not.toBeNull();
-      expect([...select.options].map((o) => o.value)).toEqual(['crystallize']);
+      expect([...select.options].map((o) => o.value)).toEqual(['makeGlass', 'makeSilicon']);
 
-      select.value = 'crystallize';
+      select.value = 'makeSilicon';
       select.dispatchEvent(new Event('change'));
 
       const machine = Object.values(engine.state().machines)[0];
       expect(machine.kind).toBe('map');
-      if (machine.kind === 'map') expect(machine.config.recipeId).toBe('crystallize');
+      if (machine.kind === 'map') expect(machine.config.recipeId).toBe('makeSilicon');
     });
 
     it("shows the filter's per-material pass/block toggles and reconfigures on click", () => {
@@ -135,16 +134,16 @@ describe('StatusStripComponent', () => {
       fixture.detectChanges();
 
       const buttons = [...fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[];
-      const iceButton = buttons.find((b) => b.textContent?.includes('Ice'))!;
-      expect(iceButton.textContent).toContain('block');
+      const ironButton = buttons.find((b) => b.textContent?.includes('Iron'))!;
+      expect(ironButton.textContent).toContain('block');
       expect(fixture.nativeElement.textContent).toContain(`Ƶ${FILTER_COST}`);
 
-      iceButton.click();
+      ironButton.click();
       fixture.detectChanges();
 
       const machine = Object.values(engine.state().machines)[0];
       expect(machine.kind).toBe('filter');
-      if (machine.kind === 'filter') expect(machine.config.allow).toContain('ice');
+      if (machine.kind === 'filter') expect(machine.config.allow).toContain('iron');
     });
 
     it("shows the take machine's count selector and reconfigures it on change", () => {

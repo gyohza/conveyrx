@@ -25,7 +25,7 @@ export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
     expandedDescription:
       "Applies a function to every item as it passes through, producing a new value from each one using the machine's chosen recipe. The source stream is untouched — map always produces a new one.",
     docsUrl: 'https://rxjs.dev/api/index/function/map',
-    availableRecipes: ['crystallize'],
+    availableRecipes: ['makeGlass', 'makeSilicon'],
   },
   filter: {
     kind: 'filter',

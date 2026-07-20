@@ -3,10 +3,10 @@ import { countMaterials } from './materials';
 
 describe('countMaterials', () => {
   it('counts occurrences of each material, preserving first-seen order', () => {
-    const counts = countMaterials(['ice', 'slag', 'ice', 'slag', 'ice']);
+    const counts = countMaterials(['sand', 'slag', 'sand', 'slag', 'sand']);
 
     expect([...counts.entries()]).toEqual([
-      ['ice', 3],
+      ['sand', 3],
       ['slag', 2],
     ]);
   });

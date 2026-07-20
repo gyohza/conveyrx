@@ -6,9 +6,9 @@ import { addConveyor, addMachine, addPacket, emptyState } from '../testing/state
 describe('drainOutput', () => {
   it('hands a finished output packet to the conveyor the machine faces', () => {
     const state = emptyState();
-    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'crystallize');
+    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'makeGlass');
     const conveyor = addConveyor(state, { x: 2, y: 0 }, 'east');
-    const packet = addPacket(state, 'diamond');
+    const packet = addPacket(state, 'glass');
     machine.outputs[0].queue.push(packet.id);
 
     const events: SimEvent[] = [];
@@ -23,8 +23,8 @@ describe('drainOutput', () => {
 
   it('holds the packet when nothing downstream can accept it', () => {
     const state = emptyState();
-    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'crystallize');
-    const packet = addPacket(state, 'diamond');
+    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'makeGlass');
+    const packet = addPacket(state, 'glass');
     machine.outputs[0].queue.push(packet.id);
 
     const events: SimEvent[] = [];
@@ -36,7 +36,7 @@ describe('drainOutput', () => {
 
   it('is a no-op when the output port is empty', () => {
     const state = emptyState();
-    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'crystallize');
+    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'makeGlass');
 
     const events: SimEvent[] = [];
     drainOutput(state, machine, events);

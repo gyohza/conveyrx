@@ -6,10 +6,20 @@ import { GameViewportService } from '../../core/services/game-viewport.service';
 import { SimEngineService } from '../../core/services/sim-engine.service';
 import { STAGE1_MINES } from '@sim/content/stage1-layout';
 import type { PixiGameApp } from '@render/pixi-app';
+import type { MaterialId } from '@sim/content/materials';
+
+/**
+ * The picker's test fixtures need a mine with more than one material to exercise
+ * duplicate/varied-tile behavior — stage 1's real mines are all single-material (see
+ * `stage1-layout.ts`), so this overwrites the copied mine spec `createStage1State` produces
+ * (a deep copy, not the shared `STAGE1_MINES` export) rather than relying on real stage data.
+ */
+const MIXED_YIELD: MaterialId[] = ['carbon', 'carbon', 'iron', 'iron'];
 
 function placeOfSource(engine: SimEngineService): { x: number; y: number } {
   engine.state().economy.cash = 500;
   const pos = STAGE1_MINES[0].position;
+  engine.state().mines[0].sequence = [...MIXED_YIELD];
   engine.place({ type: 'source', kind: 'of' }, pos);
   return pos;
 }
@@ -49,7 +59,7 @@ describe('SourceArgPickerComponent', () => {
     fixture.detectChanges();
 
     const tiles = fixture.nativeElement.querySelectorAll('[role="group"] button[aria-pressed]');
-    expect(tiles).toHaveLength(STAGE1_MINES[0].sequence.length);
+    expect(tiles).toHaveLength(MIXED_YIELD.length);
   });
 
   it('renders a full-screen backdrop behind the panel while open', () => {
@@ -67,7 +77,7 @@ describe('SourceArgPickerComponent', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
     const pos = placeOfSource(engine);
-    engine.reconfigureSource(pos, ['carbon', 'ice']);
+    engine.reconfigureSource(pos, ['carbon', 'iron']);
     tools.selectCell(pos);
     const fixture = TestBed.createComponent(SourceArgPickerComponent);
     fixture.detectChanges();
@@ -78,7 +88,7 @@ describe('SourceArgPickerComponent', () => {
 
     expect(tools.selectedCell()).toBeNull();
     expect(fixture.nativeElement.querySelector('[role="group"]')).toBeNull();
-    expect(Object.values(engine.state().sources)[0].sequence).toEqual(['carbon', 'ice']);
+    expect(Object.values(engine.state().sources)[0].sequence).toEqual(['carbon', 'iron']);
   });
 
   it('pressing Escape closes the picker', () => {
@@ -108,7 +118,7 @@ describe('SourceArgPickerComponent', () => {
     ] as HTMLButtonElement[];
     tiles[0].click(); // carbon
     fixture.detectChanges();
-    tiles[2].click(); // ice
+    tiles[2].click(); // iron
     fixture.detectChanges();
 
     // Toggling alone is a local draft — nothing is committed until Save.
@@ -120,7 +130,7 @@ describe('SourceArgPickerComponent', () => {
     fixture.detectChanges();
 
     const source = Object.values(engine.state().sources)[0];
-    expect(source.sequence).toEqual(['carbon', 'ice']);
+    expect(source.sequence).toEqual(['carbon', 'iron']);
     expect(tools.selectedCell()).toBeNull();
   });
 
@@ -128,7 +138,7 @@ describe('SourceArgPickerComponent', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
     const pos = placeOfSource(engine);
-    engine.reconfigureSource(pos, ['carbon', 'ice']);
+    engine.reconfigureSource(pos, ['carbon', 'iron']);
     tools.selectCell(pos);
     const fixture = TestBed.createComponent(SourceArgPickerComponent);
     fixture.detectChanges();
@@ -144,7 +154,7 @@ describe('SourceArgPickerComponent', () => {
     fixture.detectChanges();
 
     const source = Object.values(engine.state().sources)[0];
-    expect(source.sequence).toEqual(['ice']);
+    expect(source.sequence).toEqual(['iron']);
   });
 
   it('discards an in-progress toggle when the cross button is clicked instead of Save', () => {
@@ -159,7 +169,7 @@ describe('SourceArgPickerComponent', () => {
     const tiles = [
       ...fixture.nativeElement.querySelectorAll('[role="group"] button[aria-pressed]'),
     ] as HTMLButtonElement[];
-    tiles[2].click(); // add ice to the draft, but never save
+    tiles[2].click(); // add iron to the draft, but never save
     fixture.detectChanges();
     (
       fixture.nativeElement.querySelector('[aria-label="Discard changes"]') as HTMLButtonElement
@@ -224,7 +234,7 @@ describe('SourceArgPickerComponent', () => {
     let tiles = [
       ...fixture.nativeElement.querySelectorAll('[role="group"] button[aria-pressed]'),
     ] as HTMLButtonElement[];
-    tiles[2].click(); // draft ice in, but cancel instead of saving
+    tiles[2].click(); // draft iron in, but cancel instead of saving
     fixture.detectChanges();
     (
       fixture.nativeElement.querySelector('[aria-label="Discard changes"]') as HTMLButtonElement
@@ -244,7 +254,7 @@ describe('SourceArgPickerComponent', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
     const pos = placeOfSource(engine);
-    engine.reconfigureSource(pos, ['ice', 'carbon']);
+    engine.reconfigureSource(pos, ['iron', 'carbon']);
     tools.selectCell(pos);
     const fixture = TestBed.createComponent(SourceArgPickerComponent);
     fixture.detectChanges();
@@ -252,7 +262,7 @@ describe('SourceArgPickerComponent', () => {
     const tiles = [
       ...fixture.nativeElement.querySelectorAll('[role="group"] button[aria-pressed]'),
     ] as HTMLButtonElement[];
-    // sequence is [carbon, carbon, ice, ice]; ['ice', 'carbon'] greedily matches ice@2, carbon@0
+    // sequence is [carbon, carbon, iron, iron]; ['iron', 'carbon'] greedily matches iron@2, carbon@0
     expect(tiles[2].getAttribute('aria-pressed')).toBe('true');
     expect(tiles[2].textContent).toContain('1');
     expect(tiles[0].getAttribute('aria-pressed')).toBe('true');

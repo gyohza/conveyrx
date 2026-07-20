@@ -29,7 +29,7 @@ const CONVEYOR_SOUTH = { type: 'conveyor', direction: 'south' } as const;
 const MAP = {
   type: 'machine',
   kind: 'map',
-  recipeId: 'crystallize',
+  recipeId: 'makeGlass',
 } as const;
 const SOURCE = { type: 'source', kind: 'from' } as const;
 const SOURCE_OF = { type: 'source', kind: 'of' } as const;
@@ -65,10 +65,10 @@ describe('grid editing', () => {
       const result = place(state, MAP, CENTER);
 
       expect(result.ok).toBe(true);
-      expect(state.economy.cash).toBe(100 - RECIPES.crystallize.cost);
+      expect(state.economy.cash).toBe(100 - RECIPES.makeGlass.cost);
       expect(Object.values(state.machines)[0]).toMatchObject({
         kind: 'map',
-        config: { recipeId: 'crystallize' },
+        config: { recipeId: 'makeGlass' },
       });
     });
 
@@ -265,7 +265,7 @@ describe('grid editing', () => {
       expect(result.ok).toBe(true);
       expect(Object.keys(state.conveyors)).toHaveLength(0);
       expect(Object.values(state.machines)[0]).toMatchObject({ position: CENTER });
-      expect(state.economy.cash).toBe(cashAfterConveyor - RECIPES.crystallize.cost);
+      expect(state.economy.cash).toBe(cashAfterConveyor - RECIPES.makeGlass.cost);
     });
 
     it('replaces a conveyor that renders as a curve too — curve-vs-straight is a render detail, not a sim one', () => {
@@ -280,7 +280,7 @@ describe('grid editing', () => {
       expect(result.ok).toBe(true);
       expect(Object.values(state.conveyors)[0].position).toEqual(CENTER_WEST);
       expect(Object.values(state.machines)[0]).toMatchObject({ position: CENTER });
-      expect(state.economy.cash).toBe(cashAfterConveyors - RECIPES.crystallize.cost);
+      expect(state.economy.cash).toBe(cashAfterConveyors - RECIPES.makeGlass.cost);
     });
 
     it('despawns a packet riding the replaced conveyor and reports it as an event', () => {
@@ -557,8 +557,8 @@ describe('grid editing', () => {
 
       const result = erase(state, CENTER);
 
-      expect(result).toMatchObject({ ok: true, refund: RECIPES.crystallize.cost });
-      expect(state.economy.cash).toBe(cashAfterMap + RECIPES.crystallize.cost);
+      expect(result).toMatchObject({ ok: true, refund: RECIPES.makeGlass.cost });
+      expect(state.economy.cash).toBe(cashAfterMap + RECIPES.makeGlass.cost);
       expect(Object.keys(state.machines)).toHaveLength(0);
       expect(Object.values(state.conveyors)[0]).toMatchObject({
         position: CENTER,
@@ -581,7 +581,7 @@ describe('grid editing', () => {
 
       const result = clearAll(state);
 
-      expect(result.refund).toBe(CONVEYOR_COST * 3 + RECIPES.crystallize.cost);
+      expect(result.refund).toBe(CONVEYOR_COST * 3 + RECIPES.makeGlass.cost);
       expect(state.economy.cash).toBe(cashAfterBuilding + result.refund);
       expect(Object.keys(state.conveyors)).toHaveLength(0);
       expect(Object.keys(state.machines)).toHaveLength(0);

@@ -4,11 +4,11 @@ import { START_CASH } from './economy';
 import { parseStageMap } from './map-format';
 
 const STAGE1_MAP = `
-  .  .        .  .  .  .  .  .  .
-  .  .        .  .  .  .  .  .  .
-  .  MCCII  .  .  .  S  .  .  .
-  .  .        .  .  .  .  .  .  .
-  .  .        .  .  .  .  .  .  .
+  .  .        .  .  .  .  .  .  .  .  .  .  .
+  .  .        .  .  .  .  .  .  .  .  .  .  .
+  .  MSSSSS   .  .  .  S  .  .  .  .  .  .  .
+  .  .        .  .  .  .  .  .  .  MIIIII  .  MCCCCC  .
+  .  .        .  .  .  .  .  .  .  MUUUUU  .  .  .
 `;
 
 const parsed = parseStageMap(STAGE1_MAP);

@@ -6,10 +6,17 @@ import { traceSourceChain } from '@sim/core/routing';
 import type { SimState } from '@sim/core/state';
 
 const MATERIAL_EMOJI: Record<MaterialId, string> = {
+  sand: '🏜',
+  iron: '🔩',
   carbon: '⚫',
-  diamond: '💎',
+  copper: '🟠',
   slag: '🟤',
-  ice: '🧊',
+  glass: '👓',
+  silicon: '💠',
+  steel: '🔗',
+  motor: '⚙️',
+  solarPanel: '☀️',
+  rover: '🤖',
 };
 
 const LINE_WIDTH = 40;
