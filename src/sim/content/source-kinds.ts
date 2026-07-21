@@ -19,7 +19,7 @@ export const SOURCE_KINDS: Record<SourceKind, SourceKindDef> = {
     kind: 'of',
     label: 'of',
     cost: OF_COST,
-    sequenceLength: 2,
+    sequenceLength: 3,
     rateTicks: 20,
     description: 'starts a stream from explicit values',
     expandedDescription:
