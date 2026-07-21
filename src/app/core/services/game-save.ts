@@ -2,11 +2,13 @@ import type { SimState } from '@sim/core/state';
 
 const SAVE_KEY = 'conveyrx.save.v1';
 /**
- * Bumped for the Subscriber directional-expansion redesign: `Subscription` gained a
- * `committedDirection` field — an older save's shape no longer matches `SimState` at all, so it's
- * discarded rather than migrated, same precedent as every prior bump.
+ * Bumped for the resource-system materials/recipes/stage-1-grid replacement (carbon/diamond/slag/
+ * ice → the 11-material graph, `crystallize` → `makeGlass`/`makeSilicon`, 9×5 grid → 9×8 with 4
+ * mines) — an older save references material and recipe ids that no longer exist and a grid shape
+ * the new mine layout doesn't match, so it's discarded rather than migrated, same precedent as
+ * every prior bump.
  */
-const SAVE_VERSION = 4;
+const SAVE_VERSION = 5;
 
 interface SavePayload {
   version: number;
