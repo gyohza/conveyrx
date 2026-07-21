@@ -142,9 +142,9 @@ run unbuildable:
 | Mine        | Position (stage 1, x,y) | Produces                                 |
 | ----------- | ----------------------- | ---------------------------------------- |
 | Sand Dune   | (1, 2)                  | Sand — `mines[0]`, the tutorial's target |
-| Iron Mine   | (9, 3)                  | Iron                                     |
-| Coal Seam   | (11, 3)                 | Carbon                                   |
-| Copper Mine | (9, 4)                  | Copper                                   |
+| Iron Mine   | (2, 5)                  | Iron                                     |
+| Coal Seam   | (2, 6)                  | Carbon                                   |
+| Copper Mine | (5, 6)                  | Copper                                   |
 | Sink        | (5, 2)                  | —                                        |
 
 Mine tokens in the stage map use the material short labels, one uppercase letter each
