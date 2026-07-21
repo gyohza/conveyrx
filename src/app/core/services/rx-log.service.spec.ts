@@ -17,7 +17,7 @@ describe('RxLogService', () => {
 
   it('shows the fresh declaration for a placed source, with no activity yet', () => {
     const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.cash = 100;
+    engine.state().economy.cash = 1000;
     engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     const log = TestBed.inject(RxLogService);
 
@@ -27,7 +27,7 @@ describe('RxLogService', () => {
 
   it("declares an 'of' source with the of() operator, not from()", () => {
     const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.cash = 100;
+    engine.state().economy.cash = 1000;
     const pos = STAGE1_MINES[0].position;
     engine.place({ type: 'source', kind: 'of' }, pos);
     engine.reconfigureSource(pos, ['carbon', 'carbon']);
@@ -39,7 +39,7 @@ describe('RxLogService', () => {
 
   it('appends a `let sub = ...subscribe(...)` line the first time a source is switched on', () => {
     const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.cash = 100;
+    engine.state().economy.cash = 1000;
     engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     const log = TestBed.inject(RxLogService);
 
@@ -50,7 +50,7 @@ describe('RxLogService', () => {
 
   it('appends an unsubscribe() line when the source is switched back off', () => {
     const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.cash = 100;
+    engine.state().economy.cash = 1000;
     engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     const log = TestBed.inject(RxLogService);
 
@@ -62,7 +62,7 @@ describe('RxLogService', () => {
 
   it('reassigns without `let` on a second subscription, keeping the first line intact too', () => {
     const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.cash = 100;
+    engine.state().economy.cash = 1000;
     engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     const log = TestBed.inject(RxLogService);
 
@@ -77,7 +77,7 @@ describe('RxLogService', () => {
 
   it('clears the activity log — but keeps the fresh declaration — once the layout changes', () => {
     const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.cash = 100;
+    engine.state().economy.cash = 1000;
     engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     const log = TestBed.inject(RxLogService);
     engine.toggleSubscribe();
@@ -91,7 +91,7 @@ describe('RxLogService', () => {
 
   it('resets the first-subscribe `let` behavior for a source built again after a layout change', () => {
     const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.cash = 100;
+    engine.state().economy.cash = 1000;
     const minePos = STAGE1_MINES[0].position;
     engine.place({ type: 'source', kind: 'from' }, minePos);
     const log = TestBed.inject(RxLogService);

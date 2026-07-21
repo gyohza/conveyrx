@@ -76,7 +76,7 @@ describe('WorldRenderer', () => {
     it('renders labeled tiles for every entity, including the recipe on machines', () => {
       const { renderer } = buildRenderer();
       const state = createStage1State();
-      state.economy.cash = 200;
+      state.economy.cash = 1000;
       place(state, { type: 'conveyor', direction: 'east' }, { x: 5, y: 3 });
       place(state, { type: 'machine', kind: 'map' }, { x: 5, y: 3 });
       place(state, { type: 'conveyor', direction: 'east' }, { x: 2, y: 3 });
@@ -242,7 +242,7 @@ describe('WorldRenderer', () => {
     it('tints the source tile green when subscribed and gray when not', () => {
       const { renderer } = buildRenderer();
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       place(state, { type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
 
       state.subscribed = false;
@@ -283,7 +283,7 @@ describe('WorldRenderer', () => {
     it('overlays a plug on the dangling pipe end and shows a "+" CTA on the cell it points into', () => {
       const { renderer, textures } = buildRenderer();
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       addConveyor(state, { x: 2, y: 2 }, 'east');
 
       renderer.buildStatic(state);
@@ -344,7 +344,7 @@ describe('WorldRenderer', () => {
     it('renders no outlet socket before the Subscriber is placed', () => {
       const { renderer } = buildRenderer();
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       addConveyor(state, { x: 2, y: 2 }, 'east');
 
       renderer.buildStatic(state);
@@ -405,7 +405,7 @@ describe('WorldRenderer', () => {
     it('never marks the pre-placement plug as "plugged", even if state.subscribed is somehow true', () => {
       const { renderer, textures } = buildRenderer();
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       addConveyor(state, { x: 2, y: 2 }, 'east');
 
       renderer.buildStatic(state);

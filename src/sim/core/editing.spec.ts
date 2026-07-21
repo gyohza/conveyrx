@@ -8,7 +8,7 @@ import {
   redirectConveyor,
   removeBase,
 } from './editing';
-import { CONVEYOR_COST, FROM_COST, OF_COST, START_CASH } from '../content/economy';
+import { CONVEYOR_COST, FROM_COST, OF_COST, START_CASH, SUBSCRIBER_COST } from '../content/economy';
 import { RECIPES } from '../content/recipes';
 import { STAGE1_MINES, STAGE1_SINK_POS, createStage1State } from '../content/stage1-layout';
 import { addConveyor, addPacket, addSource, emptyState } from '../testing/state-builder';
@@ -60,12 +60,12 @@ describe('grid editing', () => {
     it('places a machine with the requested recipe and charges the machine cost', () => {
       const state = createStage1State();
       place(state, CONVEYOR_EAST, CENTER);
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
 
       const result = place(state, MAP, CENTER);
 
       expect(result.ok).toBe(true);
-      expect(state.economy.cash).toBe(100 - RECIPES.makeGlass.cost);
+      expect(state.economy.cash).toBe(1000 - RECIPES.makeGlass.cost);
       expect(Object.values(state.machines)[0]).toMatchObject({
         kind: 'map',
         config: { recipeId: 'makeGlass' },
@@ -97,7 +97,7 @@ describe('grid editing', () => {
 
     it('rejects placing a source anywhere that is not a mine', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
 
       expect(place(state, SOURCE, SIMPLE)).toEqual({
         ok: false,
@@ -116,7 +116,7 @@ describe('grid editing', () => {
 
     it('still allows a source on the mine tile once a conveyor has been rejected there', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
 
       expect(place(state, SOURCE, STAGE1_MINES[0].position)).toEqual({ ok: true });
     });
@@ -135,13 +135,13 @@ describe('grid editing', () => {
 
     it('places a source onto a mine, taking its material and yield, with no direction of its own', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       const mine = STAGE1_MINES[0];
 
       const result = place(state, SOURCE, mine.position);
 
       expect(result.ok).toBe(true);
-      expect(state.economy.cash).toBe(100 - FROM_COST);
+      expect(state.economy.cash).toBe(1000 - FROM_COST);
       const placed = Object.values(state.sources)[0];
       expect(placed).toMatchObject({
         kind: 'from',
@@ -152,13 +152,13 @@ describe('grid editing', () => {
 
     it('places an of source onto a mine with no arguments yet, charging the cheaper of cost', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       const mine = STAGE1_MINES[0];
 
       const result = place(state, SOURCE_OF, mine.position);
 
       expect(result.ok).toBe(true);
-      expect(state.economy.cash).toBe(100 - OF_COST);
+      expect(state.economy.cash).toBe(1000 - OF_COST);
       const placed = Object.values(state.sources)[0];
       expect(placed).toMatchObject({ kind: 'of', sequence: [] });
     });
@@ -217,7 +217,7 @@ describe('grid editing', () => {
     it('rejects a machine or source in the one-cell buffer ring around the base — pipes only', () => {
       const state = createStage1State();
       state.base = freshBaseRect();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       const ringPos = { x: state.base.min.x, y: state.base.max.y + 1 };
 
       expect(canPlace(state, MAP, ringPos)).toEqual({
@@ -237,7 +237,7 @@ describe('grid editing', () => {
     it('does not restrict placement two or more cells from the base', () => {
       const state = createStage1State();
       state.base = freshBaseRect();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       const farPos = { x: state.base.min.x - 2, y: state.base.min.y };
       place(state, CONVEYOR_EAST, farPos);
 
@@ -248,7 +248,7 @@ describe('grid editing', () => {
   describe('placing an operator onto an existing conveyor', () => {
     it('requires an existing pipe — an operator can never be dropped onto an empty cell', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
 
       expect(canPlace(state, MAP, CENTER)).toEqual({ ok: false, reason: 'requires-pipe' });
       expect(place(state, MAP, CENTER)).toEqual({ ok: false, reason: 'requires-pipe' });
@@ -256,7 +256,7 @@ describe('grid editing', () => {
 
     it('slots onto the pipe for exactly its own cost — no conveyor refund, unlike before', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       place(state, CONVEYOR_EAST, CENTER);
       const cashAfterConveyor = state.economy.cash;
 
@@ -270,7 +270,7 @@ describe('grid editing', () => {
 
     it('replaces a conveyor that renders as a curve too — curve-vs-straight is a render detail, not a sim one', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       place(state, CONVEYOR_EAST, CENTER_WEST); // feeds CENTER from the west
       place(state, CONVEYOR_SOUTH, CENTER); // turns south here: renders as a curve tile
       const cashAfterConveyors = state.economy.cash;
@@ -285,7 +285,7 @@ describe('grid editing', () => {
 
     it('despawns a packet riding the replaced conveyor and reports it as an event', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       place(state, CONVEYOR_EAST, CENTER);
       const conveyor = Object.values(state.conveyors)[0];
       const packet = addPacket(state);
@@ -303,7 +303,7 @@ describe('grid editing', () => {
       const state = emptyState();
       addSource(state, { x: 0, y: 3 });
       addConveyor(state, { x: 1, y: 3 }, 'east');
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       expect(state.subscribed).toBe(true);
 
       const result = place(state, MAP, { x: 1, y: 3 });
@@ -315,7 +315,7 @@ describe('grid editing', () => {
     it('leaves an active subscription alone when the pipe is not on a powered path', () => {
       const state = emptyState();
       addConveyor(state, { x: 1, y: 3 }, 'east'); // no source feeding it
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       expect(state.subscribed).toBe(true);
 
       const result = place(state, MAP, { x: 1, y: 3 });
@@ -332,7 +332,7 @@ describe('grid editing', () => {
       conveyor.slot = packetOnConveyor.id;
       const packetOnSource = addPacket(state);
       source.output.queue.push(packetOnSource.id);
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
 
       const result = place(state, MAP, { x: 1, y: 3 });
 
@@ -353,7 +353,7 @@ describe('grid editing', () => {
       state.subscribed = false;
       addSource(state, { x: 0, y: 3 });
       addConveyor(state, { x: 1, y: 3 }, 'east');
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
 
       const result = place(state, MAP, { x: 1, y: 3 });
 
@@ -363,7 +363,7 @@ describe('grid editing', () => {
 
     it('still blocks placement on a machine, source, or sink (an operator can only ever slot onto a conveyor)', () => {
       const state = createStage1State();
-      state.economy.cash = 200;
+      state.economy.cash = 1000;
       place(state, CONVEYOR_EAST, CENTER);
       place(state, MAP, CENTER);
       place(state, SOURCE, STAGE1_MINES[0].position);
@@ -377,7 +377,7 @@ describe('grid editing', () => {
 
     it('does not replace a conveyor when placing a conveyor or a source', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       place(state, CONVEYOR_EAST, SIMPLE);
 
       expect(place(state, CONVEYOR_WEST, SIMPLE)).toEqual({
@@ -394,7 +394,7 @@ describe('grid editing', () => {
   describe('machine port limits (one incoming, one outgoing)', () => {
     it('allows a machine with exactly one incoming and one outgoing neighbor', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       place(state, CONVEYOR_EAST, CENTER);
       place(state, CONVEYOR_EAST, CENTER_WEST); // feeds into CENTER
       place(state, CONVEYOR_EAST, CENTER_EAST); // merely touches CENTER, receives its output
@@ -404,7 +404,7 @@ describe('grid editing', () => {
 
     it('rejects a conveyor that would give an existing machine a second incoming neighbor', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       place(state, CONVEYOR_EAST, CENTER);
       place(state, MAP, CENTER);
       place(state, CONVEYOR_EAST, CENTER_WEST); // first incoming neighbor, from the west
@@ -417,7 +417,7 @@ describe('grid editing', () => {
 
     it('rejects a conveyor that would give an existing machine a second outgoing neighbor', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       place(state, CONVEYOR_EAST, CENTER);
       place(state, MAP, CENTER);
       place(state, CONVEYOR_EAST, CENTER_EAST); // first outgoing neighbor, to the east
@@ -430,7 +430,7 @@ describe('grid editing', () => {
 
     it('rejects placing a machine into a spot already surrounded by two feeding neighbors', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       place(state, CONVEYOR_EAST, CENTER);
       place(state, CONVEYOR_EAST, CENTER_WEST); // would feed CENTER from the west
       place(state, CONVEYOR_SOUTH, CENTER_NORTH); // would feed CENTER from the north
@@ -443,7 +443,7 @@ describe('grid editing', () => {
 
     it('rejects placing a machine into a spot already surrounded by two non-feeding neighbors', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       place(state, CONVEYOR_EAST, CENTER);
       place(state, CONVEYOR_EAST, CENTER_EAST); // touches CENTER from the east, doesn't feed it
       place(state, CONVEYOR_SOUTH, CENTER_SOUTH); // touches CENTER from the south, doesn't feed it
@@ -456,7 +456,7 @@ describe('grid editing', () => {
 
     it('rejects a conveyor that would give an existing source a second outgoing neighbor', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       const { x, y } = STAGE1_MINES[0].position;
       place(state, SOURCE, { x, y });
       place(state, CONVEYOR_EAST, { x: x + 1, y }); // first outgoing neighbor, to the east
@@ -469,7 +469,7 @@ describe('grid editing', () => {
 
     it('rejects placing a source into a spot already surrounded by two non-feeding neighbors', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       const { x, y } = STAGE1_MINES[0].position;
       place(state, CONVEYOR_EAST, { x: x + 1, y }); // touches the mine from the east, doesn't feed it
       place(state, CONVEYOR_SOUTH, { x, y: y + 1 }); // touches the mine from the south, doesn't feed it
@@ -482,7 +482,7 @@ describe('grid editing', () => {
 
     it('lets an unrelated conveyor placement elsewhere succeed even with a fully-connected machine nearby', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       place(state, CONVEYOR_EAST, CENTER);
       place(state, CONVEYOR_EAST, CENTER_WEST);
       place(state, CONVEYOR_EAST, CENTER_EAST);
@@ -521,7 +521,7 @@ describe('grid editing', () => {
 
     it('refuses to erase the sink, the one remaining map anchor', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       place(state, CONVEYOR_EAST, { x: STAGE1_SINK_POS.x - 1, y: STAGE1_SINK_POS.y });
       place(state, { type: 'subscriber' }, STAGE1_SINK_POS);
 
@@ -530,7 +530,7 @@ describe('grid editing', () => {
 
     it('erases a player-built source for a full refund, unlike the protected sink', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       const minePos = STAGE1_MINES[0].position;
       place(state, SOURCE, minePos);
       const cashAfterBuilding = state.economy.cash;
@@ -550,7 +550,7 @@ describe('grid editing', () => {
 
     it('restores the underlying pipe, in its original direction, once the operator sitting on it is erased', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       place(state, CONVEYOR_SOUTH, CENTER);
       place(state, MAP, CENTER);
       const cashAfterMap = state.economy.cash;
@@ -571,7 +571,7 @@ describe('grid editing', () => {
   describe('clearAll', () => {
     it('erases every conveyor and machine, refunding each — including the pipe an operator was slotted onto', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       place(state, CONVEYOR_EAST, CENTER_WEST);
       place(state, CONVEYOR_EAST, CENTER);
       place(state, MAP, CENTER);
@@ -648,7 +648,7 @@ describe('grid editing', () => {
 
     it('refuses a redirect that would give an existing machine a second outgoing neighbor', () => {
       const state = createStage1State();
-      state.economy.cash = 100;
+      state.economy.cash = 1000;
       place(state, CONVEYOR_EAST, CENTER);
       place(state, MAP, CENTER);
       place(state, CONVEYOR_EAST, CENTER_EAST); // first outgoing neighbor, to the east
@@ -738,6 +738,6 @@ describe('removeBase', () => {
 
     removeBase(state);
 
-    expect(state.economy.cash).toBe(cashBefore + 15);
+    expect(state.economy.cash).toBe(cashBefore + SUBSCRIBER_COST);
   });
 });

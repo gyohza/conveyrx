@@ -206,7 +206,7 @@ describe('ToolbarComponent', () => {
     it('only cursor responds to hotkeys, case-insensitively — all tools are drag-only', () => {
       const tools = TestBed.inject(BuildToolService);
       const engine = TestBed.inject(SimEngineService);
-      engine.state().economy.cash = 100; // enough to afford every tool, including source
+      engine.state().economy.cash = 1000; // enough to afford every tool, including source
       engine.state().economy.peakCash = 100;
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
@@ -243,7 +243,7 @@ describe('ToolbarComponent', () => {
     it('refuses to erase the source with Delete/Backspace while onboarding setup is still in progress', () => {
       const tools = TestBed.inject(BuildToolService);
       const engine = TestBed.inject(SimEngineService);
-      engine.state().economy.cash = 100;
+      engine.state().economy.cash = 1000;
       engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
       tools.selectCell(STAGE1_MINES[0].position);
       const fixture = TestBed.createComponent(ToolbarComponent);
@@ -258,7 +258,7 @@ describe('ToolbarComponent', () => {
     it('erases the source with Delete/Backspace once onboarding setup has completed', () => {
       const tools = TestBed.inject(BuildToolService);
       const engine = TestBed.inject(SimEngineService);
-      engine.state().economy.cash = 100;
+      engine.state().economy.cash = 1000;
       engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
       TestBed.inject(OnboardingService).dismiss(SETUP_HALLMARK_ID);
       tools.selectCell(STAGE1_MINES[0].position);
@@ -566,7 +566,7 @@ describe('ToolbarComponent', () => {
 
     it('refuses to erase the source during onboarding setup', () => {
       const engine = TestBed.inject(SimEngineService);
-      engine.state().economy.cash = 100;
+      engine.state().economy.cash = 1000;
       engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
       registerViewport(STAGE1_MINES[0].position);
       const fixture = TestBed.createComponent(ToolbarComponent);

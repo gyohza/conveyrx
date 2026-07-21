@@ -7,7 +7,7 @@ import { STAGE1_MINES } from '@sim/content/stage1-layout';
 import type { GridPos } from '@sim/core/types';
 
 const CONVEYOR_EAST = { type: 'conveyor', direction: 'east' } as const;
-const MAP = { type: 'machine', kind: 'map', recipeId: 'crystallize' } as const;
+const MAP = { type: 'machine', kind: 'map', recipeId: 'makeGlass' } as const;
 
 /** Lays a pipe pointing into `pos` and drops the Subscriber there, giving the subscription functions/columns to work with. */
 function placeSubscriberAt(engine: SimEngineService, pos: GridPos): void {
@@ -171,7 +171,7 @@ describe('SimEngineService', () => {
 
     it('announces a subscription-changed notification when placing an operator auto-unsubscribes an active stream', () => {
       const engine = TestBed.inject(SimEngineService);
-      engine.state().economy.cash = 200;
+      engine.state().economy.cash = 1000;
       const minePos = STAGE1_MINES[0].position;
       engine.place({ type: 'source', kind: 'from' }, minePos);
       // Directly east of the mine, so the source's output feeds it — a genuinely powered pipe.
@@ -534,7 +534,7 @@ describe('SimEngineService', () => {
 
     it('undoing a subscribe toggle restores the previous subscription state', () => {
       const engine = TestBed.inject(SimEngineService);
-      engine.state().economy.cash = 100;
+      engine.state().economy.cash = 1000;
       engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
 
       engine.toggleSubscribe();
@@ -547,7 +547,7 @@ describe('SimEngineService', () => {
 
     it('discards every in-flight packet and announces its despawn when unsubscribing', () => {
       const engine = TestBed.inject(SimEngineService);
-      engine.state().economy.cash = 100;
+      engine.state().economy.cash = 1000;
       engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
       engine.place(CONVEYOR_EAST, { x: 3, y: 1 });
       const conveyor = Object.values(engine.state().conveyors).find(
@@ -571,7 +571,7 @@ describe('SimEngineService', () => {
   describe('resetGame', () => {
     it('restores the starting cash and clears every player building', () => {
       const engine = TestBed.inject(SimEngineService);
-      engine.state().economy.cash = 100;
+      engine.state().economy.cash = 1000;
       engine.place(CONVEYOR_EAST, { x: 3, y: 1 });
 
       engine.resetGame();
