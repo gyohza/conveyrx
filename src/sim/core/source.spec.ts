@@ -3,6 +3,7 @@ import { stepSource } from './source';
 import { addConveyor, addSource, emptyState } from '../testing/state-builder';
 import { SOURCE_KINDS } from '../content/source-kinds';
 import { SUBSCRIPTION_UPKEEP_PER_TICK } from '../content/economy';
+import { STAGE1_MINES } from '../content/stage1-layout';
 
 describe('stepSource', () => {
   it('produces nothing while unsubscribed, even past its rate interval', () => {
@@ -163,5 +164,24 @@ describe('stepSource', () => {
 
     expect(spawned).toEqual(['iron', 'iron', 'slag', 'iron', 'iron', 'slag']);
     expect(source.sequence).toEqual(spawned);
+  });
+
+  it('a from source emits exactly sequenceLength packets on each stage-1 mine, regardless of token length', () => {
+    for (const mine of STAGE1_MINES) {
+      const state = emptyState(20, 4, 1000);
+      const source = addSource(
+        state,
+        { x: 0, y: 0 },
+        { yields: mine.yields, outputCapacity: SOURCE_KINDS.from.sequenceLength },
+      );
+
+      const totalTicks = SOURCE_KINDS.from.rateTicks * (SOURCE_KINDS.from.sequenceLength! + 3);
+      let spawnCount = 0;
+      for (let i = 0; i < totalTicks; i++) {
+        spawnCount += stepSource(state, source).filter((e) => e.type === 'packetSpawned').length;
+      }
+
+      expect(spawnCount).toBe(SOURCE_KINDS.from.sequenceLength);
+    }
   });
 });
