@@ -170,14 +170,18 @@ currently disallowed by a placement check.
   discrete `MaterialId`, not an arbitrary number, so the accumulator needs a game-native framing
   rather than literal `(acc, val) => acc + val` — e.g. a small selectable set of "accumulator
   recipes" (mirroring `map`'s `RECIPES` pattern), such as a streak counter that upgrades every Nth
-  matching item. Not resolved here — resolve it in that stage's own plan-mode session.
+  matching item. Not resolved here — resolve it in that stage's own plan-mode session. **Must be
+  designed with its `powerDraw` value from day one** — see BACKLOG.md's power-budget entry for why
+  `scan` as the first unbounded stateful operator can't ship free.
 - **`interval` source** — third source kind, never completes on its own. Low engineering risk: the
   `SourceKind` union and `SOURCE_KINDS` map already have the extension point (see the
-  deferred-until doc comment at `src/sim/content/source-kinds.ts:1`). Pairs naturally with `take`
-  (the only way to stop it) and sets up Tier 3.
+  deferred-until doc comment at `src/sim/content/source-kinds.ts:1`). Implementation details in
+  BACKLOG.md. Pairs naturally with `take` (the only way to stop it) and sets up Tier 3.
 
 **Tier 3 — time-windowed, still single-cell**. Builds on Tier 2 — don't start before `interval`
-ships, since it's what makes this tier compelling:
+ships, since it's what makes this tier compelling. **Prerequisite**: `arrivedTick` convention on
+`MachineEntityBase.internal` (see BACKLOG.md) — `debounceTime`/`throttleTime` need a countdown
+measured from arrival at the machine, not from packet birth.
 
 - **`debounceTime`** — new machine kind holding one pending packet plus a per-tick countdown that
   resets on every new arrival; emits only after N ticks of silence. Demonstrable even against
@@ -228,10 +232,16 @@ palette.** Builds on Phase 1 (shipped — see above).
 - Needs real packet classification: today nothing distinguishes "success" from "error" from
   "complete" once a packet reaches the base — everything just sells. What actually routes a packet
   to each column (upstream `filter` conditions? a thrown/failed recipe? `take`'s auto-unsubscribe
-  for "complete"?) is unresolved and needs its own design pass before Phase 2 starts.
+  for "complete"?) is unresolved and needs its own design pass before Phase 2 starts. A
+  `Market`-style per-material sell service (see BACKLOG.md) likely needs to be designed alongside
+  this, not before it.
 - Also reopens the "no entity is bigger than 1×1" limitation flagged for Tier 5
   (`machinePorts`/`entityPortConflict`/sprite baking all assume single-cell), since 3 columns implies
   a wider footprint than today's single-cell-per-slot base rect — solve it once, here.
+- Implementation detail: the operator-config placement-time modal (BACKLOG.md) generalizes
+  `FunctionPickerComponent` from Subscriber-cell-anchored to any-machine-anchored, fed by
+  `traceReachableMaterials`. The modal is also a natural home for `expandedDescription`/`docsUrl`
+  from `MACHINE_DEFS`.
 
 **Subscriber redesign, Phase 3 — movable / multiple subscriber instances.** Deliberately deferred
 (Dan's own call) until Phase 2 is solid. Likely reuses the existing "reconfigure something already
@@ -239,8 +249,8 @@ placed" pattern (`redirectConveyor`, `resizeBaseEdge`) rather than needing new m
 
 **Onboarding opt-out flag** — a user-facing setting to disable coach-marks entirely for players who
 don't want them. Blocked on confirming the milestone-onboarding coach-mark UI and Tutorials log are
-both fully shipped first. Open questions: does it live in a settings panel (none exists yet), is it
-a single global toggle, does dismissing every current coach-mark implicitly count as opting out,
+both fully shipped first. Requires a settings panel (none exists yet — see BACKLOG.md). Open
+questions: single global toggle, does dismissing every coach-mark implicitly count as opting out,
 does it also hide the Tutorials log entry point or just the passive toasts?
 
 **Drag-and-drop tool placement** — let a player drag a tool button directly from the toolbar and
