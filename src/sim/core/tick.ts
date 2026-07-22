@@ -1,4 +1,4 @@
-import { CASH_FLOOR, CASH_FLOOR_REGROWTH_PER_TICK } from '../content/economy';
+import { CASH_FLOOR, CASH_FLOOR_REGROWTH_PER_TICK, roundCents } from '../content/economy';
 import { stepConveyor } from './conveyor';
 import type { SimEvent } from './events';
 import { stepMachine } from './machine';
@@ -31,7 +31,10 @@ export function tick(
 
   // Regrows regardless of subscription state.
   if (state.economy.cash < CASH_FLOOR) {
-    state.economy.cash = Math.min(CASH_FLOOR, state.economy.cash + CASH_FLOOR_REGROWTH_PER_TICK);
+    state.economy.cash = Math.min(
+      CASH_FLOOR,
+      roundCents(state.economy.cash + CASH_FLOOR_REGROWTH_PER_TICK),
+    );
   }
 
   state.tick += 1;

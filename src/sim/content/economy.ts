@@ -32,3 +32,8 @@ export function takeCost(count: number): number {
 export function everAffordable(peakCash: number, cost: number): boolean {
   return peakCash >= cost;
 }
+
+/** Repeated sub-cent float arithmetic (e.g. per-tick upkeep) drifts; snap back to whole cents. */
+export function roundCents(amount: number): number {
+  return Math.round(amount * 100) / 100;
+}

@@ -1,4 +1,4 @@
-import { SUBSCRIPTION_UPKEEP_PER_TICK } from '../content/economy';
+import { roundCents, SUBSCRIPTION_UPKEEP_PER_TICK } from '../content/economy';
 import { SOURCE_KINDS } from '../content/source-kinds';
 import { tryDeliverTo } from './delivery';
 import type { SourceEntity } from './entities';
@@ -33,7 +33,7 @@ export function stepSource(
 
   if (!state.subscribed) return events;
 
-  state.economy.cash -= SUBSCRIPTION_UPKEEP_PER_TICK;
+  state.economy.cash = roundCents(state.economy.cash - SUBSCRIPTION_UPKEEP_PER_TICK);
 
   if (source.cursor >= sourceCap(source)) return events;
 
