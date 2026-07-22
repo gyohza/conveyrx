@@ -6,6 +6,7 @@ import {
   clearAll,
   erase,
   place,
+  reconfigureMachine,
   redirectConveyor,
   removeBase,
   removeSourceSlot,
@@ -493,6 +494,58 @@ describe('grid editing', () => {
       place(state, MAP, CENTER);
 
       expect(place(state, CONVEYOR_WEST, FAR)).toEqual({ ok: true });
+    });
+  });
+
+  describe('reconfigureMachine', () => {
+    it('refunds the difference as cash when downgrading to a cheaper recipe', () => {
+      const state = createStage1State();
+      place(state, CONVEYOR_EAST, CENTER);
+      state.economy.cash = 1000;
+      place(state, MAP, CENTER); // defaults to makeGlass
+      reconfigureMachine(state, CENTER, { kind: 'map', recipeId: 'makeSilicon' });
+      const cashBefore = state.economy.cash;
+
+      const result = reconfigureMachine(state, CENTER, { kind: 'map', recipeId: 'makeGlass' });
+
+      expect(result).toEqual({
+        ok: true,
+        costDelta: RECIPES.makeGlass.cost - RECIPES.makeSilicon.cost,
+      });
+      expect(state.economy.cash).toBe(
+        cashBefore + (RECIPES.makeSilicon.cost - RECIPES.makeGlass.cost),
+      );
+    });
+
+    it('refunds down to the cheapest available configuration', () => {
+      const state = createStage1State();
+      place(state, CONVEYOR_EAST, CENTER);
+      state.economy.cash = 1000;
+      place(state, { type: 'machine', kind: 'take' }, CENTER); // defaults to count 1
+      reconfigureMachine(state, CENTER, { kind: 'take', count: 9 });
+      const cashBefore = state.economy.cash;
+
+      const result = reconfigureMachine(state, CENTER, { kind: 'take', count: 1 });
+
+      expect(result.ok).toBe(true);
+      expect(state.economy.cash).toBeGreaterThan(cashBefore);
+    });
+
+    it('still refunds a downgrade when cash is at zero', () => {
+      const state = createStage1State();
+      place(state, CONVEYOR_EAST, CENTER);
+      state.economy.cash = 1000;
+      place(state, MAP, CENTER); // defaults to makeGlass
+      reconfigureMachine(state, CENTER, { kind: 'map', recipeId: 'makeSilicon' });
+      state.economy.cash = 0;
+
+      const result = reconfigureMachine(state, CENTER, { kind: 'map', recipeId: 'makeGlass' });
+
+      expect(result).toEqual({
+        ok: true,
+        costDelta: RECIPES.makeGlass.cost - RECIPES.makeSilicon.cost,
+      });
+      expect(state.economy.cash).toBe(RECIPES.makeSilicon.cost - RECIPES.makeGlass.cost);
     });
   });
 
