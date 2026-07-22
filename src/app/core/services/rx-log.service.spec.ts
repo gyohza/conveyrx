@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { RxLogService } from './rx-log.service';
 import { SimEngineService } from './sim-engine.service';
 import { STAGE1_MINES } from '@sim/content/stage1-layout';
+import { createPort } from '@sim/core/port';
 
 describe('RxLogService', () => {
   beforeEach(() => {
@@ -59,6 +60,41 @@ describe('RxLogService', () => {
     engine.toggleSubscribe(); // off
 
     expect(log.code()).toContain('sub.unsubscribe();');
+  });
+
+  it('fans one shared subscribe/unsubscribe out to every source on the board', () => {
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 1000;
+    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    const log = TestBed.inject(RxLogService);
+
+    const state = engine.state();
+    const secondId = state.nextEntityId++;
+    state.sources[secondId] = {
+      id: secondId,
+      position: { x: 5, y: 5 },
+      kind: 'from',
+      sequence: [],
+      slotCosts: [],
+      yields: [{ material: 'iron', weight: 1 }],
+      cursor: 0,
+      ticksSinceLastSpawn: 0,
+      output: createPort(1),
+    };
+
+    engine.toggleSubscribe();
+    const subscribedLines = log
+      .code()
+      .split('\n')
+      .filter((l) => l.includes('.subscribe('));
+    expect(subscribedLines).toHaveLength(2);
+
+    engine.toggleSubscribe();
+    const unsubscribedLines = log
+      .code()
+      .split('\n')
+      .filter((l) => l.includes('.unsubscribe()'));
+    expect(unsubscribedLines).toHaveLength(2);
   });
 
   it('reassigns without `let` on a second subscription, keeping the first line intact too', () => {
