@@ -9,9 +9,6 @@ const STAGE1_MAP = `
   .  MSSSSS   .  .  .  S  .  .  .
   .  .        .  .  .  .  .  .  .
   .  .        .  .  .  .  .  .  .
-  .  .  MIIIIX  .  .  .  .  .  .
-  .  .  MCCCCC  .  .  MUUUUX  .  .  .
-  .  .        .  .  .  .  .  .  .
 `;
 
 const parsed = parseStageMap(STAGE1_MAP);
