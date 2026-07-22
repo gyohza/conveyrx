@@ -15,8 +15,11 @@ const ESTIMATED_BUBBLE_HEIGHT = 140;
 const GAP = 10;
 const MARGIN = 8;
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), Math.max(min, max));
+/** Clamps to [min, max] even if the caller passes the bounds in the wrong order. */
+export function clamp(value: number, min: number, max: number): number {
+  const lo = Math.min(min, max);
+  const hi = Math.max(min, max);
+  return Math.min(Math.max(value, lo), hi);
 }
 
 export function computeBubblePlacement(
