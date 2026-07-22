@@ -100,6 +100,8 @@ export function machineCost(machine: MachineEntity): number {
   return costFor({ kind: machine.kind });
 }
 
+/** A `costDelta` that comes out negative (downgrading to a cheaper config) is added back to cash
+ * as a refund, same arithmetic as a positive delta being charged — there's no separate refund path. */
 export function reconfigureMachine(
   state: SimState,
   pos: GridPos,
