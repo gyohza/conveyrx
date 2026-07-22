@@ -1,8 +1,8 @@
 const MATERIAL_DATA = {
-  sand: { id: 'sand', label: 'Sand', shortLabel: 'S', color: 0xd8c48b, sellPrice: 2 },
-  iron: { id: 'iron', label: 'Iron', shortLabel: 'I', color: 0x8b7d77, sellPrice: 2 },
-  carbon: { id: 'carbon', label: 'Carbon', shortLabel: 'C', color: 0x9ca3af, sellPrice: 1 },
-  copper: { id: 'copper', label: 'Copper', shortLabel: 'U', color: 0xd97757, sellPrice: 3 },
+  sand: { id: 'sand', label: 'Sand', shortLabel: 'S', color: 0xd8c48b, sellPrice: 4 },
+  iron: { id: 'iron', label: 'Iron', shortLabel: 'I', color: 0x8b7d77, sellPrice: 4 },
+  carbon: { id: 'carbon', label: 'Carbon', shortLabel: 'C', color: 0x9ca3af, sellPrice: 3 },
+  copper: { id: 'copper', label: 'Copper', shortLabel: 'U', color: 0xd97757, sellPrice: 5 },
   slag: { id: 'slag', label: 'Slag', shortLabel: 'X', color: 0x57534e, sellPrice: -2 },
   glass: { id: 'glass', label: 'Glass', shortLabel: 'G', color: 0xa5f3fc, sellPrice: 9 },
   silicon: { id: 'silicon', label: 'Silicon', shortLabel: 'L', color: 0x64748b, sellPrice: 11 },
