@@ -6,4 +6,5 @@ export type SimEvent =
   | { type: 'packetMoved'; packetId: PacketId; position: GridPos }
   | { type: 'packetTransformed'; packetId: PacketId; material: MaterialId }
   | { type: 'packetDespawned'; packetId: PacketId }
+  | { type: 'packetSold'; packetId: PacketId; material: MaterialId }
   | { type: 'sourceUnsubscribed'; sourceId: EntityId };

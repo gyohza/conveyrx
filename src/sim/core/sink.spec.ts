@@ -17,7 +17,9 @@ describe('stepSink', () => {
     expect(state.packets[carbon.id]).toBeUndefined();
     expect(sink.input.queue).toEqual([]);
     expect(events).toEqual([
+      { type: 'packetSold', packetId: carbon.id, material: 'carbon' },
       { type: 'packetDespawned', packetId: carbon.id },
+      { type: 'packetSold', packetId: iron.id, material: 'iron' },
       { type: 'packetDespawned', packetId: iron.id },
     ]);
     expect(state.economy.saleCount).toBe(2);
