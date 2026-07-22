@@ -15,6 +15,7 @@ import { RECIPES } from '../content/recipes';
 import { STAGE1_MINES, STAGE1_SINK_POS, createStage1State } from '../content/stage1-layout';
 import { addConveyor, addPacket, addSource, emptyState } from '../testing/state-builder';
 import { createSubscription } from './subscriber';
+import type { MineSpec } from './entities';
 import type { GridRect } from './types';
 
 /** A fresh base rect around the sink, matching the shape a placed Subscriber could grow to. */
@@ -682,11 +683,33 @@ describe('grid editing', () => {
 });
 
 describe('buySourceSlot / removeSourceSlot', () => {
-  const PURE_MINE = STAGE1_MINES[0];
-  const MIXED_MINE = STAGE1_MINES[1];
+  const PURE_MINE: MineSpec = {
+    position: { x: 1, y: 0 },
+    yields: [{ material: 'sand', weight: 1 }],
+  };
+  const MIXED_MINE: MineSpec = {
+    position: { x: 3, y: 0 },
+    yields: [
+      { material: 'iron', weight: 4 },
+      { material: 'slag', weight: 1 },
+    ],
+  };
+  const OTHER_MINE: MineSpec = {
+    position: { x: 5, y: 0 },
+    yields: [{ material: 'carbon', weight: 1 }],
+  };
+
+  function slotState(): ReturnType<typeof emptyState> {
+    const state = emptyState(8, 4, 75);
+    state.base = null;
+    state.subscriber = null;
+    state.subscribed = false;
+    state.mines = [PURE_MINE, MIXED_MINE, OTHER_MINE];
+    return state;
+  }
 
   it('charges the first slot at $2 and appends the resolved material', () => {
-    const state = createStage1State();
+    const state = slotState();
     place(state, SOURCE_OF, PURE_MINE.position);
     const cashBefore = state.economy.cash;
 
@@ -700,7 +723,7 @@ describe('buySourceSlot / removeSourceSlot', () => {
   });
 
   it('doubles the price for each subsequent slot', () => {
-    const state = createStage1State();
+    const state = slotState();
     place(state, SOURCE_OF, PURE_MINE.position);
 
     buySourceSlot(state, PURE_MINE.position);
@@ -712,7 +735,7 @@ describe('buySourceSlot / removeSourceSlot', () => {
   });
 
   it('resolves a mixed mine slot by its weighted odds, not player choice', () => {
-    const state = createStage1State();
+    const state = slotState();
     place(state, SOURCE_OF, MIXED_MINE.position);
 
     const iron = buySourceSlot(state, MIXED_MINE.position, () => 0);
@@ -723,7 +746,7 @@ describe('buySourceSlot / removeSourceSlot', () => {
   });
 
   it('refuses to buy without enough cash, leaving the source untouched', () => {
-    const state = createStage1State();
+    const state = slotState();
     place(state, SOURCE_OF, PURE_MINE.position);
     state.economy.cash = 1;
 
@@ -734,19 +757,19 @@ describe('buySourceSlot / removeSourceSlot', () => {
   });
 
   it('refuses on a non-source cell or a from source', () => {
-    const state = createStage1State();
+    const state = slotState();
     state.economy.cash = 1000;
-    place(state, SOURCE, STAGE1_MINES[2].position);
+    place(state, SOURCE, OTHER_MINE.position);
 
     expect(buySourceSlot(state, { x: 0, y: 0 })).toEqual({ ok: false, reason: 'not-a-source' });
-    expect(buySourceSlot(state, STAGE1_MINES[2].position)).toEqual({
+    expect(buySourceSlot(state, OTHER_MINE.position)).toEqual({
       ok: false,
       reason: 'kind-mismatch',
     });
   });
 
   it('removes only the most recent slot, refunding 70% of what it cost', () => {
-    const state = createStage1State();
+    const state = slotState();
     place(state, SOURCE_OF, PURE_MINE.position);
     buySourceSlot(state, PURE_MINE.position); // $2
     buySourceSlot(state, PURE_MINE.position); // $4
@@ -762,7 +785,7 @@ describe('buySourceSlot / removeSourceSlot', () => {
   });
 
   it('refuses to remove once every bought slot has already been emitted', () => {
-    const state = createStage1State();
+    const state = slotState();
     place(state, SOURCE_OF, PURE_MINE.position);
     const source = Object.values(state.sources)[0];
     buySourceSlot(state, PURE_MINE.position);
@@ -775,15 +798,15 @@ describe('buySourceSlot / removeSourceSlot', () => {
   });
 
   it('refuses to remove on a non-source cell or a from source', () => {
-    const state = createStage1State();
+    const state = slotState();
     state.economy.cash = 1000;
-    place(state, SOURCE, STAGE1_MINES[2].position);
+    place(state, SOURCE, OTHER_MINE.position);
 
     expect(removeSourceSlot(state, { x: 0, y: 0 })).toEqual({
       ok: false,
       reason: 'not-a-source',
     });
-    expect(removeSourceSlot(state, STAGE1_MINES[2].position)).toEqual({
+    expect(removeSourceSlot(state, OTHER_MINE.position)).toEqual({
       ok: false,
       reason: 'kind-mismatch',
     });
