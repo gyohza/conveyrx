@@ -33,12 +33,13 @@ enough to plan, it lives here instead.
 - **Resource system (Phases A–E) — materials, mines, calibrated economy, and slag-driven
   filtering**: the old carbon/diamond/slag/ice set is replaced by the 11-material graph below.
   `map`'s recipe choices are now `makeGlass` and `makeSilicon` (both sand → \*); `crystallize` is
-  gone. Stage 1 has 4 mines (Sand Dune, Iron Mine, Coal Seam, Copper Mine) instead of one mixed
-  deposit; Iron and Copper each carry a weighted-odds slag byproduct. `of` slots are bought one at a
-  time at an escalating cost, resolved live against a mine's odds; `from` emits a fixed-length
-  sample of the same odds. A `slag-reaches-subscriber` coach-mark fires the first time a sold packet
-  is slag, ahead of the `filter-unlocked` nudge. See "Resource system" below for the full material
-  table and mine positions. Full phase-by-phase history: `PLAN-resource-system.md`.
+  gone. Stage 1 ships with one mine (Sand Dune, pure sand) — Iron Mine, Coal Seam, and Copper Mine
+  (each with a weighted-odds slag byproduct on Iron/Copper) are designed but deferred to Stage 2, so
+  a first-time player only ever sees one starting source. `of` slots are bought one at a time at an
+  escalating cost, resolved live against a mine's odds; `from` emits a fixed-length sample of the
+  same odds. A `slag-reaches-subscriber` coach-mark fires the first time a sold packet is slag,
+  ahead of the `filter-unlocked` nudge. See "Resource system" below for the full material table and
+  mine positions. Full phase-by-phase history: `PLAN-resource-system.md`.
 
 ## Resource system
 
@@ -133,25 +134,22 @@ mental model for teaching explicit values.
 
 ### Mines — shipped
 
-Each source material has a dedicated mine tile on the stage map. Sand Dune and the sink keep their
-original stage-1 coordinates (the "lay pipe" tutorial draws a straight line between them); the
-other 3 mines live off that row so they don't block the tutorial's pipe run — `canPlace` rejects
-laying a conveyor on top of a mine tile, so any mine sharing that row would have made the straight
-run unbuildable:
+Stage 1 has exactly **one** mine tile: Sand Dune, feeding the "lay pipe" tutorial's straight run to
+the sink. Iron Mine, Coal Seam, and Copper Mine — along with their materials' recipes — are deferred
+to the Stage 2 layout (see BACKLOG.md's Stage 2 prerequisite entry); a 4-mine Stage 1 shipped
+briefly but was reverted for showing too many starting sources at once (see
+`PLAN-resource-system.md`'s known-issues history).
 
-| Mine        | Position (stage 1, x,y) | Produces                                 |
-| ----------- | ----------------------- | ---------------------------------------- |
-| Sand Dune   | (1, 2)                  | Sand — `mines[0]`, the tutorial's target |
-| Iron Mine   | (2, 5)                  | Iron                                     |
-| Coal Seam   | (2, 6)                  | Carbon                                   |
-| Copper Mine | (5, 6)                  | Copper                                   |
-| Sink        | (5, 2)                  | —                                        |
+| Mine      | Position (stage 1, x,y) | Produces                                 |
+| --------- | ----------------------- | ---------------------------------------- |
+| Sand Dune | (1, 2)                  | Sand — `mines[0]`, the tutorial's target |
+| Sink      | (5, 2)                  | —                                        |
 
 Mine tokens in the stage map use the material short labels, one uppercase letter each
-(`MSSSSS` for the sand dune, `MIIIII` for the iron mine, etc. — `map-format.ts`'s `MINE_TOKEN`
-regex only accepts single uppercase letters, so a material can never have a multi-character
-short label). The `parseStageMap` function in `map-format.ts` handles parsing; no engine changes
-were needed beyond updating `MATERIALS` and the map tokens.
+(`MSSSSS` for the sand dune — `map-format.ts`'s `MINE_TOKEN` regex only accepts single uppercase
+letters, so a material can never have a multi-character short label). The `parseStageMap` function
+in `map-format.ts` handles parsing; no engine changes were needed beyond updating `MATERIALS` and
+the map tokens.
 
 ## Operator & source progression
 

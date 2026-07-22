@@ -21,7 +21,7 @@ Rendering is [PixiJS](https://pixijs.com) (procedurally-drawn sprites, no extern
 (top bar, build toolbar, welcome/help dialog) is Angular. The two are kept strictly decoupled from the simulation
 core — see [Project structure](#project-structure).
 
-This repository implements **Stage 1**: a buildable map with 4 mines, 11 materials in a dependency graph,
+This repository implements **Stage 1**: a buildable map with 1 mine, 11 materials in a dependency graph,
 3 operator types (`map`, `filter`, `take`), 2 source kinds (`of`, `from`), a placed Subscriber, drag-to-place
 conveyors, a cost economy, and milestone-driven onboarding — enough to prove the tick engine, the
 editing/backpressure model, the Pixi rendering pipeline, and the Angular integration all work end-to-end
@@ -51,8 +51,7 @@ Other scripts (see `package.json`): `yarn test:ci` (non-watch, with coverage —
 
 ## How the game works (player's perspective)
 
-The map has several fixed **mine** tiles (Sand Dune, Iron Mine, Coal Seam, Copper Mine) and a
-**Subscriber** block the player places. Nothing happens until _you_ wire a source to the Subscriber
+The map has one fixed **mine** tile (Sand Dune) and a **Subscriber** block the player places. Nothing happens until _you_ wire a source to the Subscriber
 and subscribe: pick a tool from the toolbar (or press its shortcut letter, shown on the button),
 click/drag to build, then click the source itself to switch it on. **Cursor** (or
 `Esc`) drops you back to a plain pointer — click a placed block to select it, then `Delete`/`Backspace` erases it,
