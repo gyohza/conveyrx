@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import type { Subscription } from 'rxjs';
 import { BuildToolService } from '@app/core/services/build-tool.service';
+import { canEraseCell } from '@app/core/erase-policy';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { OnboardingService } from '@app/core/services/onboarding.service';
 import { PixiAppFactory } from '@app/core/services/pixi-app-factory.service';
@@ -214,15 +215,8 @@ export class GameCanvasComponent {
     await this.pixiApp.playDissolveIn();
   }
 
-  /**
-   * The player must not delete the source out from under themselves mid-way through the scripted
-   * onboarding arc — several coach-marks anchor to it and its pipe connection by grid position.
-   */
   private canEraseAt(pos: GridPos): boolean {
-    if (!this.engine.canErase(pos)) return false;
-    if (this.engine.isActive(pos)) return false;
-    const kind = findEntityAt(this.engine.state(), pos)?.kind;
-    return kind !== 'source' || this.onboarding.canEraseSource();
+    return canEraseCell(this.engine, this.onboarding, pos);
   }
 
   private refreshPreview(): void {

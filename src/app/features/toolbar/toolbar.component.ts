@@ -5,10 +5,10 @@ import { SOURCE_KINDS } from '@sim/content/source-kinds';
 import type { SourceKind } from '@sim/content/source-kinds';
 import { buildCost } from '@sim/core/editing';
 import type { MachineKind } from '@sim/core/entities';
-import { findEntityAt } from '@sim/core/grid';
 import type { GridPos } from '@sim/core/types';
 import { BuildToolService } from '@app/core/services/build-tool.service';
 import type { ToolId } from '@app/core/services/build-tool.service';
+import { canEraseCell } from '@app/core/erase-policy';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { OnboardingService } from '@app/core/services/onboarding.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
@@ -244,11 +244,8 @@ export class ToolbarComponent {
     if (result.ok && drag.kind === 'of') this.tools.selectCell(pos);
   }
 
-  /** The source is fixed in place while the scripted onboarding setup arc is still in progress. */
   private canErase(pos: GridPos): boolean {
-    if (this.engine.isActive(pos)) return false;
-    const kind = findEntityAt(this.engine.state(), pos)?.kind;
-    return kind !== 'source' || this.onboarding.canEraseSource();
+    return canEraseCell(this.engine, this.onboarding, pos);
   }
 
   protected onKeydown(event: KeyboardEvent): void {

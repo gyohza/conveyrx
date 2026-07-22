@@ -97,6 +97,21 @@ describe('SimEngineService', () => {
       expect(engine.canErase({ x: 4, y: 1 })).toBe(false);
     });
 
+    it('treats an entity on the active subscribed path as not erasable', () => {
+      const engine = TestBed.inject(SimEngineService);
+      engine.state().economy.cash = 1000;
+      engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+      engine.place(CONVEYOR_EAST, { x: 2, y: 2 });
+      engine.place(CONVEYOR_EAST, { x: 3, y: 2 });
+      placeSubscriberAt(engine, { x: 5, y: 2 });
+
+      expect(engine.canErase({ x: 3, y: 2 })).toBe(true);
+
+      engine.toggleSubscribe();
+
+      expect(engine.canErase({ x: 3, y: 2 })).toBe(false);
+    });
+
     it('reports placement validity without mutating', () => {
       const engine = TestBed.inject(SimEngineService);
 

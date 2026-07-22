@@ -273,13 +273,10 @@ export class SimEngineService {
   }
 
   canErase(pos: GridPos): boolean {
-    const target = findEntityAt(this.stateSignal(), pos);
-    return target !== undefined && target.kind !== 'sink';
-  }
-
-  isActive(pos: GridPos): boolean {
-    const target = findEntityAt(this.stateSignal(), pos);
-    return target !== undefined && activeEntityIds(this.stateSignal()).has(target.id);
+    const state = this.stateSignal();
+    const target = findEntityAt(state, pos);
+    if (target === undefined || target.kind === 'sink') return false;
+    return !activeEntityIds(state).has(target.id);
   }
 
   isSubscriberRegion(pos: GridPos): boolean {
