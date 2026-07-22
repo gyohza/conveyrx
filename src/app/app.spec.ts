@@ -14,11 +14,12 @@ describe('App', () => {
           useValue: {
             create: vi.fn().mockResolvedValue({
               applyEvents: vi.fn(),
+              clearPackets: vi.fn(),
               rebuildStatic: vi.fn(),
               refreshCursor: vi.fn(),
               setPreview: vi.fn(),
               setSelection: vi.fn(),
-              setSourceSubscribed: vi.fn(),
+              setSubscribed: vi.fn(),
               extractThumbnails: vi
                 .fn()
                 .mockResolvedValue({ conveyor: 'data:conveyor', map: 'data:map' }),
