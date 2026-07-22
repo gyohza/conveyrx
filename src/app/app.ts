@@ -30,7 +30,6 @@ import { UiStateService } from './core/services/ui-state.service';
     TutorialLogComponent,
   ],
   templateUrl: './app.html',
-  styleUrl: './app.css',
 })
 export class App implements OnInit {
   private readonly clock = inject(SimClockService);
