@@ -34,6 +34,18 @@ describe('SimClockService', () => {
     expect(tickSpy).toHaveBeenCalledTimes(3);
   });
 
+  it('ignores a second start() call instead of layering another subscription', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const tickSpy = vi.spyOn(engine, 'tick');
+    const clock = TestBed.inject(SimClockService);
+
+    clock.start();
+    clock.start();
+    vi.advanceTimersByTime(TICK_INTERVAL_MS * 3);
+
+    expect(tickSpy).toHaveBeenCalledTimes(3);
+  });
+
   it('stops ticking once stop() is called', () => {
     const engine = TestBed.inject(SimEngineService);
     const tickSpy = vi.spyOn(engine, 'tick');
