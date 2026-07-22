@@ -33,6 +33,10 @@ interface ToolButton {
   docsUrl?: string;
 }
 
+function isSourceKind(kind: SourceKind | MachineKind): kind is SourceKind {
+  return kind in SOURCE_KINDS;
+}
+
 const SECTION_CLASSES =
   'flex flex-row items-center gap-2 landscape:w-full landscape:flex-col landscape:items-stretch';
 const DIVIDER_CLASSES =
@@ -202,9 +206,7 @@ export class ToolbarComponent {
 
   protected dragLabel(kind: SourceKind | MachineKind | 'erase'): string {
     if (kind === 'erase') return 'Erase';
-    return kind in SOURCE_KINDS
-      ? SOURCE_KINDS[kind as SourceKind].label
-      : MACHINE_DEFS[kind as MachineKind].label;
+    return isSourceKind(kind) ? SOURCE_KINDS[kind].label : MACHINE_DEFS[kind].label;
   }
 
   protected onDragPointerDown(event: PointerEvent, button: ToolButton): void {
@@ -235,10 +237,9 @@ export class ToolbarComponent {
       if (this.canErase(pos)) this.engine.erase(pos);
       return;
     }
-    const request =
-      drag.kind in SOURCE_KINDS
-        ? ({ type: 'source', kind: drag.kind as SourceKind } as const)
-        : ({ type: 'machine', kind: drag.kind as MachineKind } as const);
+    const request = isSourceKind(drag.kind)
+      ? ({ type: 'source', kind: drag.kind } as const)
+      : ({ type: 'machine', kind: drag.kind } as const);
     const result = this.engine.place(request, pos);
     if (result.ok && drag.kind === 'of') this.tools.selectCell(pos);
   }
