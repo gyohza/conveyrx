@@ -29,7 +29,12 @@ import { Component, input, output } from '@angular/core';
           @if (thumbnailUrl(); as url) {
             <img [src]="url" alt="" class="size-8" draggable="false" />
           } @else if (icon() === 'cursor') {
-            <svg viewBox="0 0 24 24" class="size-5 text-slate-300" fill="currentColor">
+            <svg
+              viewBox="0 0 24 24"
+              class="size-5 text-slate-300"
+              fill="currentColor"
+              aria-hidden="true"
+            >
               <path d="M5 3l14 8.5-6.2 1.3L11 19z" />
             </svg>
           } @else if (icon() === 'erase') {
@@ -41,6 +46,7 @@ import { Component, input, output } from '@angular/core';
               stroke-width="1.8"
               stroke-linecap="round"
               stroke-linejoin="round"
+              aria-hidden="true"
             >
               <path d="M17 3l4 4-10 10H7l-4-4 10-10z" />
               <path d="M7 21h12" />
