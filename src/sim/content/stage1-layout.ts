@@ -1,21 +1,15 @@
 import { computeEvalOrder } from '../core/eval-order';
 import type { SimState } from '../core/state';
 import { START_CASH } from './economy';
-import { parseStageMap } from './map-format';
 
-const STAGE1_MAP = `
-  .  .        .  .  .  .  .  .  .
-  .  .        .  .  .  .  .  .  .
-  .  M5sd     .  .  .  S  .  .  .
-  .  .        .  .  .  .  .  .  .
-  .  .        .  .  .  .  .  .  .
-`;
-
-const parsed = parseStageMap(STAGE1_MAP);
-
-export const STAGE1_GRID = parsed.grid;
-export const STAGE1_SINK_POS = parsed.sinkPos;
-export const STAGE1_MINES = parsed.mines;
+export const STAGE1_GRID = { width: 9, height: 5 };
+export const STAGE1_SINK_POS = { x: 5, y: 2 };
+export const STAGE1_MINES = [
+  {
+    position: { x: 1, y: 2 },
+    yields: [{ material: 'sand' as const, weight: 5 }],
+  },
+];
 
 export function createStage1State(): SimState {
   const state: SimState = {
