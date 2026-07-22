@@ -68,6 +68,15 @@ describe('stepSource', () => {
     expect(state.economy.cash).toBeCloseTo(cashBefore - SUBSCRIPTION_UPKEEP_PER_TICK * 10, 10);
   });
 
+  it('keeps upkeep charges free of floating-point drift', () => {
+    const state = emptyState(20, 4, 100);
+    const source = addSource(state, { x: 0, y: 0 });
+
+    for (let i = 0; i < 3; i++) stepSource(state, source);
+
+    expect(state.economy.cash).toBe(99.97);
+  });
+
   it('charges no upkeep at all while unsubscribed', () => {
     const state = emptyState(20, 4, 1000);
     state.subscribed = false;
