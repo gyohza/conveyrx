@@ -13,11 +13,11 @@ import {
   drawConveyorStubTile,
   drawConveyorTile,
   drawMachineTile,
+  drawMineByproductTile,
   drawMineTile,
   drawOmnidirectionalGhost,
   drawPacketShape,
   drawSourceTile,
-  drawSpringTile,
 } from './shapes';
 import { TILE_MACHINE_KINDS, TILE_SOURCE_KINDS } from './tile-registry';
 
@@ -34,7 +34,7 @@ export interface GameTextures {
   conveyorPlugPlugged: Texture;
   source: Record<SourceKind, Texture>;
   mine: Texture;
-  spring: Texture;
+  mineByproduct: Texture;
   highlight: Texture;
   omnidirectionalGhost: Texture;
 }
@@ -65,7 +65,7 @@ export function warmGameTextures(renderer: Renderer): GameTextures {
     conveyorPlugPlugged: bake(drawConveyorPlugPluggedTile),
     source,
     mine: bake(drawMineTile),
-    spring: bake(drawSpringTile),
+    mineByproduct: bake(drawMineByproductTile),
     highlight: bake(drawCellHighlight),
     omnidirectionalGhost: bake(drawOmnidirectionalGhost),
   };

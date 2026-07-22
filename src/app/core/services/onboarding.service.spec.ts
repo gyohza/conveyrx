@@ -40,7 +40,8 @@ function placeDisconnectedSubscriber(engine: SimEngineService, tools: BuildToolS
   tools.select('of');
   TestBed.flushEffects();
   engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
-  engine.reconfigureSource(SOURCE_POS, ['carbon', 'carbon']);
+  engine.buySourceSlot(SOURCE_POS);
+  engine.buySourceSlot(SOURCE_POS);
   TestBed.flushEffects();
   engine.place(
     { type: 'conveyor', direction: 'east' },
@@ -58,12 +59,13 @@ function runUpToSubscribing(): void {
   const onboarding = TestBed.inject(OnboardingService);
   const tools = TestBed.inject(BuildToolService);
   const engine = TestBed.inject(SimEngineService);
-  engine.state().economy.cash = 70;
+  engine.state().economy.cash = 40;
   onboarding.dismiss('welcome');
   tools.select('of');
   TestBed.flushEffects();
   engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
-  engine.reconfigureSource(SOURCE_POS, ['carbon', 'carbon']);
+  engine.buySourceSlot(SOURCE_POS);
+  engine.buySourceSlot(SOURCE_POS);
   TestBed.flushEffects();
   connectSourceToSink(engine);
   TestBed.flushEffects();
@@ -90,13 +92,14 @@ describe('OnboardingService', () => {
   it('walks the full scripted setup arc in order, with no manual dismiss for action steps', () => {
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.cash = 70;
+    engine.state().economy.cash = 40;
 
     onboarding.dismiss('welcome');
     expect(onboarding.active()?.id).toBe('place-source');
 
     engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
-    engine.reconfigureSource(SOURCE_POS, ['carbon', 'carbon']);
+    engine.buySourceSlot(SOURCE_POS);
+    engine.buySourceSlot(SOURCE_POS);
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('lay-pipe');
 
@@ -396,10 +399,11 @@ describe('OnboardingService', () => {
   it('does not persist a mid-group step, so a reload restarts the whole group from its first step', () => {
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.cash = 70;
+    engine.state().economy.cash = 40;
     onboarding.dismiss('welcome');
     engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
-    engine.reconfigureSource(SOURCE_POS, ['carbon', 'carbon']);
+    engine.buySourceSlot(SOURCE_POS);
+    engine.buySourceSlot(SOURCE_POS);
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('lay-pipe');
     expect(loadSeenIds().has('place-source')).toBe(false);
@@ -480,7 +484,7 @@ describe('OnboardingService', () => {
   it('refuses to let the source be subscribed until the Subscriber is placed and wired up', () => {
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.cash = 70;
+    engine.state().economy.cash = 40;
     onboarding.dismiss('welcome');
     engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
     TestBed.flushEffects();
@@ -506,7 +510,7 @@ describe('OnboardingService', () => {
   it("locks map interaction to the active milestone's grid anchor", () => {
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
-    engine.state().economy.cash = 70;
+    engine.state().economy.cash = 40;
     onboarding.dismiss('welcome');
     engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
     TestBed.flushEffects();

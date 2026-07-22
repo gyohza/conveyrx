@@ -1,4 +1,4 @@
-import type { MineSpec } from '../core/entities';
+import type { MineSpec, MineYield } from '../core/entities';
 import type { GridSize } from '../core/state';
 import type { GridPos } from '../core/types';
 import { MATERIALS } from './materials';
@@ -28,8 +28,9 @@ const MINE_TOKEN = /^M([A-Z]+)$/;
 
 /**
  * Parses a whitespace-separated token grid, one row per line: `.` empty, `S` the cash sink
- * (exactly one), `M<letters>` a mine, one packet per letter, each letter a material's
- * shortLabel — e.g. `MCCCCC` yields 5 carbon, `MIIXIX` a mixed ice/slag spring.
+ * (exactly one), `M<letters>` a mine, each letter a material's shortLabel repeated once per unit
+ * of weight — e.g. `MCCCCC` is a pure mine weighted 100% carbon, `MIIIIX` an iron mine weighted
+ * 4:1 toward iron over its slag byproduct.
  */
 export function parseStageMap(text: string): ParsedStageMap {
   const rows = text
@@ -58,16 +59,21 @@ export function parseStageMap(text: string): ParsedStageMap {
       }
       const mineMatch = MINE_TOKEN.exec(token);
       if (mineMatch) {
-        const sequence = [...mineMatch[1]].map((letter) => {
+        const weights = new Map<MaterialId, number>();
+        for (const letter of mineMatch[1]) {
           const material = SHORT_LABEL_TO_MATERIAL[letter];
           if (!material) {
             throw new Error(
               `Unknown material letter "${letter}" in token "${token}" at (${x}, ${y})`,
             );
           }
-          return material;
-        });
-        mines.push({ position: { x, y }, sequence });
+          weights.set(material, (weights.get(material) ?? 0) + 1);
+        }
+        const yields: MineYield[] = [...weights].map(([material, weight]) => ({
+          material,
+          weight,
+        }));
+        mines.push({ position: { x, y }, yields });
         return;
       }
       throw new Error(`Unknown stage map token "${token}" at (${x}, ${y})`);

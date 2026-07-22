@@ -2,24 +2,25 @@ import { Injectable, computed, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import { tick as tickSim } from '@sim/core/tick';
 import {
+  buySourceSlot,
   canPlace,
   clearAll,
   erase,
   place,
   reconfigureMachine,
-  reconfigureSource,
   redirectConveyor,
   removeBase,
+  removeSourceSlot,
 } from '@sim/core/editing';
 import type {
   BuildRequest,
+  BuySourceSlotResult,
   ConfigUpdate,
   EraseResult,
   PlaceResult,
   ReconfigureResult,
-  ReconfigureSourceResult,
+  RemoveSourceSlotResult,
 } from '@sim/core/editing';
-import type { MaterialId } from '@sim/content/materials';
 import { findEntityAt } from '@sim/core/grid';
 import type { SimEvent } from '@sim/core/events';
 import type { SimState } from '@sim/core/state';
@@ -100,10 +101,22 @@ export class SimEngineService {
     return result;
   }
 
-  reconfigureSource(pos: GridPos, args: MaterialId[]): ReconfigureSourceResult {
+  buySourceSlot(pos: GridPos): BuySourceSlotResult {
     const state = this.stateSignal();
     const before = structuredClone(state);
-    const result = reconfigureSource(state, pos, args);
+    const result = buySourceSlot(state, pos);
+    if (result.ok) {
+      this.pushUndo(before);
+      this.publish(state);
+      this.layoutChanged.next();
+    }
+    return result;
+  }
+
+  removeSourceSlot(pos: GridPos): RemoveSourceSlotResult {
+    const state = this.stateSignal();
+    const before = structuredClone(state);
+    const result = removeSourceSlot(state, pos);
     if (result.ok) {
       this.pushUndo(before);
       this.publish(state);

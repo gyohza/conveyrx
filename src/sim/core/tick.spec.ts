@@ -3,7 +3,11 @@ import { stepN, tick } from './tick';
 import { place } from './editing';
 import { addSubscriberFunction } from './subscriber';
 import { toggleSubscribe } from './subscription';
-import { SUBSCRIPTION_UPKEEP_PER_TICK } from '../content/economy';
+import {
+  CASH_FLOOR,
+  CASH_FLOOR_REGROWTH_PER_TICK,
+  SUBSCRIPTION_UPKEEP_PER_TICK,
+} from '../content/economy';
 import { MATERIALS } from '../content/materials';
 import { SOURCE_KINDS } from '../content/source-kinds';
 import { STAGE1_MINES, STAGE1_SINK_POS, createStage1State } from '../content/stage1-layout';
@@ -46,8 +50,8 @@ describe('tick / stepN — full player-built pipeline', () => {
     const state = buildWorkingLine();
     const cashBefore = state.economy.cash;
 
-    // The full sequence (the first mine's yield) plus enough ticks for the last one to transit.
-    stepN(state, SOURCE_KINDS.from.rateTicks * STAGE1_MINES[0].sequence.length + 40, {
+    // The from source's full emission count plus enough ticks for the last one to transit.
+    stepN(state, SOURCE_KINDS.from.rateTicks * SOURCE_KINDS.from.sequenceLength! + 40, {
       collectEvents: false,
     });
     // Each sale is worth the glass price; the tiny upkeep drain is far smaller than the
@@ -87,6 +91,28 @@ describe('tick / stepN — full player-built pipeline', () => {
       cashAfterBuilding - SUBSCRIPTION_UPKEEP_PER_TICK * ticks,
       10,
     );
+  });
+
+  it('regrows cash below the floor by exactly one regrowth tick per tick, and never past it', () => {
+    const state = createStage1State();
+    state.economy.cash = CASH_FLOOR - 1;
+
+    const { state: after } = tick(state);
+
+    expect(after.economy.cash).toBeCloseTo(CASH_FLOOR - 1 + CASH_FLOOR_REGROWTH_PER_TICK, 10);
+
+    for (let i = 0; i < 1000; i++) tick(state);
+
+    expect(state.economy.cash).toBe(CASH_FLOOR);
+  });
+
+  it('leaves cash untouched once at or above the floor', () => {
+    const state = createStage1State();
+    state.economy.cash = CASH_FLOOR;
+
+    tick(state);
+
+    expect(state.economy.cash).toBe(CASH_FLOOR);
   });
 
   it('produces identical results stepped one tick at a time or via a single stepN call (determinism)', () => {

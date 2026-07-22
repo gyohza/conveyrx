@@ -1,3 +1,4 @@
+import { CASH_FLOOR, CASH_FLOOR_REGROWTH_PER_TICK } from '../content/economy';
 import { stepConveyor } from './conveyor';
 import type { SimEvent } from './events';
 import { stepMachine } from './machine';
@@ -5,7 +6,10 @@ import { stepSink } from './sink';
 import { stepSource } from './source';
 import type { SimState } from './state';
 
-export function tick(state: SimState): { state: SimState; events: SimEvent[] } {
+export function tick(
+  state: SimState,
+  random: () => number = Math.random,
+): { state: SimState; events: SimEvent[] } {
   const events: SimEvent[] = [];
 
   for (const step of state.evalOrder) {
@@ -20,9 +24,14 @@ export function tick(state: SimState): { state: SimState; events: SimEvent[] } {
         events.push(...stepMachine(state, state.machines[step.id]));
         break;
       case 'source':
-        events.push(...stepSource(state, state.sources[step.id]));
+        events.push(...stepSource(state, state.sources[step.id], random));
         break;
     }
+  }
+
+  // Regrows regardless of subscription state.
+  if (state.economy.cash < CASH_FLOOR) {
+    state.economy.cash = Math.min(CASH_FLOOR, state.economy.cash + CASH_FLOOR_REGROWTH_PER_TICK);
   }
 
   state.tick += 1;
@@ -32,13 +41,14 @@ export function tick(state: SimState): { state: SimState; events: SimEvent[] } {
 export function stepN(
   state: SimState,
   n: number,
-  opts: { collectEvents?: boolean } = {},
+  opts: { collectEvents?: boolean; random?: () => number } = {},
 ): { state: SimState; events: SimEvent[] } {
   const collectEvents = opts.collectEvents ?? true;
+  const random = opts.random ?? Math.random;
   const events: SimEvent[] = [];
 
   for (let i = 0; i < n; i++) {
-    const result = tick(state);
+    const result = tick(state, random);
     if (collectEvents) {
       events.push(...result.events);
     }

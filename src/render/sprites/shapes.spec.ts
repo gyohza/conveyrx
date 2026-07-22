@@ -15,12 +15,12 @@ import {
   drawConveyorTile,
   drawDashedRoundedRect,
   drawMachineTile,
+  drawMineByproductTile,
   drawMineTile,
   drawOmnidirectionalGhost,
   drawPacketShape,
   drawPowerSymbol,
   drawSourceTile,
-  drawSpringTile,
   straightRailPath,
 } from './shapes';
 
@@ -39,7 +39,7 @@ describe('procedural shapes', () => {
     ['source of', () => drawSourceTile('of')],
     ['source from', () => drawSourceTile('from')],
     ['mine', drawMineTile],
-    ['spring', drawSpringTile],
+    ['mine byproduct', drawMineByproductTile],
     ['highlight', drawCellHighlight],
     ['omnidirectional ghost', drawOmnidirectionalGhost],
     [

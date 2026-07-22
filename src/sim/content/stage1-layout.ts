@@ -9,8 +9,8 @@ const STAGE1_MAP = `
   .  MSSSSS   .  .  .  S  .  .  .
   .  .        .  .  .  .  .  .  .
   .  .        .  .  .  .  .  .  .
-  .  .  MIIIII  .  .  .  .  .  .
-  .  .  MCCCCC  .  .  MUUUUU  .  .  .
+  .  .  MIIIIX  .  .  .  .  .  .
+  .  .  MCCCCC  .  .  MUUUUX  .  .  .
   .  .        .  .  .  .  .  .  .
 `;
 
@@ -33,7 +33,7 @@ export function createStage1State(): SimState {
     packets: {},
     mines: STAGE1_MINES.map((mine) => ({
       position: { ...mine.position },
-      sequence: [...mine.sequence],
+      yields: mine.yields.map((y) => ({ ...y })),
     })),
     economy: { cash: START_CASH, research: 0, peakCash: START_CASH, saleCount: 0 },
     evalOrder: [],

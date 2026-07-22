@@ -11,6 +11,6 @@ export interface RecipeDef {
 }
 
 export const RECIPES: Record<RecipeId, RecipeDef> = {
-  makeGlass: { id: 'makeGlass', label: 'Make Glass', from: 'sand', to: 'glass', cost: 80 },
-  makeSilicon: { id: 'makeSilicon', label: 'Make Silicon', from: 'sand', to: 'silicon', cost: 90 },
+  makeGlass: { id: 'makeGlass', label: 'Make Glass', from: 'sand', to: 'glass', cost: 60 },
+  makeSilicon: { id: 'makeSilicon', label: 'Make Silicon', from: 'sand', to: 'silicon', cost: 70 },
 };

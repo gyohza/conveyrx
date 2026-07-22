@@ -2,6 +2,7 @@ import { findBaseEntryConveyor } from '@sim/core/base';
 import { buildCost } from '@sim/core/editing';
 import { findEntityAt } from '@sim/core/grid';
 import { isSourceConnectedToBase, machinePorts } from '@sim/core/routing';
+import { sourceCap } from '@sim/core/source';
 import type { SimState } from '@sim/core/state';
 import { danglingConveyorTarget } from '@sim/core/subscriber';
 import type { GridPos, GridRect } from '@sim/core/types';
@@ -186,7 +187,7 @@ export function isSourceConnectedToSubscriber(state: SimState): boolean {
 export function hasFullyDrainedSource(state: SimState): boolean {
   return (
     state.subscribed &&
-    Object.values(state.sources).some((source) => source.cursor >= source.sequence.length) &&
+    Object.values(state.sources).some((source) => source.cursor >= sourceCap(source)) &&
     Object.keys(state.packets).length === 0
   );
 }
@@ -209,8 +210,8 @@ export const MILESTONES: readonly MilestoneDef[] = [
   },
   {
     id: 'configure-source',
-    title: 'Pick its values',
-    body: 'Click the yield tiles next to your source to pick its values, in order — this is what `of()` will emit.',
+    title: 'Buy its first value',
+    body: 'Click the + next to your source to buy its first value — each one costs more than the last.',
     isTriggered: () => true,
     anchor: sourceAnchor(),
     autoCompleteWhen: ({ state }) =>

@@ -2,13 +2,11 @@ import type { SimState } from '@sim/core/state';
 
 const SAVE_KEY = 'conveyrx.save.v1';
 /**
- * Bumped for the resource-system materials/recipes/stage-1-grid replacement (carbon/diamond/slag/
- * ice → the 11-material graph, `crystallize` → `makeGlass`/`makeSilicon`, 9×5 grid → 9×8 with 4
- * mines) — an older save references material and recipe ids that no longer exist and a grid shape
- * the new mine layout doesn't match, so it's discarded rather than migrated, same precedent as
- * every prior bump.
+ * Bumped for the weighted-odds mine/`of` economy rollout: `MineSpec.sequence` → `.yields`, and
+ * `SourceEntity` gained `slotCosts`/`yields` fields — an older save's shape no longer matches
+ * these types, so it's discarded rather than migrated, same precedent as every prior bump.
  */
-const SAVE_VERSION = 5;
+const SAVE_VERSION = 6;
 
 interface SavePayload {
   version: number;

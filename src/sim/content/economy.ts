@@ -1,12 +1,26 @@
 export const CONVEYOR_COST = 1;
-export const OF_COST = 10;
 export const FROM_COST = 140;
 export const FILTER_COST = 110;
 export const SUBSCRIBER_COST = 5;
-export const START_CASH = 75;
+export const START_CASH = 55;
 
 /** Charged every tick a source is subscribed, regardless of whether it's actively delivering. */
 export const SUBSCRIPTION_UPKEEP_PER_TICK = 0.01;
+
+/** Cost lives entirely in `of`'s argument slots, see {@link ofSlotCost}. */
+export const OF_PLACEMENT_COST = 0;
+
+/** Doubles per slot already bought: 1st $2, 2nd $4, 3rd $8, ... */
+export function ofSlotCost(filledCount: number): number {
+  return 2 * 2 ** filledCount;
+}
+
+export const SLOT_REFUND_RATE = 0.7;
+
+/** Bankruptcy-assistance floor for the escalating `of` slot economy. */
+export const CASH_FLOOR = 20;
+
+export const CASH_FLOOR_REGROWTH_PER_TICK = SUBSCRIPTION_UPKEEP_PER_TICK * 2;
 
 export const TAKE_BASE_COST = 170;
 export const TAKE_COST_PER_UNIT = 5;

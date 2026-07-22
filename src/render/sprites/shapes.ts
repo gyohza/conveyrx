@@ -278,25 +278,24 @@ export function drawMineTile(): Graphics {
   return g;
 }
 
-function drawDrop(g: Graphics, r: number, color: number): Graphics {
-  const cy = 5;
-  const topY = cy - r * 1.9;
-  g.moveTo(0, topY)
-    .quadraticCurveTo(r, topY, r, cy)
-    .arc(0, cy, r, 0, Math.PI)
-    .quadraticCurveTo(-r, topY, 0, topY)
-    .closePath()
-    .fill({ color });
-  return g;
-}
-
-export function drawSpringTile(): Graphics {
+export function drawMineByproductTile(): Graphics {
   const g = new Graphics();
-  drawWashedGround(g, 0x06b6d4);
+  drawWashedGround(g, 0x57534e);
 
-  drawDrop(g, 13, 0x0e7490);
-  drawDrop(g, 10, 0x22d3ee);
-  g.circle(-3, 1, 2.5).fill({ color: 0xa5f3fc, alpha: 0.75 });
+  g.poly([-19, 16, -19, 3, -12, -9, -3, -13, 3, -13, 12, -9, 19, 3, 19, 16]).fill({
+    color: 0x4b4b42,
+  });
+  g.circle(-13, 8, 2).fill({ color: 0x3a3a34 });
+  g.circle(11, 12, 1.6).fill({ color: 0x3a3a34 });
+
+  g.roundRect(-12, -7, 4, 23, 1).fill({ color: 0x5c3f24 });
+  g.roundRect(8, -7, 4, 23, 1).fill({ color: 0x5c3f24 });
+  g.roundRect(-13, -10, 26, 5, 1).fill({ color: 0x7a5530 });
+  g.roundRect(-13, -10, 26, 1.5).fill({ color: 0x9c7040, alpha: 0.7 });
+
+  g.roundRect(-7, -4, 14, 20, 2).fill({ color: 0x12100b });
+  g.roundRect(-5, -1, 10, 17, 2).fill({ color: 0x030302 });
+  g.moveTo(-5, 10).lineTo(-1, 2).lineTo(3, 12).lineTo(5, 4).stroke({ color: 0x8a8578, width: 2.5 });
 
   return g;
 }

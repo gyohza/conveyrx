@@ -1,8 +1,9 @@
 import { MATERIALS } from '@sim/content/materials';
 import type { MaterialId } from '@sim/content/materials';
 import { RECIPES } from '@sim/content/recipes';
-import type { MachineEntity, SinkEntity, SourceEntity } from '@sim/core/entities';
+import type { MachineEntity, MineYield, SinkEntity, SourceEntity } from '@sim/core/entities';
 import { traceSourceChain } from '@sim/core/routing';
+import { sourceCap } from '@sim/core/source';
 import type { SimState } from '@sim/core/state';
 
 const MATERIAL_EMOJI: Record<MaterialId, string> = {
@@ -55,9 +56,14 @@ function sinkConsumer(sink: SinkEntity): string {
   return sink.sinkType === 'cash' ? 'subscriber.sell(value)' : 'research(value)';
 }
 
-function sourceVarBase(sequence: MaterialId[]): string {
-  const distinct = new Set(sequence);
-  return distinct.size === 1 ? MATERIALS[sequence[0]].label.toLowerCase() : 'ore';
+/** `from`'s `sequence` is empty until it starts emitting, so naming reads `yields` instead. */
+function sourceMaterials(source: SourceEntity): MaterialId[] {
+  return source.kind === 'from' ? source.yields.map((y) => y.material) : source.sequence;
+}
+
+function sourceVarBase(materials: MaterialId[]): string {
+  const distinct = new Set(materials);
+  return distinct.size === 1 ? MATERIALS[materials[0]].label.toLowerCase() : 'ore';
 }
 
 function sourceSuffix(state: SimState, source: SourceEntity): string {
@@ -68,12 +74,19 @@ function sourceSuffix(state: SimState, source: SourceEntity): string {
 
 /** Stable `X$` variable name for a source, numbered only when more than one source exists. */
 export function sourceVarName(state: SimState, source: SourceEntity): string {
-  return `${sourceVarBase(source.sequence)}${sourceSuffix(state, source)}$`;
+  return `${sourceVarBase(sourceMaterials(source))}${sourceSuffix(state, source)}$`;
 }
 
 /** `sub`, numbered only when more than one source exists — paired 1:1 with {@link sourceVarName}. */
 export function subVarName(state: SimState, source: SourceEntity): string {
   return `sub${sourceSuffix(state, source)}`;
+}
+
+function oddsSummary(yields: MineYield[]): string {
+  const total = yields.reduce((sum, y) => sum + y.weight, 0);
+  return yields
+    .map((y) => `${Math.round((y.weight / total) * 100)}% ${MATERIALS[y.material].label}`)
+    .join(', ');
 }
 
 /**
@@ -85,10 +98,14 @@ export function declareSource(state: SimState, source: SourceEntity, varName: st
   const items = source.sequence.map((material) => MATERIAL_EMOJI[material]);
   const emission = source.kind === 'of' ? wrapCallArgs('of', items) : `from(${wrapArray(items)})`;
   const { machines } = traceSourceChain(state, source);
-  if (machines.length === 0) return `const ${varName} = ${emission};`;
+  const statement =
+    machines.length === 0
+      ? `const ${varName} = ${emission};`
+      : `const ${varName} = ${emission}.pipe(\n${machines.map((machine) => `    ${operatorFor(machine)}`).join(',\n')}\n);`;
 
-  const ops = machines.map((machine) => `    ${operatorFor(machine)}`).join(',\n');
-  return `const ${varName} = ${emission}.pipe(\n${ops}\n);`;
+  const showsOdds =
+    source.kind === 'from' && source.yields.length > 1 && source.cursor < sourceCap(source);
+  return showsOdds ? `${statement} // + weighted draws: ${oddsSummary(source.yields)}` : statement;
 }
 
 export function subscribeStatement(

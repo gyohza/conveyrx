@@ -1,4 +1,4 @@
-import { FROM_COST, OF_COST } from './economy';
+import { FROM_COST, OF_PLACEMENT_COST } from './economy';
 
 /** interval is intentionally absent: it never completes on its own, so it's introduced later, after the subscription/leak lesson from `from` is established. */
 export type SourceKind = 'of' | 'from';
@@ -7,7 +7,8 @@ export interface SourceKindDef {
   kind: SourceKind;
   label: string;
   cost: number;
-  sequenceLength: number;
+  /** `from`-only: its fixed total emission count, independent of the mine (see `sourceCap`). `of` has no fixed length — it only grows via purchased slots. */
+  sequenceLength?: number;
   rateTicks: number;
   description: string;
   expandedDescription: string;
@@ -18,12 +19,11 @@ export const SOURCE_KINDS: Record<SourceKind, SourceKindDef> = {
   of: {
     kind: 'of',
     label: 'of',
-    cost: OF_COST,
-    sequenceLength: 3,
+    cost: OF_PLACEMENT_COST,
     rateTicks: 20,
     description: 'starts a stream from explicit values',
     expandedDescription:
-      'A source operator — RxJS calls this category "source" operators. Emits exactly the values you give it, in the order you pick them, then completes. Nothing is extracted until you subscribe, and you choose every value by hand — nothing is drawn from an iterable automatically.',
+      'A source operator — RxJS calls this category "source" operators. Emits exactly the values you give it, in the order you add them, then completes. Free to place, but each value costs more than the last to add — and on a mine with a byproduct, buying a slot resolves its material by the same odds as `from`. Nothing is extracted until you subscribe.',
     docsUrl: 'https://rxjs.dev/api/index/function/of',
   },
   from: {
@@ -34,7 +34,7 @@ export const SOURCE_KINDS: Record<SourceKind, SourceKindDef> = {
     rateTicks: 20,
     description: 'starts a stream from an iterable',
     expandedDescription:
-      'A source operator — RxJS calls this category "source" operators. Emits each item of the mine\'s yield in order, then completes. Nothing is extracted until you subscribe, and a forgotten subscription keeps draining upkeep even once it\'s done producing.',
+      "A source operator — RxJS calls this category \"source\" operators. Draws each item live from the mine's odds, one at a time, until it's produced its full count, then completes. Nothing is extracted until you subscribe, and a forgotten subscription keeps draining upkeep even once it's done producing.",
     docsUrl: 'https://rxjs.dev/api/index/function/from',
   },
 };

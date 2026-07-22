@@ -47,7 +47,7 @@ describe('stepSource', () => {
       },
     );
 
-    const totalTicks = SOURCE_KINDS.from.rateTicks * (SOURCE_KINDS.from.sequenceLength + 3);
+    const totalTicks = SOURCE_KINDS.from.rateTicks * (SOURCE_KINDS.from.sequenceLength! + 3);
     let spawnCount = 0;
     for (let i = 0; i < totalTicks; i++) {
       spawnCount += stepSource(state, source).filter((e) => e.type === 'packetSpawned').length;
@@ -133,5 +133,35 @@ describe('stepSource', () => {
     }
 
     expect(spawned).toEqual(['iron', 'carbon']);
+  });
+
+  it('a from source on a mixed-yield mine draws each value live, per a fake random sequence', () => {
+    const state = emptyState(20, 4, 1000);
+    const source = addSource(
+      state,
+      { x: 0, y: 0 },
+      {
+        yields: [
+          { material: 'iron', weight: 4 },
+          { material: 'slag', weight: 1 },
+        ],
+        outputCapacity: SOURCE_KINDS.from.sequenceLength,
+      },
+    );
+    const rolls = [0, 0.1, 0.999, 0.2, 0.3, 0.9];
+    let call = 0;
+    const fakeRandom = () => rolls[call++];
+
+    const totalTicks = SOURCE_KINDS.from.rateTicks * SOURCE_KINDS.from.sequenceLength!;
+    const spawned: string[] = [];
+    for (let i = 0; i < totalTicks; i++) {
+      const events = stepSource(state, source, fakeRandom);
+      for (const event of events) {
+        if (event.type === 'packetSpawned') spawned.push(event.material);
+      }
+    }
+
+    expect(spawned).toEqual(['iron', 'iron', 'slag', 'iron', 'iron', 'slag']);
+    expect(source.sequence).toEqual(spawned);
   });
 });

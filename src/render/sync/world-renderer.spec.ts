@@ -5,7 +5,7 @@ import { PLUG_PRONG_LENGTH } from '../sprites/shapes';
 import { CELL_SIZE, TICK_MS, WorldRenderer, cellCenter, craterField } from './world-renderer';
 import { STAGE1_MINES, createStage1State } from '@sim/content/stage1-layout';
 import type { MineSpec } from '@sim/core/entities';
-import { MATERIALS, countMaterials } from '@sim/content/materials';
+import { MATERIALS } from '@sim/content/materials';
 import { place, redirectConveyor } from '@sim/core/editing';
 import { createSubscription } from '@sim/core/subscriber';
 import { toggleSubscribe } from '@sim/core/subscription';
@@ -31,7 +31,7 @@ function buildTextures(): GameTextures {
     conveyorPlug: distinctTexture(),
     conveyorPlugPlugged: distinctTexture(),
     mine: distinctTexture(),
-    spring: distinctTexture(),
+    mineByproduct: distinctTexture(),
     highlight: distinctTexture(),
     omnidirectionalGhost: distinctTexture(),
   };
@@ -191,52 +191,69 @@ describe('WorldRenderer', () => {
       expect(textAt(renderer.gridLayer, '+').position).toMatchObject(cellCenter({ x: 2, y: 1 }));
     });
 
-    it('shows a lettered packet icon and count for each material a mine yields', () => {
+    it('shows a lettered packet icon and odds percentage for each material a byproduct mine yields', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      const spring: MineSpec = {
+      const mine: MineSpec = {
         position: { x: 2, y: 2 },
-        sequence: ['iron', 'iron', 'iron', 'slag', 'slag'],
+        yields: [
+          { material: 'iron', weight: 3 },
+          { material: 'slag', weight: 2 },
+        ],
       };
-      state.mines.push(spring);
+      state.mines.push(mine);
 
       renderer.buildStatic(state);
 
-      const counts = countMaterials(spring.sequence);
+      const labels = labelsIn(renderer.entityLayer);
+      expect(labels).toContain('60%');
+      expect(labels).toContain('40%');
+      expect(labels).toContain(MATERIALS.iron.shortLabel);
+      expect(labels).toContain(MATERIALS.slag.shortLabel);
+    });
+
+    it('shows the material name with no percentage for a pure mine', () => {
+      const { renderer } = buildRenderer();
+      const state = emptyState();
+      const mine: MineSpec = {
+        position: { x: 2, y: 2 },
+        yields: [{ material: 'sand', weight: 1 }],
+      };
+      state.mines.push(mine);
+
+      renderer.buildStatic(state);
 
       const labels = labelsIn(renderer.entityLayer);
-      for (const count of counts.values()) expect(labels).toContain(`×${count}`);
-      for (const material of counts.keys()) {
-        expect(labels).toContain(MATERIALS[material].shortLabel);
-      }
-      expect(labels).not.toContain('I×3');
-      expect(labels).not.toContain('X×2');
+      expect(labels).toContain(MATERIALS.sand.label);
+      expect(labels.some((l) => /%$/.test(l))).toBe(false);
     });
 
     it('stacks a mine yield into one row per distinct material', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      const spring: MineSpec = {
+      const mine: MineSpec = {
         position: { x: 2, y: 2 },
-        sequence: ['iron', 'iron', 'iron', 'slag', 'slag'],
+        yields: [
+          { material: 'iron', weight: 3 },
+          { material: 'slag', weight: 2 },
+        ],
       };
-      state.mines.push(spring);
+      state.mines.push(mine);
 
       renderer.buildStatic(state);
 
-      const counts = countMaterials(spring.sequence);
-      const springCenter = cellCenter(spring.position);
+      const mineCenter = cellCenter(mine.position);
       const badgeYs = renderer.entityLayer.children
         .filter(
           (c): c is Text =>
             c instanceof Text &&
-            /^×\d+$/.test(c.text) &&
-            Math.abs(c.position.x - springCenter.x) < CELL_SIZE / 2 &&
-            Math.abs(c.position.y - springCenter.y) < CELL_SIZE / 2,
+            /^\d+%$/.test(c.text) &&
+            Math.abs(c.position.x - mineCenter.x) < CELL_SIZE / 2 &&
+            Math.abs(c.position.y - mineCenter.y) < CELL_SIZE / 2,
         )
         .map((c) => c.position.y);
 
-      expect(new Set(badgeYs).size).toBe(counts.size);
+      expect(new Set(badgeYs).size).toBe(mine.yields.length);
     });
 
     it('tints the source tile green when subscribed and gray when not', () => {
@@ -260,7 +277,11 @@ describe('WorldRenderer', () => {
     it('shows the remaining item count for a source, reflecting an in-progress cursor', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      addSource(state, { x: 0, y: 0 }, { sequence: ['carbon', 'carbon', 'carbon'] }).cursor = 1;
+      addSource(
+        state,
+        { x: 0, y: 0 },
+        { kind: 'of', sequence: ['carbon', 'carbon', 'carbon'] },
+      ).cursor = 1;
 
       renderer.buildStatic(state);
 
@@ -704,7 +725,11 @@ describe('WorldRenderer', () => {
     it('recomputes the source counter back to full once the source is unsubscribed', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      const source = addSource(state, { x: 0, y: 0 }, { sequence: ['carbon', 'carbon', 'carbon'] });
+      const source = addSource(
+        state,
+        { x: 0, y: 0 },
+        { kind: 'of', sequence: ['carbon', 'carbon', 'carbon'] },
+      );
       source.cursor = 2;
       renderer.buildStatic(state);
 
@@ -719,7 +744,11 @@ describe('WorldRenderer', () => {
     it('recomputes the remaining count when a packet spawns from the source', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      const source = addSource(state, { x: 0, y: 0 }, { sequence: ['carbon', 'carbon', 'carbon'] });
+      const source = addSource(
+        state,
+        { x: 0, y: 0 },
+        { kind: 'of', sequence: ['carbon', 'carbon', 'carbon'] },
+      );
       renderer.buildStatic(state);
       source.cursor = 2;
 
@@ -733,7 +762,7 @@ describe('WorldRenderer', () => {
     it('blinks the counter red once depleted, and shows it steady otherwise', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      const source = addSource(state, { x: 0, y: 0 }, { sequence: ['carbon'] });
+      const source = addSource(state, { x: 0, y: 0 }, { kind: 'of', sequence: ['carbon'] });
       source.cursor = 1;
       renderer.buildStatic(state);
 
@@ -750,7 +779,7 @@ describe('WorldRenderer', () => {
     it('leaves a non-empty counter fully visible across updates', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      addSource(state, { x: 0, y: 0 }, { sequence: ['carbon', 'carbon'] });
+      addSource(state, { x: 0, y: 0 }, { kind: 'of', sequence: ['carbon', 'carbon'] });
       renderer.buildStatic(state);
 
       renderer.update(500);

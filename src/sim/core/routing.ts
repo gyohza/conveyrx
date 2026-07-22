@@ -317,14 +317,20 @@ export function traceUpstreamSource(state: SimState, pos: GridPos): SourceEntity
 }
 
 /**
- * Every material that could ever actually reach `pos` from upstream — the source's own sequence,
- * narrowed by each machine's transform along the way (a `map` collapses it to just its recipe's
- * output, since only matching packets ever pass through; a `filter` intersects it with the allow
- * list; a `take` doesn't affect material identity). Empty when nothing upstream can ever arrive.
+ * Every material that could ever actually reach `pos` from upstream, narrowed by each machine's
+ * transform along the way (a `map` collapses it to just its recipe's output, since only matching
+ * packets ever pass through; a `filter` intersects it with the allow list; a `take` doesn't affect
+ * material identity). Empty when nothing upstream can ever arrive.
+ *
+ * Seeded from `source.yields` for `from`, since its `sequence` only grows lazily as it draws.
  */
 export function traceReachableMaterials(state: SimState, pos: GridPos): Set<MaterialId> {
   const upstream = findUpstreamPath(state, pos, new Set());
   if (!upstream) return new Set();
+  const seed =
+    upstream.source.kind === 'from'
+      ? upstream.source.yields.map((y) => y.material)
+      : upstream.source.sequence;
   return upstream.machines.reduce((reachable, machine) => {
     if (machine.kind === 'map') {
       const recipe = RECIPES[machine.config.recipeId];
@@ -334,5 +340,5 @@ export function traceReachableMaterials(state: SimState, pos: GridPos): Set<Mate
       return new Set([...reachable].filter((material) => machine.config.allow.includes(material)));
     }
     return reachable;
-  }, new Set(upstream.source.sequence));
+  }, new Set(seed));
 }

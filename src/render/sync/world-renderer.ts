@@ -1,13 +1,19 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
-import { MATERIALS, countMaterials } from '@sim/content/materials';
+import { MATERIALS } from '@sim/content/materials';
 import type { MaterialId } from '@sim/content/materials';
 import { RECIPES } from '@sim/content/recipes';
 import { TICK_MS } from '@sim/content/timing';
 import { SUBSCRIBER_COST } from '@sim/content/economy';
 import type { SourceKind } from '@sim/content/source-kinds';
 import { findBaseEntryConveyor } from '@sim/core/base';
-import type { ConveyorEntity, MachineEntity, MachineKind, SourceEntity } from '@sim/core/entities';
+import type {
+  ConveyorEntity,
+  MachineEntity,
+  MachineKind,
+  MineYield,
+  SourceEntity,
+} from '@sim/core/entities';
 import type { SimEvent } from '@sim/core/events';
 import { findEntityAt } from '@sim/core/grid';
 import {
@@ -17,6 +23,7 @@ import {
   poweredConveyors,
   reachableFromSources,
 } from '@sim/core/routing';
+import { sourceCap } from '@sim/core/source';
 import type { SimState } from '@sim/core/state';
 import {
   SUBSCRIBER_COLUMNS,
@@ -380,9 +387,9 @@ export class WorldRenderer {
     }
     for (const mine of state.mines) {
       if (findEntityAt(state, mine.position)) continue;
-      const isSpring = new Set(mine.sequence).size > 1;
-      this.addTile(isSpring ? this.textures.spring : this.textures.mine, mine.position);
-      this.addMineYieldBadge(mine.position, mine.sequence);
+      const hasByproduct = mine.yields.length > 1;
+      this.addTile(hasByproduct ? this.textures.mineByproduct : this.textures.mine, mine.position);
+      this.addMineYieldBadge(mine.position, mine.yields);
     }
     for (const machine of Object.values(state.machines)) {
       const { outSide } = machinePorts(state, machine.position);
@@ -411,7 +418,7 @@ export class WorldRenderer {
     for (const [sourceId, sprite] of this.sourceSprites) {
       sprite.tint = subscribed ? SUBSCRIBED_TINT : UNSUBSCRIBED_TINT;
       const source = state.sources[sourceId];
-      if (source) this.updateSourceCounter(sourceId, source.sequence.length - source.cursor);
+      if (source) this.updateSourceCounter(sourceId, sourceCap(source) - source.cursor);
     }
     this.updateGlowPower(state);
     this.updateSubscriptionCtaLabel(subscribed);
@@ -442,7 +449,7 @@ export class WorldRenderer {
           const ref = findEntityAt(state, event.position);
           if (ref?.kind === 'source') {
             const source = state.sources[ref.id];
-            this.updateSourceCounter(ref.id, source.sequence.length - source.cursor);
+            this.updateSourceCounter(ref.id, sourceCap(source) - source.cursor);
           }
           break;
         }
@@ -717,7 +724,7 @@ export class WorldRenderer {
 
   /** Sits in the gap between the tile's own bracket/paren glyphs (see shapes.ts's `drawSourceTile`), not floating above the tile. */
   private addSourceCounter(source: SourceEntity): void {
-    const remaining = source.sequence.length - source.cursor;
+    const remaining = sourceCap(source) - source.cursor;
     const label = makeLabel(String(remaining), 10, COUNTER_COLOR, true);
     const center = cellCenter(source.position);
     label.position.set(center.x, center.y);
@@ -876,12 +883,12 @@ export class WorldRenderer {
     this.gridLayer.addChild(label);
   }
 
-  private addMineYieldBadge(pos: GridPos, sequence: MaterialId[]): void {
+  private addMineYieldBadge(pos: GridPos, yields: MineYield[]): void {
     const center = cellCenter(pos);
-    const rows = [...countMaterials(sequence).entries()];
+    const total = yields.reduce((sum, y) => sum + y.weight, 0);
     const rowHeight = 12;
-    const baseY = center.y + 13 - ((rows.length - 1) * rowHeight) / 2;
-    rows.forEach(([material, count], i) => {
+    const baseY = center.y + 13 - ((yields.length - 1) * rowHeight) / 2;
+    yields.forEach(({ material, weight }, i) => {
       const y = baseY + i * rowHeight;
       const iconX = center.x - 9;
       const r = 5;
@@ -895,7 +902,9 @@ export class WorldRenderer {
       letter.position.set(iconX, y);
       this.entityLayer.addChild(letter);
 
-      const countLabel = makeLabel(`×${count}`, 10, 0xecfeff, true);
+      const text =
+        yields.length > 1 ? `${Math.round((weight / total) * 100)}%` : MATERIALS[material].label;
+      const countLabel = makeLabel(text, 10, 0xecfeff, true);
       countLabel.anchor.set(0, 0.5);
       countLabel.position.set(center.x, y);
       this.entityLayer.addChild(countLabel);

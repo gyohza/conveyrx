@@ -1,6 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
-import { MATERIALS, countMaterials, materialColorHex } from '@sim/content/materials';
+import { MATERIALS, materialColorHex } from '@sim/content/materials';
 import type { MaterialId } from '@sim/content/materials';
 import { RECIPES } from '@sim/content/recipes';
 import type { RecipeId } from '@sim/content/recipes';
@@ -77,19 +77,19 @@ import { UiStateService } from '@app/core/services/ui-state.service';
       } @else if (hoveredMine(); as mine) {
         <span
           class="font-semibold"
-          [class.text-teal-300]="!isSpring(mine)"
-          [class.text-purple-300]="isSpring(mine)"
+          [class.text-teal-300]="!hasByproduct(mine)"
+          [class.text-purple-300]="hasByproduct(mine)"
         >
-          {{ isSpring(mine) ? 'Spring' : 'Mine' }}
+          Mine
         </span>
         <span>{{ summary(mine) }}</span>
         <span class="flex gap-1">
-          @for (material of mine.sequence; track $index) {
+          @for (yield of mine.yields; track yield.material) {
             <span
-              class="flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-slate-950"
-              [style.background-color]="materialColorHex(material)"
+              class="flex shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-[9px] font-bold text-slate-950"
+              [style.background-color]="materialColorHex(yield.material)"
             >
-              {{ MATERIALS[material].shortLabel }}
+              {{ MATERIALS[yield.material].shortLabel }}
             </span>
           }
         </span>
@@ -127,13 +127,18 @@ export class StatusStripComponent {
     );
   });
 
-  protected isSpring(mine: MineSpec): boolean {
-    return new Set(mine.sequence).size > 1;
+  protected hasByproduct(mine: MineSpec): boolean {
+    return mine.yields.length > 1;
   }
 
   protected summary(mine: MineSpec): string {
-    return [...countMaterials(mine.sequence).entries()]
-      .map(([material, count]) => `${count}×${MATERIALS[material].label}`)
+    const total = mine.yields.reduce((sum, y) => sum + y.weight, 0);
+    return mine.yields
+      .map((y) =>
+        this.hasByproduct(mine)
+          ? `${Math.round((y.weight / total) * 100)}% ${MATERIALS[y.material].label}`
+          : MATERIALS[y.material].label,
+      )
       .join(', ');
   }
 

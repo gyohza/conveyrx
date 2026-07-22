@@ -4,6 +4,7 @@ import type {
   MachineEntity,
   MachineKind,
   MapConfig,
+  MineYield,
   SinkEntity,
   SinkType,
   SourceEntity,
@@ -15,7 +16,6 @@ import type { Direction, GridPos } from '../core/types';
 import type { Packet } from '../core/packet';
 import type { MaterialId } from '../content/materials';
 import type { RecipeId } from '../content/recipes';
-import { SOURCE_KINDS } from '../content/source-kinds';
 import type { SourceKind } from '../content/source-kinds';
 
 export function emptyState(width = 8, height = 4, cash = 100): SimState {
@@ -42,22 +42,36 @@ export function emptyState(width = 8, height = 4, cash = 100): SimState {
   };
 }
 
+function deriveYields(sequence: MaterialId[]): MineYield[] {
+  const weights = new Map<MaterialId, number>();
+  for (const material of sequence) weights.set(material, (weights.get(material) ?? 0) + 1);
+  return [...weights].map(([material, weight]) => ({ material, weight }));
+}
+
+const DEFAULT_FROM_YIELDS: MineYield[] = [{ material: 'carbon', weight: 1 }];
+
 export function addSource(
   state: SimState,
   pos: GridPos,
   opts?: {
     kind?: SourceKind;
     sequence?: MaterialId[];
+    yields?: MineYield[];
     outputCapacity?: number;
   },
 ): SourceEntity {
   const kind = opts?.kind ?? 'from';
+  const sequence = opts?.sequence ?? [];
+  const yields =
+    opts?.yields ??
+    (kind === 'from' ? (sequence.length > 0 ? deriveYields(sequence) : DEFAULT_FROM_YIELDS) : []);
   const source: SourceEntity = {
     id: state.nextEntityId++,
     position: pos,
     kind,
-    sequence:
-      opts?.sequence ?? Array.from({ length: SOURCE_KINDS[kind].sequenceLength }, () => 'carbon'),
+    sequence,
+    slotCosts: [],
+    yields,
     cursor: 0,
     ticksSinceLastSpawn: 0,
     output: createPort(opts?.outputCapacity ?? 1),

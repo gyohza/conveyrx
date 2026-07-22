@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SimEngineService } from './sim-engine.service';
-import { CONVEYOR_COST, START_CASH } from '@sim/content/economy';
+import { CONVEYOR_COST, SLOT_REFUND_RATE, START_CASH, ofSlotCost } from '@sim/content/economy';
 import { RECIPES } from '@sim/content/recipes';
 import { STAGE1_MINES } from '@sim/content/stage1-layout';
 import type { GridPos } from '@sim/core/types';
@@ -235,30 +235,60 @@ describe('SimEngineService', () => {
     });
   });
 
-  describe('reconfigureSource', () => {
-    it("sets an of source's argument list at no cost and announces a layout change", () => {
+  describe('buySourceSlot / removeSourceSlot', () => {
+    it('buys the first slot at its listed price and announces a layout change', () => {
       const engine = TestBed.inject(SimEngineService);
-      const minePos = STAGE1_MINES[0].position;
+      const minePos = STAGE1_MINES[0].position; // Sand Dune — pure
       engine.place({ type: 'source', kind: 'of' }, minePos);
       const cashAfterPlacing = engine.state().economy.cash;
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      const result = engine.reconfigureSource(minePos, ['carbon', 'iron', 'carbon']);
+      const result = engine.buySourceSlot(minePos);
 
-      expect(result).toEqual({ ok: true });
-      expect(engine.state().economy.cash).toBe(cashAfterPlacing);
+      expect(result).toEqual({ ok: true, material: 'sand', cost: ofSlotCost(0) });
+      expect(engine.state().economy.cash).toBe(cashAfterPlacing - ofSlotCost(0));
       const source = Object.values(engine.state().sources)[0];
-      expect(source.sequence).toEqual(['carbon', 'iron', 'carbon']);
+      expect(source.sequence).toEqual(['sand']);
       expect(layoutSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('does not announce a layout change when reconfiguring fails', () => {
+    it('does not announce a layout change when buying fails', () => {
       const engine = TestBed.inject(SimEngineService);
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      const result = engine.reconfigureSource({ x: 0, y: 0 }, ['carbon']);
+      const result = engine.buySourceSlot({ x: 0, y: 0 });
+
+      expect(result).toEqual({ ok: false, reason: 'not-a-source' });
+      expect(layoutSpy).not.toHaveBeenCalled();
+    });
+
+    it('removes the most recent slot, refunding 70% of its price, and announces a layout change', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const minePos = STAGE1_MINES[0].position;
+      engine.place({ type: 'source', kind: 'of' }, minePos);
+      engine.buySourceSlot(minePos);
+      const cashBeforeRefund = engine.state().economy.cash;
+      const layoutSpy = vi.fn();
+      engine.layoutChanged.subscribe(layoutSpy);
+
+      const result = engine.removeSourceSlot(minePos);
+
+      expect(result).toEqual({ ok: true, refund: ofSlotCost(0) * SLOT_REFUND_RATE });
+      expect(engine.state().economy.cash).toBeCloseTo(
+        cashBeforeRefund + ofSlotCost(0) * SLOT_REFUND_RATE,
+        10,
+      );
+      expect(layoutSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not announce a layout change when removing fails', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const layoutSpy = vi.fn();
+      engine.layoutChanged.subscribe(layoutSpy);
+
+      const result = engine.removeSourceSlot({ x: 0, y: 0 });
 
       expect(result).toEqual({ ok: false, reason: 'not-a-source' });
       expect(layoutSpy).not.toHaveBeenCalled();

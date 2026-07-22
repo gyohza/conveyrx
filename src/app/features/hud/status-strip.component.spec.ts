@@ -37,10 +37,13 @@ describe('StatusStripComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Hover a mine');
   });
 
-  it('shows the yield and one packet badge per unit for a uniform mine', () => {
+  it('shows the yield and one badge per distinct material for a pure mine', () => {
     const ui = TestBed.inject(UiStateService);
     const engine = TestBed.inject(SimEngineService);
-    const mine: MineSpec = { position: { x: 3, y: 3 }, sequence: ['carbon', 'carbon', 'carbon'] };
+    const mine: MineSpec = {
+      position: { x: 3, y: 3 },
+      yields: [{ material: 'carbon', weight: 3 }],
+    };
     engine.state().mines.push(mine);
     ui.hoveredPos.set(mine.position);
     const fixture = TestBed.createComponent(StatusStripComponent);
@@ -48,31 +51,33 @@ describe('StatusStripComponent', () => {
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Mine');
-    expect(text).toContain(`${mine.sequence.length}`);
     expect(text).toContain('Carbon');
     expect(fixture.nativeElement.querySelectorAll('span.rounded-full')).toHaveLength(
-      mine.sequence.length,
+      mine.yields.length,
     );
   });
 
-  it('labels a mixed-material slot "Spring" and breaks down every material', () => {
+  it('breaks a byproduct mine down into a percentage per material', () => {
     const ui = TestBed.inject(UiStateService);
     const engine = TestBed.inject(SimEngineService);
-    const spring: MineSpec = {
+    const mine: MineSpec = {
       position: { x: 3, y: 3 },
-      sequence: ['iron', 'iron', 'iron', 'slag', 'slag'],
+      yields: [
+        { material: 'iron', weight: 4 },
+        { material: 'slag', weight: 1 },
+      ],
     };
-    engine.state().mines.push(spring);
-    ui.hoveredPos.set(spring.position);
+    engine.state().mines.push(mine);
+    ui.hoveredPos.set(mine.position);
     const fixture = TestBed.createComponent(StatusStripComponent);
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Spring');
-    expect(text).toContain('Iron');
-    expect(text).toContain('Slag');
+    expect(text).toContain('Mine');
+    expect(text).toContain('80% Iron');
+    expect(text).toContain('20% Slag');
     expect(fixture.nativeElement.querySelectorAll('span.rounded-full')).toHaveLength(
-      spring.sequence.length,
+      mine.yields.length,
     );
   });
 

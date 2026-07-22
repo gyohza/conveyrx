@@ -1,4 +1,10 @@
-import { CONVEYOR_COST, SUBSCRIBER_COST, takeCost } from '../content/economy';
+import {
+  CONVEYOR_COST,
+  SLOT_REFUND_RATE,
+  SUBSCRIBER_COST,
+  ofSlotCost,
+  takeCost,
+} from '../content/economy';
 import { MACHINE_DEFS } from '../content/machine-defs';
 import type { MaterialId } from '../content/materials';
 import { RECIPES } from '../content/recipes';
@@ -11,10 +17,11 @@ import { computeEvalOrder } from './eval-order';
 import type { SimEvent } from './events';
 import { findEntityAt, findMine, inBounds } from './grid';
 import { createPort } from './port';
+import { pickWeighted } from './random';
 import { feederDirection, machinePorts, poweredConveyors } from './routing';
 import type { SimState } from './state';
 import { createSubscription } from './subscriber';
-import { resetSequence, toggleSubscribe } from './subscription';
+import { toggleSubscribe } from './subscription';
 import { DIRECTIONS, translate } from './types';
 import type { Direction, EntityId, GridPos, PacketId } from './types';
 
@@ -51,8 +58,13 @@ export type ReconfigureResult =
   | { ok: true; costDelta: number }
   | { ok: false; reason: 'not-a-machine' | 'kind-mismatch' | 'insufficient-cash' };
 
-export type ReconfigureSourceResult =
-  { ok: true } | { ok: false; reason: 'not-a-source' | 'kind-mismatch' };
+export type BuySourceSlotResult =
+  | { ok: true; material: MaterialId; cost: number }
+  | { ok: false; reason: 'not-a-source' | 'kind-mismatch' | 'insufficient-cash' };
+
+export type RemoveSourceSlotResult =
+  | { ok: true; refund: number }
+  | { ok: false; reason: 'not-a-source' | 'kind-mismatch' | 'nothing-to-remove' };
 
 export type EraseResult =
   { ok: true; refund: number; events: SimEvent[] } | { ok: false; reason: 'empty' | 'protected' };
@@ -109,20 +121,41 @@ export function reconfigureMachine(
   return { ok: true, costDelta };
 }
 
-/** Free — picking which values `of` emits doesn't add hardware, unlike swapping a machine's recipe/count. */
-export function reconfigureSource(
+/** On a mine with a byproduct, the slot's material is resolved by the mine's odds, not player choice. */
+export function buySourceSlot(
   state: SimState,
   pos: GridPos,
-  args: MaterialId[],
-): ReconfigureSourceResult {
+  random: () => number = Math.random,
+): BuySourceSlotResult {
   const target = findEntityAt(state, pos);
   if (!target || target.kind !== 'source') return { ok: false, reason: 'not-a-source' };
   const source = state.sources[target.id];
   if (source.kind !== 'of') return { ok: false, reason: 'kind-mismatch' };
 
-  source.sequence = [...args];
-  resetSequence(source);
-  return { ok: true };
+  const cost = ofSlotCost(source.sequence.length);
+  if (state.economy.cash < cost) return { ok: false, reason: 'insufficient-cash' };
+
+  const mine = findMine(state, pos)!;
+  const material = pickWeighted(mine.yields, random);
+  source.sequence.push(material);
+  source.slotCosts.push(cost);
+  state.economy.cash -= cost;
+  return { ok: true, material, cost };
+}
+
+/** Only the most recent slot is removable, and only before the source has emitted it. */
+export function removeSourceSlot(state: SimState, pos: GridPos): RemoveSourceSlotResult {
+  const target = findEntityAt(state, pos);
+  if (!target || target.kind !== 'source') return { ok: false, reason: 'not-a-source' };
+  const source = state.sources[target.id];
+  if (source.kind !== 'of') return { ok: false, reason: 'kind-mismatch' };
+  if (source.cursor >= source.sequence.length) return { ok: false, reason: 'nothing-to-remove' };
+
+  const paid = source.slotCosts.pop()!;
+  source.sequence.pop();
+  const refund = paid * SLOT_REFUND_RATE;
+  state.economy.cash += refund;
+  return { ok: true, refund };
 }
 
 function conveyorConflictsWithMachinePorts(
@@ -248,7 +281,9 @@ export function place(state: SimState, request: BuildRequest, pos: GridPos): Pla
       id,
       position: pos,
       kind: request.kind,
-      sequence: request.kind === 'from' ? mine.sequence : [],
+      sequence: [],
+      slotCosts: [],
+      yields: request.kind === 'from' ? mine.yields.map((y) => ({ ...y })) : [],
       cursor: 0,
       ticksSinceLastSpawn: 0,
       output: createPort(1),

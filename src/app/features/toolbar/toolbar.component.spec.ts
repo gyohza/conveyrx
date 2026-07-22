@@ -11,7 +11,7 @@ import type { PixiGameApp } from '@render/pixi-app';
 import type { GridPos } from '@sim/core/types';
 import { SETUP_HALLMARK_ID } from '@app/content/milestones';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
-import { OF_COST } from '@sim/content/economy';
+import { OF_PLACEMENT_COST } from '@sim/content/economy';
 import { RECIPES } from '@sim/content/recipes';
 import { SOURCE_KINDS } from '@sim/content/source-kinds';
 import { STAGE1_MINES } from '@sim/content/stage1-layout';
@@ -53,7 +53,7 @@ describe('ToolbarComponent', () => {
     expect(text).toContain('Cursor');
     expect(text).toContain('Erase');
     expect(text).toContain(SOURCE_KINDS.of.label);
-    expect(text).toContain(`Ƶ${OF_COST}`);
+    expect(text).toContain(`Ƶ${OF_PLACEMENT_COST}`);
     expect(text).toContain('map');
     expect(text).toContain(`Ƶ${RECIPES.makeGlass.cost}`);
 

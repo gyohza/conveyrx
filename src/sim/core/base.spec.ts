@@ -74,7 +74,7 @@ describe('stepBaseEdge', () => {
 
   it('refuses to expand into a cell marked as a mine', () => {
     const state = withBase(8, 8, { min: [2, 2], max: [4, 4] });
-    state.mines.push({ position: { x: 5, y: 3 }, sequence: ['carbon'] });
+    state.mines.push({ position: { x: 5, y: 3 }, yields: [{ material: 'carbon', weight: 1 }] });
 
     const moved = stepBaseEdge(state, 'east', 1);
 

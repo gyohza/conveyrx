@@ -98,12 +98,13 @@ describe('CoachMarkComponent', () => {
       const tools = TestBed.inject(BuildToolService);
       const engine = TestBed.inject(SimEngineService);
       const sourcePos = STAGE1_MINES[0].position;
-      engine.state().economy.cash = 70;
+      engine.state().economy.cash = 40;
       onboarding.dismiss('welcome');
       tools.select('of');
       TestBed.flushEffects();
       engine.place({ type: 'source', kind: 'of' }, sourcePos);
-      engine.reconfigureSource(sourcePos, ['carbon', 'carbon']);
+      engine.buySourceSlot(sourcePos);
+      engine.buySourceSlot(sourcePos);
       TestBed.flushEffects();
       for (let x = sourcePos.x + 1; x < STAGE1_SINK_POS.x; x++) {
         engine.place({ type: 'conveyor', direction: 'east' }, { x, y: sourcePos.y });
@@ -190,7 +191,8 @@ describe('CoachMarkComponent', () => {
     tools.select('of');
     TestBed.flushEffects();
     engine.place({ type: 'source', kind: 'of' }, sourcePos);
-    engine.reconfigureSource(sourcePos, ['carbon', 'carbon']);
+    engine.buySourceSlot(sourcePos);
+    engine.buySourceSlot(sourcePos);
     TestBed.flushEffects();
     engine.place({ type: 'conveyor', direction: 'east' }, { x: sourcePos.x + 1, y: sourcePos.y });
     TestBed.flushEffects();
@@ -211,12 +213,13 @@ describe('CoachMarkComponent', () => {
     viewport.register({
       gridCellRect: () => new DOMRect(200, 300, 40, 40),
     } as unknown as PixiGameApp);
-    engine.state().economy.cash = 70;
+    engine.state().economy.cash = 40;
     onboarding.dismiss('welcome');
     tools.select('of');
     TestBed.flushEffects();
     engine.place({ type: 'source', kind: 'of' }, STAGE1_MINES[0].position);
-    engine.reconfigureSource(STAGE1_MINES[0].position, ['carbon', 'carbon']);
+    engine.buySourceSlot(STAGE1_MINES[0].position);
+    engine.buySourceSlot(STAGE1_MINES[0].position);
     TestBed.flushEffects();
     // A disconnected pipe stub, with the Subscriber dropped onto the empty cell it points into —
     // far from the source (not merely diagonal to it, which `machinePorts` would still treat as

@@ -1,5 +1,5 @@
 const MATERIAL_DATA = {
-  sand: { id: 'sand', label: 'Sand', shortLabel: 'S', color: 0xd8c48b, sellPrice: 1 },
+  sand: { id: 'sand', label: 'Sand', shortLabel: 'S', color: 0xd8c48b, sellPrice: 2 },
   iron: { id: 'iron', label: 'Iron', shortLabel: 'I', color: 0x8b7d77, sellPrice: 2 },
   carbon: { id: 'carbon', label: 'Carbon', shortLabel: 'C', color: 0x9ca3af, sellPrice: 1 },
   copper: { id: 'copper', label: 'Copper', shortLabel: 'U', color: 0xd97757, sellPrice: 3 },

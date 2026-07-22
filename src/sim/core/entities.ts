@@ -6,9 +6,14 @@ import type { Port } from './port';
 
 export type MachineKind = 'map' | 'filter' | 'take';
 
+export interface MineYield {
+  material: MaterialId;
+  weight: number;
+}
+
 export interface MineSpec {
   position: GridPos;
-  sequence: MaterialId[];
+  yields: MineYield[];
 }
 
 export interface MapConfig {
@@ -56,12 +61,20 @@ export interface TakeMachineEntity extends Omit<MachineEntityBase, 'internal'> {
 
 export type MachineEntity = MapMachineEntity | FilterMachineEntity | TakeMachineEntity;
 
-/** No `direction` field: like machines, a source's output side is derived from adjacent conveyor topology (see routing.ts's machinePorts), not player-chosen. */
+/**
+ * No `direction` field: like machines, a source's output side is derived from adjacent conveyor
+ * topology (see routing.ts's machinePorts), not player-chosen.
+ *
+ * `slotCosts` and `yields` are each populated for exactly one `kind`: `slotCosts` (refund basis)
+ * only for `of`, `yields` (draw odds) only for `from` — always empty for the other kind.
+ */
 export interface SourceEntity {
   id: EntityId;
   position: GridPos;
   kind: SourceKind;
   sequence: MaterialId[];
+  slotCosts: number[];
+  yields: MineYield[];
   cursor: number;
   ticksSinceLastSpawn: number;
   output: Port;

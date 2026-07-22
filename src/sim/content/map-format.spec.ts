@@ -21,15 +21,21 @@ describe('parseStageMap', () => {
     expect(parseStageMap(map).sinkPos).toEqual({ x: 1, y: 1 });
   });
 
-  it('finds mine specs, one packet per letter of their token', () => {
+  it('builds a weighted yields table from the letter histogram of a mine token', () => {
     const map = `
       MCCCCC .    .
       .      MCCX S
     `;
 
     expect(parseStageMap(map).mines).toEqual([
-      { position: { x: 0, y: 0 }, sequence: ['carbon', 'carbon', 'carbon', 'carbon', 'carbon'] },
-      { position: { x: 1, y: 1 }, sequence: ['carbon', 'carbon', 'slag'] },
+      { position: { x: 0, y: 0 }, yields: [{ material: 'carbon', weight: 5 }] },
+      {
+        position: { x: 1, y: 1 },
+        yields: [
+          { material: 'carbon', weight: 2 },
+          { material: 'slag', weight: 1 },
+        ],
+      },
     ]);
   });
 
@@ -39,7 +45,9 @@ describe('parseStageMap', () => {
       .  S
     `;
 
-    expect(parseStageMap(map).mines).toEqual([{ position: { x: 0, y: 0 }, sequence: ['iron'] }]);
+    expect(parseStageMap(map).mines).toEqual([
+      { position: { x: 0, y: 0 }, yields: [{ material: 'iron', weight: 1 }] },
+    ]);
   });
 
   it('throws on an unknown material letter inside a mine token', () => {

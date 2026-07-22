@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildCost,
+  buySourceSlot,
   canPlace,
   clearAll,
   erase,
   place,
   redirectConveyor,
   removeBase,
+  removeSourceSlot,
 } from './editing';
-import { CONVEYOR_COST, FROM_COST, OF_COST, START_CASH, SUBSCRIBER_COST } from '../content/economy';
+import { CONVEYOR_COST, FROM_COST, START_CASH, SUBSCRIBER_COST } from '../content/economy';
 import { RECIPES } from '../content/recipes';
 import { STAGE1_MINES, STAGE1_SINK_POS, createStage1State } from '../content/stage1-layout';
 import { addConveyor, addPacket, addSource, emptyState } from '../testing/state-builder';
@@ -145,12 +147,13 @@ describe('grid editing', () => {
       const placed = Object.values(state.sources)[0];
       expect(placed).toMatchObject({
         kind: 'from',
-        sequence: mine.sequence,
+        sequence: [],
+        yields: mine.yields,
       });
       expect(placed).not.toHaveProperty('direction');
     });
 
-    it('places an of source onto a mine with no arguments yet, charging the cheaper of cost', () => {
+    it('places an of source onto a mine for free, with no arguments bought yet', () => {
       const state = createStage1State();
       state.economy.cash = 1000;
       const mine = STAGE1_MINES[0];
@@ -158,7 +161,7 @@ describe('grid editing', () => {
       const result = place(state, SOURCE_OF, mine.position);
 
       expect(result.ok).toBe(true);
-      expect(state.economy.cash).toBe(1000 - OF_COST);
+      expect(state.economy.cash).toBe(1000);
       const placed = Object.values(state.sources)[0];
       expect(placed).toMatchObject({ kind: 'of', sequence: [] });
     });
@@ -674,6 +677,115 @@ describe('grid editing', () => {
 
       expect(changed).toBe(false);
       expect(Object.values(state.conveyors)[1].direction).toBe('south'); // unchanged
+    });
+  });
+});
+
+describe('buySourceSlot / removeSourceSlot', () => {
+  const PURE_MINE = STAGE1_MINES[0];
+  const MIXED_MINE = STAGE1_MINES[1];
+
+  it('charges the first slot at $2 and appends the resolved material', () => {
+    const state = createStage1State();
+    place(state, SOURCE_OF, PURE_MINE.position);
+    const cashBefore = state.economy.cash;
+
+    const result = buySourceSlot(state, PURE_MINE.position);
+
+    expect(result).toEqual({ ok: true, material: 'sand', cost: 2 });
+    expect(state.economy.cash).toBe(cashBefore - 2);
+    const source = Object.values(state.sources)[0];
+    expect(source.sequence).toEqual(['sand']);
+    expect(source.slotCosts).toEqual([2]);
+  });
+
+  it('doubles the price for each subsequent slot', () => {
+    const state = createStage1State();
+    place(state, SOURCE_OF, PURE_MINE.position);
+
+    buySourceSlot(state, PURE_MINE.position);
+    const second = buySourceSlot(state, PURE_MINE.position);
+    const third = buySourceSlot(state, PURE_MINE.position);
+
+    expect(second).toMatchObject({ ok: true, cost: 4 });
+    expect(third).toMatchObject({ ok: true, cost: 8 });
+  });
+
+  it('resolves a mixed mine slot by its weighted odds, not player choice', () => {
+    const state = createStage1State();
+    place(state, SOURCE_OF, MIXED_MINE.position);
+
+    const iron = buySourceSlot(state, MIXED_MINE.position, () => 0);
+    const slag = buySourceSlot(state, MIXED_MINE.position, () => 0.999);
+
+    expect(iron).toMatchObject({ ok: true, material: 'iron' });
+    expect(slag).toMatchObject({ ok: true, material: 'slag' });
+  });
+
+  it('refuses to buy without enough cash, leaving the source untouched', () => {
+    const state = createStage1State();
+    place(state, SOURCE_OF, PURE_MINE.position);
+    state.economy.cash = 1;
+
+    const result = buySourceSlot(state, PURE_MINE.position);
+
+    expect(result).toEqual({ ok: false, reason: 'insufficient-cash' });
+    expect(Object.values(state.sources)[0].sequence).toEqual([]);
+  });
+
+  it('refuses on a non-source cell or a from source', () => {
+    const state = createStage1State();
+    state.economy.cash = 1000;
+    place(state, SOURCE, STAGE1_MINES[2].position);
+
+    expect(buySourceSlot(state, { x: 0, y: 0 })).toEqual({ ok: false, reason: 'not-a-source' });
+    expect(buySourceSlot(state, STAGE1_MINES[2].position)).toEqual({
+      ok: false,
+      reason: 'kind-mismatch',
+    });
+  });
+
+  it('removes only the most recent slot, refunding 70% of what it cost', () => {
+    const state = createStage1State();
+    place(state, SOURCE_OF, PURE_MINE.position);
+    buySourceSlot(state, PURE_MINE.position); // $2
+    buySourceSlot(state, PURE_MINE.position); // $4
+    const cashBeforeRefund = state.economy.cash;
+
+    const result = removeSourceSlot(state, PURE_MINE.position);
+
+    expect(result).toEqual({ ok: true, refund: 4 * 0.7 });
+    expect(state.economy.cash).toBeCloseTo(cashBeforeRefund + 4 * 0.7, 10);
+    const source = Object.values(state.sources)[0];
+    expect(source.sequence).toEqual(['sand']);
+    expect(source.slotCosts).toEqual([2]);
+  });
+
+  it('refuses to remove once every bought slot has already been emitted', () => {
+    const state = createStage1State();
+    place(state, SOURCE_OF, PURE_MINE.position);
+    const source = Object.values(state.sources)[0];
+    buySourceSlot(state, PURE_MINE.position);
+    source.cursor = source.sequence.length;
+
+    expect(removeSourceSlot(state, PURE_MINE.position)).toEqual({
+      ok: false,
+      reason: 'nothing-to-remove',
+    });
+  });
+
+  it('refuses to remove on a non-source cell or a from source', () => {
+    const state = createStage1State();
+    state.economy.cash = 1000;
+    place(state, SOURCE, STAGE1_MINES[2].position);
+
+    expect(removeSourceSlot(state, { x: 0, y: 0 })).toEqual({
+      ok: false,
+      reason: 'not-a-source',
+    });
+    expect(removeSourceSlot(state, STAGE1_MINES[2].position)).toEqual({
+      ok: false,
+      reason: 'kind-mismatch',
     });
   });
 });
