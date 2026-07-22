@@ -23,7 +23,9 @@ export const filterHandler: MachineHandler = {
     const waitingId = peekPort(inputPort);
     if (waitingId !== undefined) {
       const packet = state.packets[waitingId];
-      if (machine.config.allow.includes(packet.material)) {
+      if (!packet) {
+        tryTakeFromPort(inputPort);
+      } else if (machine.config.allow.includes(packet.material)) {
         if (portHasRoom(outputPort)) {
           tryTakeFromPort(inputPort);
           tryPushToPort(outputPort, waitingId);
