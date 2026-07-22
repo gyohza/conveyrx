@@ -28,13 +28,13 @@ describe('RxLogService', () => {
   it("declares an 'of' source with the of() operator, not from()", () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 1000;
-    const pos = STAGE1_MINES[2].position;
+    const pos = STAGE1_MINES[0].position;
     engine.place({ type: 'source', kind: 'of' }, pos);
     engine.buySourceSlot(pos);
     engine.buySourceSlot(pos);
     const log = TestBed.inject(RxLogService);
 
-    expect(log.code()).toContain('const carbon$ = of(');
+    expect(log.code()).toContain('const sand$ = of(');
     expect(log.code()).not.toContain('from(');
   });
 
