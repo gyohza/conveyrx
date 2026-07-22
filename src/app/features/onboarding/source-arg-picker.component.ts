@@ -4,9 +4,9 @@ import { SLOT_REFUND_RATE, ofSlotCost } from '@sim/content/economy';
 import type { SourceEntity } from '@sim/core/entities';
 import { findEntityAt } from '@sim/core/grid';
 import type { GridPos } from '@sim/core/types';
-import { BuildToolService } from '../../core/services/build-tool.service';
-import { GameViewportService } from '../../core/services/game-viewport.service';
-import { SimEngineService } from '../../core/services/sim-engine.service';
+import { BuildToolService } from '@app/core/services/build-tool.service';
+import { GameViewportService } from '@app/core/services/game-viewport.service';
+import { SimEngineService } from '@app/core/services/sim-engine.service';
 
 interface PickerTarget {
   pos: GridPos;

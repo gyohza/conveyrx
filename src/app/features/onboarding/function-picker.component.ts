@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
-import { GameViewportService } from '../../core/services/game-viewport.service';
-import { SimEngineService } from '../../core/services/sim-engine.service';
-import { UiStateService } from '../../core/services/ui-state.service';
+import { GameViewportService } from '@app/core/services/game-viewport.service';
+import { SimEngineService } from '@app/core/services/sim-engine.service';
+import { UiStateService } from '@app/core/services/ui-state.service';
 import type { SubscriberFunctionKind } from '@sim/core/subscriber';
 
 /** Every function the player can currently drop into a Subscriber column — just `sell` for now. */

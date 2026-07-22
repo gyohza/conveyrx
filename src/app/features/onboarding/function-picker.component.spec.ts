@@ -1,9 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FunctionPickerComponent } from './function-picker.component';
-import { GameViewportService } from '../../core/services/game-viewport.service';
-import { SimEngineService } from '../../core/services/sim-engine.service';
-import { UiStateService } from '../../core/services/ui-state.service';
+import { GameViewportService } from '@app/core/services/game-viewport.service';
+import { SimEngineService } from '@app/core/services/sim-engine.service';
+import { UiStateService } from '@app/core/services/ui-state.service';
 import type { PixiGameApp } from '@render/pixi-app';
 
 describe('FunctionPickerComponent', () => {
