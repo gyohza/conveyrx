@@ -1,4 +1,5 @@
 import { Component, input, output } from '@angular/core';
+import type { ToolId } from '@app/core/services/build-tool.service';
 
 @Component({
   selector: 'app-tool-button',
@@ -87,7 +88,7 @@ import { Component, input, output } from '@angular/core';
   `,
 })
 export class ToolButtonComponent {
-  readonly id = input<string | null>(null);
+  readonly id = input<ToolId | null>(null);
   readonly label = input.required<string>();
   readonly detail = input.required<string>();
   readonly tooltip = input<string | undefined>(undefined);
