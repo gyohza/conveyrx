@@ -205,6 +205,30 @@ describe('CoachMarkComponent', () => {
     expect(onboarding.isMapInteractionAllowed({ x: 5, y: 5 })).toBe(true);
   });
 
+  it('re-measures the viewport and re-positions the bubble on window resize', () => {
+    const onboarding = TestBed.inject(OnboardingService);
+    const viewport = TestBed.inject(GameViewportService);
+    viewport.register({
+      gridCellRect: () => new DOMRect(200, 300, 40, 40),
+    } as unknown as PixiGameApp);
+    onboarding.dismiss('welcome');
+    expect(onboarding.active()?.id).toBe('place-source');
+    const fixture = TestBed.createComponent(CoachMarkComponent);
+    fixture.detectChanges();
+    const bubbleBefore: HTMLElement = fixture.nativeElement.querySelector('[role="status"]');
+    const leftBefore = parseFloat(bubbleBefore.style.left);
+
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 300 });
+    window.dispatchEvent(new Event('resize'));
+    fixture.detectChanges();
+
+    const bubbleAfter: HTMLElement = fixture.nativeElement.querySelector('[role="status"]');
+    expect(parseFloat(bubbleAfter.style.left)).not.toBe(leftBefore);
+
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+  });
+
   it('renders no darkened bands for a { spotlight: false } milestone, even though its anchor resolves', () => {
     const onboarding = TestBed.inject(OnboardingService);
     const tools = TestBed.inject(BuildToolService);
