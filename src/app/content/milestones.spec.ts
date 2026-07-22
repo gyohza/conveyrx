@@ -9,7 +9,13 @@ function contextWith(cash: number, peakCash: number): MilestoneContext {
   const state = emptyState();
   state.economy.cash = cash;
   state.economy.peakCash = peakCash;
-  return { state, tool: null, hasLeakedBefore: false, hasUnsubscribedOnce: false };
+  return {
+    state,
+    tool: null,
+    hasLeakedBefore: false,
+    hasUnsubscribedOnce: false,
+    hasSlagReachedSubscriber: false,
+  };
 }
 
 function findMilestone(id: string) {
@@ -42,12 +48,25 @@ describe('operator unlock milestones', () => {
         tool: null,
         hasLeakedBefore: false,
         hasUnsubscribedOnce: false,
+        hasSlagReachedSubscriber: false,
       }),
     ).toBe(true);
 
     expect(FILTER_INTRO_GROUP).toEqual(['filter-unlocked', 'filter-placed']);
     expect(groupContaining('filter-unlocked')).toEqual(FILTER_INTRO_GROUP);
     expect(isGroupHallmark('filter-placed')).toBe(true);
+  });
+
+  it('slag-reaches-subscriber triggers only once a slag packet has actually been sold', () => {
+    const slagReachesSubscriber = findMilestone('slag-reaches-subscriber');
+
+    expect(slagReachesSubscriber.isTriggered(contextWith(0, 0))).toBe(false);
+    expect(
+      slagReachesSubscriber.isTriggered({
+        ...contextWith(0, 0),
+        hasSlagReachedSubscriber: true,
+      }),
+    ).toBe(true);
   });
 });
 
@@ -67,6 +86,7 @@ describe('lay-pipe', () => {
       tool: null,
       hasLeakedBefore: false,
       hasUnsubscribedOnce: false,
+      hasSlagReachedSubscriber: false,
     };
 
     expect(layPipe.anchor.kind).toBe('gridRect');
@@ -84,6 +104,7 @@ describe('lay-pipe', () => {
       tool: null,
       hasLeakedBefore: false,
       hasUnsubscribedOnce: false,
+      hasSlagReachedSubscriber: false,
     };
 
     if (layPipe.anchor.kind !== 'gridRect') throw new Error('expected a gridRect anchor');
@@ -101,7 +122,13 @@ describe('map-unlocked pipe-path anchor', () => {
   }
 
   function ctx(state: ReturnType<typeof emptyState>): MilestoneContext {
-    return { state, tool: null, hasLeakedBefore: false, hasUnsubscribedOnce: false };
+    return {
+      state,
+      tool: null,
+      hasLeakedBefore: false,
+      hasUnsubscribedOnce: false,
+      hasSlagReachedSubscriber: false,
+    };
   }
 
   it('spans the source through all conveyors up to the subscriber entry', () => {

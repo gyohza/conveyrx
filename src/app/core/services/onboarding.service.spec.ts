@@ -230,6 +230,27 @@ describe('OnboardingService', () => {
     expect(onboarding.active()?.id).toBe('source-exhausted');
   });
 
+  it('shows the slag notice once a slag packet is sold, and never again after dismissal', () => {
+    runUpToSubscribing();
+    subscribeSource();
+    const onboarding = TestBed.inject(OnboardingService);
+    const engine = TestBed.inject(SimEngineService);
+    onboarding.dismiss('flowing');
+    onboarding.dismiss('unsubscribe-hallmark');
+
+    engine.events.next([{ type: 'packetSold', packetId: 1, material: 'iron' }]);
+    TestBed.flushEffects();
+    expect(onboarding.active()?.id).not.toBe('slag-reaches-subscriber');
+
+    engine.events.next([{ type: 'packetSold', packetId: 2, material: 'slag' }]);
+    TestBed.flushEffects();
+    expect(onboarding.active()?.id).toBe('slag-reaches-subscriber');
+
+    onboarding.dismiss('slag-reaches-subscriber');
+    TestBed.flushEffects();
+    expect(onboarding.active()?.id).not.toBe('slag-reaches-subscriber');
+  });
+
   it('congratulates the player the first time they ever unsubscribe', () => {
     runUpToSubscribing();
     subscribeSource();

@@ -16,6 +16,7 @@ export interface MilestoneContext {
   tool: ToolId | null;
   hasLeakedBefore: boolean;
   hasUnsubscribedOnce: boolean;
+  hasSlagReachedSubscriber: boolean;
 }
 
 export type SingleMilestoneAnchor =
@@ -313,6 +314,13 @@ export const MILESTONES: readonly MilestoneDef[] = [
     body: '`map()` is your first RxJS operator — code that sits between a source and a subscriber, transforming each value as it passes through. Every operator you unlock works the same way: drop it onto a pipe, and it runs on every packet that flows past.',
     isTriggered: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'map'),
     anchor: { kind: 'none' },
+  },
+  {
+    id: 'slag-reaches-subscriber',
+    title: 'That one was worthless',
+    body: 'Slag sells for less than nothing — it just cost you cash. `filter()` can drop it before it ever reaches the Subscriber.',
+    isTriggered: ({ hasSlagReachedSubscriber }) => hasSlagReachedSubscriber,
+    anchor: cashReadoutAnchor,
   },
   {
     id: 'filter-unlocked',
