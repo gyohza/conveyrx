@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { computeBubblePlacement } from './coach-mark-placement';
+import { clamp, computeBubblePlacement } from './coach-mark-placement';
 
 const VIEWPORT = { width: 1024, height: 768 };
+
+describe('clamp', () => {
+  it('clamps to the given range when min comes before max', () => {
+    expect(clamp(5, 0, 10)).toBe(5);
+    expect(clamp(-5, 0, 10)).toBe(0);
+    expect(clamp(15, 0, 10)).toBe(10);
+  });
+
+  it('clamps correctly even when the bounds are passed in swapped order', () => {
+    expect(clamp(5, 10, 0)).toBe(5);
+    expect(clamp(-5, 10, 0)).toBe(0);
+    expect(clamp(15, 10, 0)).toBe(10);
+  });
+});
 
 describe('computeBubblePlacement', () => {
   it('centers near the bottom of the screen when there is no anchor', () => {
