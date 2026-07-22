@@ -77,4 +77,15 @@ describe('filterHandler', () => {
 
     expect(filterHandler.step({ state, machine })).toEqual([]);
   });
+
+  it('drops a queued id whose packet was already deleted, without throwing', () => {
+    const state = emptyState();
+    const machine = addMachine(state, 'filter', { x: 1, y: 0 }, ['carbon']);
+    const packet = addPacket(state, 'carbon');
+    machine.inputs[0].queue.push(packet.id);
+    delete state.packets[packet.id];
+
+    expect(() => filterHandler.step({ state, machine })).not.toThrow();
+    expect(machine.inputs[0].queue).toEqual([]);
+  });
 });
