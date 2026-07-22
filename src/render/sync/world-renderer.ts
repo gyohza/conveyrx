@@ -890,15 +890,15 @@ export class WorldRenderer {
     const baseY = center.y + 13 - ((yields.length - 1) * rowHeight) / 2;
     yields.forEach(({ material, weight }, i) => {
       const y = baseY + i * rowHeight;
-      const iconX = center.x - 9;
-      const r = 5;
+      const iconX = center.x - 12;
+      const r = 8;
       const ball = new Graphics();
       ball.circle(iconX, y, r).fill({ color: 0x0b0b14, alpha: 0.9 });
       ball.circle(iconX, y, r * 0.92).fill({ color: MATERIALS[material].color });
       ball.circle(iconX - r * 0.35, y - r * 0.35, r * 0.35).fill({ color: 0xffffff, alpha: 0.55 });
       this.entityLayer.addChild(ball);
 
-      const letter = makeLabel(MATERIALS[material].shortLabel, 7, 0x08131f, true);
+      const letter = makeLabel(MATERIALS[material].shortLabel, 6, 0x08131f, true);
       letter.position.set(iconX, y);
       this.entityLayer.addChild(letter);
 
@@ -970,7 +970,7 @@ export class WorldRenderer {
     const root = new Container();
     const body = new Sprite();
     body.anchor.set(0.5);
-    const label = makeLabel('', 11, 0x08131f, true);
+    const label = makeLabel('', 10, 0x08131f, true);
     root.addChild(body, label);
     this.packetLayer.addChild(root);
     return {

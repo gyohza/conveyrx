@@ -6,7 +6,7 @@ import { parseStageMap } from './map-format';
 const STAGE1_MAP = `
   .  .        .  .  .  .  .  .  .
   .  .        .  .  .  .  .  .  .
-  .  MSSSSS   .  .  .  S  .  .  .
+  .  M5sd     .  .  .  S  .  .  .
   .  .        .  .  .  .  .  .  .
   .  .        .  .  .  .  .  .  .
 `;

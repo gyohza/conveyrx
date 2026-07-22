@@ -88,7 +88,7 @@ describe('WorldRenderer', () => {
 
       const labels = labelsIn(renderer.entityLayer);
       expect(labels).toContain('map');
-      expect(labels).toContain('S→G');
+      expect(labels).toContain('sd→gl');
       expect(labels).toContain('from');
       // The Subscriber is the box itself (labeled once, on the base's own hull) — it must not
       // also stamp a competing "sell" identity onto the entity layer, as if selling were the
@@ -830,7 +830,7 @@ describe('WorldRenderer', () => {
         { type: 'packetTransformed', packetId: 1, material: 'glass' },
       ]);
 
-      expect(labelsIn(renderer.packetLayer.children[0] as Container)).toEqual(['G']);
+      expect(labelsIn(renderer.packetLayer.children[0] as Container)).toEqual(['gl']);
     });
 
     it('shrinks a despawned packet away and recycles its view for the next spawn', () => {

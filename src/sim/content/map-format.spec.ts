@@ -21,10 +21,10 @@ describe('parseStageMap', () => {
     expect(parseStageMap(map).sinkPos).toEqual({ x: 1, y: 1 });
   });
 
-  it('builds a weighted yields table from the letter histogram of a mine token', () => {
+  it('builds a weighted yields table from count+label pairs in a mine token', () => {
     const map = `
-      MCCCCC .    .
-      .      MCCX S
+      M5C     .    .
+      .       M2C1sl S
     `;
 
     expect(parseStageMap(map).mines).toEqual([
@@ -39,10 +39,10 @@ describe('parseStageMap', () => {
     ]);
   });
 
-  it('resolves every material letter registered in MATERIALS, including iron', () => {
+  it('resolves two-character labels registered in MATERIALS, including iron', () => {
     const map = `
-      MI .
-      .  S
+      M1fe .
+      .    S
     `;
 
     expect(parseStageMap(map).mines).toEqual([
@@ -50,8 +50,8 @@ describe('parseStageMap', () => {
     ]);
   });
 
-  it('throws on an unknown material letter inside a mine token', () => {
-    expect(() => parseStageMap('MQ .\n.  S')).toThrow(/"Q"/);
+  it('throws on an unknown material label inside a mine token', () => {
+    expect(() => parseStageMap('M1Q .\n.  S')).toThrow(/"Q"/);
   });
 
   it('ignores blank lines and leading/trailing whitespace', () => {
@@ -85,10 +85,10 @@ describe('buildShortLabelIndex', () => {
   it('maps each material by its shortLabel', () => {
     const materials: Record<string, MaterialDef> = {
       carbon: { id: 'carbon', label: 'Carbon', shortLabel: 'C', color: 0, sellPrice: 1 },
-      iron: { id: 'iron', label: 'Iron', shortLabel: 'I', color: 0, sellPrice: 1 },
+      iron: { id: 'iron', label: 'Iron', shortLabel: 'Fe', color: 0, sellPrice: 1 },
     };
 
-    expect(buildShortLabelIndex(materials)).toEqual({ C: 'carbon', I: 'iron' });
+    expect(buildShortLabelIndex(materials)).toEqual({ C: 'carbon', Fe: 'iron' });
   });
 
   it('throws when two materials share a shortLabel', () => {

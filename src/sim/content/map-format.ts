@@ -23,14 +23,17 @@ export function buildShortLabelIndex(
 }
 
 const SHORT_LABEL_TO_MATERIAL: Record<string, MaterialId> = buildShortLabelIndex(MATERIALS);
+const SHORT_LABEL_LOWER: Record<string, MaterialId> = Object.fromEntries(
+  Object.entries(SHORT_LABEL_TO_MATERIAL).map(([k, v]) => [k.toLowerCase(), v]),
+);
 
-const MINE_TOKEN = /^M([A-Z]+)$/;
+const MINE_TOKEN = /^M(.+)$/;
 
 /**
  * Parses a whitespace-separated token grid, one row per line: `.` empty, `S` the cash sink
- * (exactly one), `M<letters>` a mine, each letter a material's shortLabel repeated once per unit
- * of weight — e.g. `MCCCCC` is a pure mine weighted 100% carbon, `MIIIIX` an iron mine weighted
- * 4:1 toward iron over its slag byproduct.
+ * (exactly one), `M<count><label>…` a mine where each `<count><label>` pair contributes
+ * the given weight — e.g. `M5C` is a pure mine weighted 100% carbon, `M4fe1sl` an iron
+ * mine weighted 4:1 toward iron over its slag byproduct.
  */
 export function parseStageMap(text: string): ParsedStageMap {
   const rows = text
@@ -60,14 +63,30 @@ export function parseStageMap(text: string): ParsedStageMap {
       const mineMatch = MINE_TOKEN.exec(token);
       if (mineMatch) {
         const weights = new Map<MaterialId, number>();
-        for (const letter of mineMatch[1]) {
-          const material = SHORT_LABEL_TO_MATERIAL[letter];
-          if (!material) {
+        const rest = mineMatch[1];
+        let i = 0;
+        while (i < rest.length) {
+          if (!/[1-9]/.test(rest[i])) {
             throw new Error(
-              `Unknown material letter "${letter}" in token "${token}" at (${x}, ${y})`,
+              `Expected a digit at position ${i} in token "${token}" at (${x}, ${y})`,
             );
           }
-          weights.set(material, (weights.get(material) ?? 0) + 1);
+          const count = Number(rest[i]);
+          i++;
+          const twoChar = rest.slice(i, i + 2);
+          const oneChar = rest[i];
+          const key =
+            twoChar.toLowerCase() in SHORT_LABEL_LOWER
+              ? twoChar.toLowerCase()
+              : oneChar.toLowerCase();
+          if (!(key in SHORT_LABEL_LOWER)) {
+            throw new Error(
+              `Unknown material label "${twoChar}" in token "${token}" at (${x}, ${y})`,
+            );
+          }
+          const material = SHORT_LABEL_LOWER[key];
+          weights.set(material, (weights.get(material) ?? 0) + count);
+          i += key.length;
         }
         const yields: MineYield[] = [...weights].map(([material, weight]) => ({
           material,
