@@ -34,6 +34,17 @@ describe('TutorialLogComponent', () => {
     expect(onboarding.log().find((m) => m.id === 'welcome')?.seen).toBe(true);
   });
 
+  it('closes on pressing escape', () => {
+    const ui = TestBed.inject(UiStateService);
+    ui.tutorialLogOpen.set(true);
+    const fixture = TestBed.createComponent(TutorialLogComponent);
+    fixture.detectChanges();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    expect(ui.tutorialLogOpen()).toBe(false);
+  });
+
   it('closes via the close button', () => {
     const ui = TestBed.inject(UiStateService);
     ui.tutorialLogOpen.set(true);
