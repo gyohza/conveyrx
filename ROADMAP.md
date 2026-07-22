@@ -30,22 +30,22 @@ enough to plan, it lives here instead.
   its power glow (`isBasePowered`) only render once it exists. Save version bumped (v3, old saves
   discarded rather than migrated — the shape changed too much). Phases 2 (success/error/complete
   columns + a function palette) and 3 (movable/multiple instances) remain as scoped below.
-- **Resource system, Phase A — materials, mines, and single-input recipes**: the old carbon/
-  diamond/slag/ice set is replaced by the 11-material graph below. `map`'s recipe choices are now
-  `makeGlass` and `makeSilicon` (both sand → \*); `crystallize` is gone. Stage 1 has 4 mines (Sand
-  Dune, Iron Mine, Coal Seam, Copper Mine) instead of one mixed deposit. See "Resource system"
-  below for the full material table and mine positions. `filter` and `from` needed no changes —
-  both already generalize over whatever's in `MATERIALS`/a mine's sequence. Detailed execution
-  plan and phase breakdown: `PLAN-resource-system.md`.
+- **Resource system (Phases A–E) — materials, mines, calibrated economy, and slag-driven
+  filtering**: the old carbon/diamond/slag/ice set is replaced by the 11-material graph below.
+  `map`'s recipe choices are now `makeGlass` and `makeSilicon` (both sand → \*); `crystallize` is
+  gone. Stage 1 has 4 mines (Sand Dune, Iron Mine, Coal Seam, Copper Mine) instead of one mixed
+  deposit; Iron and Copper each carry a weighted-odds slag byproduct. `of` slots are bought one at a
+  time at an escalating cost, resolved live against a mine's odds; `from` emits a fixed-length
+  sample of the same odds. A `slag-reaches-subscriber` coach-mark fires the first time a sold packet
+  is slag, ahead of the `filter-unlocked` nudge. See "Resource system" below for the full material
+  table and mine positions. Full phase-by-phase history: `PLAN-resource-system.md`.
 
 ## Resource system
 
 The production economy. Materials, sources, and recipes — the data that flows through operators.
-Replacing the original carbon→diamond single-recipe system with a multi-source, multi-recipe
-dependency graph. **Phase A (materials/mines/single-input recipes) is shipped — see "Shipped"
-above.** Phases B–E (economy calibration, `of` argument-slot generalization, multi-element
-arguments, `from` verification) are tracked in `PLAN-resource-system.md`, not here — this section
-stays the stable design-intent reference; the plan file is the working execution tracker.
+Replaced the original carbon→diamond single-recipe system with a multi-source, multi-recipe
+dependency graph. **All phases (A–E) are shipped — see "Shipped" above.** Phase-by-phase execution
+history lives in `PLAN-resource-system.md`; this section stays the stable design-intent reference.
 
 ### Materials
 
