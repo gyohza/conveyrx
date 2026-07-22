@@ -39,14 +39,15 @@ enough to plan, it lives here instead.
   escalating cost, resolved live against a mine's odds; `from` emits a fixed-length sample of the
   same odds. A `slag-reaches-subscriber` coach-mark fires the first time a sold packet is slag,
   ahead of the `filter-unlocked` nudge. See "Resource system" below for the full material table and
-  mine positions. Full phase-by-phase history: `PLAN-resource-system.md`.
+  mine positions.
 
 ## Resource system
 
 The production economy. Materials, sources, and recipes — the data that flows through operators.
 Replaced the original carbon→diamond single-recipe system with a multi-source, multi-recipe
-dependency graph. **All phases (A–E) are shipped — see "Shipped" above.** Phase-by-phase execution
-history lives in `PLAN-resource-system.md`; this section stays the stable design-intent reference.
+dependency graph. **All phases (A–E) are shipped — see "Shipped" above.** This section stays the
+stable design-intent reference; exact current values live in the source files themselves
+(`materials.ts`, `economy.ts`, `stage1-layout.ts`).
 
 ### Materials
 
@@ -137,19 +138,20 @@ mental model for teaching explicit values.
 Stage 1 has exactly **one** mine tile: Sand Dune, feeding the "lay pipe" tutorial's straight run to
 the sink. Iron Mine, Coal Seam, and Copper Mine — along with their materials' recipes — are deferred
 to the Stage 2 layout (see BACKLOG.md's Stage 2 prerequisite entry); a 4-mine Stage 1 shipped
-briefly but was reverted for showing too many starting sources at once (see
-`PLAN-resource-system.md`'s known-issues history).
+briefly but was reverted for showing too many starting sources at once (see git history around
+`feat(stage1): reduce mine grid to single sand dune`).
 
 | Mine      | Position (stage 1, x,y) | Produces                                 |
 | --------- | ----------------------- | ---------------------------------------- |
 | Sand Dune | (1, 2)                  | Sand — `mines[0]`, the tutorial's target |
 | Sink      | (5, 2)                  | —                                        |
 
-Mine tokens in the stage map use the material short labels, one uppercase letter each
-(`MSSSSS` for the sand dune — `map-format.ts`'s `MINE_TOKEN` regex only accepts single uppercase
-letters, so a material can never have a multi-character short label). The `parseStageMap` function
-in `map-format.ts` handles parsing; no engine changes were needed beyond updating `MATERIALS` and
-the map tokens.
+`stage1-layout.ts` defines `STAGE1_MINES` as direct `{ position, yields }` objects — the earlier
+text-grid DSL (`map-format.ts`, one-uppercase-letter mine tokens like `MSSSSS`) was removed once
+material short labels became multi-character (periodic-table style, e.g. `Fe`, `Cu`), since tokens
+could no longer be single characters. `types.ts`'s `toExcel`/`fromExcel` helpers exist for writing
+positions in human-readable form (`"B3"`) if a future stage layout wants that readability back
+without reviving the token format.
 
 ## Operator & source progression
 

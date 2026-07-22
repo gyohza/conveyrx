@@ -26,7 +26,7 @@ This repository implements **Stage 1**: a buildable map with 1 mine, 11 material
 conveyors, a cost economy, and milestone-driven onboarding — enough to prove the tick engine, the
 editing/backpressure model, the Pixi rendering pipeline, and the Angular integration all work end-to-end
 before more RxJS operators are layered on. See [ROADMAP.md](./ROADMAP.md) for the full operator/source
-progression and [PLAN-resource-system.md](./PLAN-resource-system.md) for the material graph design.
+progression and material graph design.
 
 ## Running the project
 
@@ -170,8 +170,8 @@ Angular/TypeScript/testing/commit conventions this repo follows.
 
 ## Additional resources
 
-- [ROADMAP.md](./ROADMAP.md) — full operator/source progression and planned features
-- [PLAN-resource-system.md](./PLAN-resource-system.md) — material graph design and economy calibration
+- [ROADMAP.md](./ROADMAP.md) — full operator/source progression, planned features, and material
+  graph design
 - [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli)
 - [PixiJS v8 docs](https://pixijs.com/8.x/guides)
 - [RxJS operator decision tree](https://rxjs.dev/operator-decision-tree) — the real semantics this game's
