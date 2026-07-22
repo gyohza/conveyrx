@@ -29,6 +29,15 @@ describe('game-save', () => {
     expect(loadGame()).toBeNull();
   });
 
+  it('discards a save written before the stage-1 mine-count change (version 6)', () => {
+    localStorage.setItem(
+      'conveyrx.save.v1',
+      JSON.stringify({ version: 6, state: createStage1State() }),
+    );
+
+    expect(loadGame()).toBeNull();
+  });
+
   it('returns null for corrupted JSON instead of throwing', () => {
     localStorage.setItem('conveyrx.save.v1', 'not json');
 
