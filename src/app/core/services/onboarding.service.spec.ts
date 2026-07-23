@@ -547,6 +547,21 @@ describe('OnboardingService', () => {
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
+    engine.state().economy.saleCount += 1;
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 0, y: 0 });
+    TestBed.flushEffects();
+    expect(onboarding.active()?.id).toBe('first-cash');
+
+    expect(onboarding.isMapInteractionAllowed({ x: 0, y: 0 })).toBe(false);
+    expect(onboarding.isMapInteractionAllowed(STAGE1_MINES[0].position)).toBe(false);
+  });
+
+  it('never locks the map for a notice-intensity milestone, even one anchored to a DOM element', () => {
+    runUpToSubscribing();
+    subscribeSource();
+    const onboarding = TestBed.inject(OnboardingService);
+    const engine = TestBed.inject(SimEngineService);
+    onboarding.dismiss('flowing');
     // Real players see unsubscribe-hallmark earlier, well before operators unlock.
     onboarding.dismiss('unsubscribe-hallmark');
     engine.state().economy.cash = 500;
@@ -560,9 +575,25 @@ describe('OnboardingService', () => {
     engine.place({ type: 'machine', kind: 'filter' }, { x: SOURCE_POS.x + 2, y: SOURCE_POS.y });
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('filter-placed');
+    expect(onboarding.active()?.intensity).toBe('notice');
 
-    expect(onboarding.isMapInteractionAllowed({ x: 0, y: 0 })).toBe(false);
-    expect(onboarding.isMapInteractionAllowed(STAGE1_MINES[0].position)).toBe(false);
+    expect(onboarding.isMapInteractionAllowed({ x: 0, y: 0 })).toBe(true);
+    expect(onboarding.isMapInteractionAllowed(STAGE1_MINES[0].position)).toBe(true);
+  });
+
+  it('does not pause the sim for a notice-intensity milestone', () => {
+    runUpToSubscribing();
+    subscribeSource();
+    const onboarding = TestBed.inject(OnboardingService);
+    const engine = TestBed.inject(SimEngineService);
+    onboarding.dismiss('flowing');
+    onboarding.dismiss('unsubscribe-hallmark');
+
+    engine.events.next([{ type: 'packetSold', packetId: 1, material: 'slag' }]);
+    TestBed.flushEffects();
+    expect(onboarding.active()?.id).toBe('slag-reaches-subscriber');
+
+    expect(onboarding.shouldPauseSim()).toBe(false);
   });
 
   it('allows interaction everywhere for a milestone that opts out of spotlighting', () => {

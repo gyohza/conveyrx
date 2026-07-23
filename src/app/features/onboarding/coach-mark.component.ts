@@ -123,7 +123,7 @@ export class CoachMarkComponent {
    */
   protected readonly visibleMilestone = computed(() => {
     const milestone = this.onboarding.active();
-    if (!milestone) return null;
+    if (!milestone || milestone.intensity !== 'walkthrough') return null;
     const needsViewport = this.anchorsOf(milestone).some(
       (a) => a.kind === 'grid' || a.kind === 'gridRect',
     );

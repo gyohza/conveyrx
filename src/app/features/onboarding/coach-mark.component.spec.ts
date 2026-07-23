@@ -229,6 +229,46 @@ describe('CoachMarkComponent', () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
   });
 
+  it("renders nothing for a notice-intensity milestone — that is NoticeToastComponent's job", () => {
+    const onboarding = TestBed.inject(OnboardingService);
+    const tools = TestBed.inject(BuildToolService);
+    const engine = TestBed.inject(SimEngineService);
+    const sourcePos = STAGE1_MINES[0].position;
+    engine.state().economy.cash = 500;
+    engine.state().economy.peakCash = 500;
+    onboarding.dismiss('welcome');
+    tools.select('of');
+    TestBed.flushEffects();
+    engine.place({ type: 'source', kind: 'of' }, sourcePos);
+    engine.buySourceSlot(sourcePos);
+    engine.buySourceSlot(sourcePos);
+    TestBed.flushEffects();
+    for (let x = sourcePos.x + 1; x < STAGE1_SINK_POS.x; x++) {
+      engine.place({ type: 'conveyor', direction: 'east' }, { x, y: sourcePos.y });
+    }
+    TestBed.flushEffects();
+    engine.place({ type: 'subscriber' }, { x: STAGE1_SINK_POS.x, y: sourcePos.y });
+    TestBed.flushEffects();
+    engine.addSubscriberFunction('next', 'sell');
+    TestBed.flushEffects();
+    engine.toggleSubscribe();
+    TestBed.flushEffects();
+    onboarding.dismiss('flowing');
+    onboarding.dismiss('unsubscribe-hallmark');
+    engine.place({ type: 'machine', kind: 'map' }, { x: sourcePos.x + 1, y: sourcePos.y });
+    TestBed.flushEffects();
+    onboarding.dismiss('operator-hallmark');
+    engine.place({ type: 'machine', kind: 'filter' }, { x: sourcePos.x + 2, y: sourcePos.y });
+    TestBed.flushEffects();
+    expect(onboarding.active()?.id).toBe('filter-placed');
+    expect(onboarding.active()?.intensity).toBe('notice');
+
+    const fixture = TestBed.createComponent(CoachMarkComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="status"]')).toBeNull();
+  });
+
   it('renders no darkened bands for a { spotlight: false } milestone, even though its anchor resolves', () => {
     const onboarding = TestBed.inject(OnboardingService);
     const tools = TestBed.inject(BuildToolService);

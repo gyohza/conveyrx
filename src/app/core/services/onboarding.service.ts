@@ -52,11 +52,12 @@ export class OnboardingService {
   readonly isSetupComplete = computed(() => this.seenSignal().has(SETUP_HALLMARK_ID));
 
   /**
-   * Nothing should tick underneath a coach-mark the player is meant to read, act on, or has just
-   * dismissed — the whole point of pausing is that dismissing it is what lets the player watch the
-   * lesson play out for themselves, undistracted by an overlay.
+   * Only a `walkthrough`-intensity milestone pauses the sim — it owns the map/spotlight lockout,
+   * so nothing should tick underneath it while the player reads, acts, or has just dismissed it.
+   * `notice`/`achievement` milestones are lightweight and non-blocking by design (see BACKLOG.md's
+   * v1 design guidelines): everything, including the sim clock, stays live under them.
    */
-  readonly shouldPauseSim = computed(() => !this.isSetupComplete() || this.active() !== null);
+  readonly shouldPauseSim = computed(() => this.active()?.intensity === 'walkthrough');
 
   readonly log = computed<LoggedMilestone[]>(() => {
     const ctx = this.context();
@@ -103,14 +104,21 @@ export class OnboardingService {
   }
 
   /**
-   * A spotlighted milestone darkens everything outside its anchor(s), so the map must reject
-   * hover/click there too — otherwise the game's own cursor highlight visibly reacts to a cell the
-   * player can't actually act on. `{ spotlight: false }` milestones (e.g. wiring pipes across the
-   * whole grid) opt out entirely and always allow interaction.
+   * A spotlighted `walkthrough` milestone darkens everything outside its anchor(s), so the map
+   * must reject hover/click there too — otherwise the game's own cursor highlight visibly reacts
+   * to a cell the player can't actually act on. `{ spotlight: false }` milestones (e.g. wiring
+   * pipes across the whole grid) opt out entirely, as does any `notice`/`achievement` milestone —
+   * those are lightweight and non-blocking by design, so the map is always fully interactive
+   * under them.
    */
   isMapInteractionAllowed(pos: GridPos): boolean {
     const milestone = this.active();
-    if (!milestone || milestone.spotlight === false || milestone.anchor.kind === 'none') {
+    if (
+      !milestone ||
+      milestone.intensity !== 'walkthrough' ||
+      milestone.spotlight === false ||
+      milestone.anchor.kind === 'none'
+    ) {
       return true;
     }
     const anchors =
