@@ -1,10 +1,11 @@
 import { Component, computed, inject } from '@angular/core';
-import { everAffordable } from '@sim/content/economy';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
 import { SOURCE_KINDS } from '@sim/content/source-kinds';
 import type { SourceKind } from '@sim/content/source-kinds';
+import { unlockGateFor } from '@sim/content/unlock-gates';
 import { buildCost } from '@sim/core/editing';
 import type { MachineKind } from '@sim/core/entities';
+import { isGateSatisfied } from '@sim/core/gate-condition';
 import type { GridPos } from '@sim/core/types';
 import { BuildToolService } from '@app/core/services/build-tool.service';
 import type { ToolId } from '@app/core/services/build-tool.service';
@@ -150,7 +151,7 @@ export class ToolbarComponent {
   ]);
 
   protected readonly creationButtons = computed<ToolButton[]>(() => {
-    const peakCash = this.engine.state().economy.peakCash;
+    const state = this.engine.state();
     return (['of', 'from'] as const)
       .map((kind) => {
         const def = SOURCE_KINDS[kind];
@@ -164,11 +165,11 @@ export class ToolbarComponent {
           docsUrl: def.docsUrl,
         };
       })
-      .filter((button) => everAffordable(peakCash, button.cost));
+      .filter((button) => isGateSatisfied(state, unlockGateFor(button.id)));
   });
 
   protected readonly operatorButtons = computed<ToolButton[]>(() => {
-    const peakCash = this.engine.state().economy.peakCash;
+    const state = this.engine.state();
     return (['map', 'filter', 'take'] as const)
       .map((kind) => {
         const def = MACHINE_DEFS[kind];
@@ -182,7 +183,7 @@ export class ToolbarComponent {
           docsUrl: def.docsUrl,
         };
       })
-      .filter((button) => everAffordable(peakCash, button.cost));
+      .filter((button) => isGateSatisfied(state, unlockGateFor(button.id)));
   });
 
   private readonly buttons = computed<ToolButton[]>(() => [

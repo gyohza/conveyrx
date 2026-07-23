@@ -15,6 +15,7 @@ import { OF_PLACEMENT_COST } from '@sim/content/economy';
 import { RECIPES } from '@sim/content/recipes';
 import { SOURCE_KINDS } from '@sim/content/source-kinds';
 import { STAGE1_MINES } from '@sim/content/stage1-layout';
+import { FILTER_UNLOCK_SLAG_SALE_COUNT } from '@sim/content/unlock-gates';
 
 function pressKey(key: string): void {
   document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
@@ -167,11 +168,12 @@ describe('ToolbarComponent', () => {
       expect(element.textContent).not.toContain('take');
     });
 
-    it('reveals an operator once cash has ever reached its cost, and never hides it again', () => {
+    it('reveals filter once slag has sold enough times, and never hides it again', () => {
       const engine = TestBed.inject(SimEngineService);
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
 
+      engine.state().economy.materialSaleCounts.slag = FILTER_UNLOCK_SLAG_SALE_COUNT;
       engine.state().economy.cash = 1000;
       engine.tick();
       fixture.detectChanges();
@@ -190,6 +192,7 @@ describe('ToolbarComponent', () => {
     const tools = TestBed.inject(BuildToolService);
     engine.state().economy.cash = 1000;
     engine.state().economy.peakCash = 1000;
+    engine.state().economy.materialSaleCounts.slag = FILTER_UNLOCK_SLAG_SALE_COUNT;
     const fixture = TestBed.createComponent(ToolbarComponent);
     fixture.detectChanges();
 
@@ -495,6 +498,7 @@ describe('ToolbarComponent', () => {
       makeOperatorsAffordable();
       layPipe();
       const engine = TestBed.inject(SimEngineService);
+      engine.state().economy.materialSaleCounts.slag = FILTER_UNLOCK_SLAG_SALE_COUNT;
       registerViewport(PIPE_POS);
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
