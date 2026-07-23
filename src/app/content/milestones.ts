@@ -1,5 +1,5 @@
 import { findBaseEntryConveyor } from '@sim/core/base';
-import { buildCost } from '@sim/core/editing';
+import { isGateSatisfied } from '@sim/core/gate-condition';
 import { findEntityAt } from '@sim/core/grid';
 import { isSourceConnectedToBase, machinePorts } from '@sim/core/routing';
 import { sourceCap } from '@sim/core/source';
@@ -7,8 +7,8 @@ import type { SimState } from '@sim/core/state';
 import { danglingConveyorTarget } from '@sim/core/subscriber';
 import type { GridPos, GridRect } from '@sim/core/types';
 import { translate } from '@sim/core/types';
-import { everAffordable } from '@sim/content/economy';
 import { STAGE1_SINK_POS } from '@sim/content/stage1-layout';
+import { unlockGateFor } from '@sim/content/unlock-gates';
 import type { ToolId } from '../core/services/build-tool.service';
 
 export interface MilestoneContext {
@@ -303,8 +303,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     id: 'map-unlocked',
     title: 'Try an operator',
     body: 'You can afford `map()` now — drag it from Operators onto an existing pipe to slot it in.',
-    isTriggered: ({ state }) =>
-      everAffordable(state.economy.peakCash, buildCost({ type: 'machine', kind: 'map' })),
+    isTriggered: ({ state }) => isGateSatisfied(state, unlockGateFor('map')),
     anchor: multiAnchor(domAnchor('[data-coachmark="tool-map"]'), pipePathAnchor()),
     autoCompleteWhen: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'map'),
   },
@@ -326,8 +325,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     id: 'filter-unlocked',
     title: 'Another operator',
     body: "You can afford `filter()` now — drag it from Operators onto an existing pipe to drop packets that don't match.",
-    isTriggered: ({ state }) =>
-      everAffordable(state.economy.peakCash, buildCost({ type: 'machine', kind: 'filter' })),
+    isTriggered: ({ state }) => isGateSatisfied(state, unlockGateFor('filter')),
     anchor: multiAnchor(domAnchor('[data-coachmark="tool-filter"]'), pipePathAnchor()),
     autoCompleteWhen: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'filter'),
   },
@@ -342,8 +340,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     id: 'take-unlocked',
     title: 'Auto-complete',
     body: '`take()` unsubscribes itself after N items — cleanup with no manual `.unsubscribe()`.',
-    isTriggered: ({ state }) =>
-      everAffordable(state.economy.peakCash, buildCost({ type: 'machine', kind: 'take' })),
+    isTriggered: ({ state }) => isGateSatisfied(state, unlockGateFor('take')),
     anchor: domAnchor('[data-coachmark="tool-take"]'),
   },
 ];

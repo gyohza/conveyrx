@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildCost } from '@sim/core/editing';
 import { STAGE1_SINK_POS } from '@sim/content/stage1-layout';
+import { FILTER_UNLOCK_SLAG_SALE_COUNT } from '@sim/content/unlock-gates';
 import { addConveyor, addMachine, addSource, emptyState } from '@sim/testing/state-builder';
 import type { MilestoneContext } from './milestones';
 import { FILTER_INTRO_GROUP, MILESTONES, groupContaining, isGroupHallmark } from './milestones';
@@ -33,12 +34,32 @@ describe('operator unlock milestones', () => {
     expect(mapUnlocked.isTriggered(contextWith(mapCost, 0))).toBe(false);
   });
 
-  it('filter-unlocked exists, triggers off peakCash, and chains to filter-placed', () => {
+  it('filter-unlocked triggers off slag sale count, not cash, and chains to filter-placed', () => {
     const filterUnlocked = findMilestone('filter-unlocked');
-    const filterCost = buildCost({ type: 'machine', kind: 'filter' });
 
-    expect(filterUnlocked.isTriggered(contextWith(0, filterCost))).toBe(true);
-    expect(filterUnlocked.isTriggered(contextWith(filterCost, 0))).toBe(false);
+    const unaffordedState = emptyState();
+    unaffordedState.economy.peakCash = 1000000;
+    expect(
+      filterUnlocked.isTriggered({
+        state: unaffordedState,
+        tool: null,
+        hasLeakedBefore: false,
+        hasUnsubscribedOnce: false,
+        hasSlagReachedSubscriber: false,
+      }),
+    ).toBe(false);
+
+    const soldState = emptyState();
+    soldState.economy.materialSaleCounts.slag = FILTER_UNLOCK_SLAG_SALE_COUNT;
+    expect(
+      filterUnlocked.isTriggered({
+        state: soldState,
+        tool: null,
+        hasLeakedBefore: false,
+        hasUnsubscribedOnce: false,
+        hasSlagReachedSubscriber: false,
+      }),
+    ).toBe(true);
 
     const state = emptyState();
     addMachine(state, 'filter', { x: 0, y: 0 });
