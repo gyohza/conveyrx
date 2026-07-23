@@ -9,6 +9,13 @@ export const STAGE1_MINES = [
     position: { x: 1, y: 2 },
     yields: [{ material: 'sand' as const, weight: 5 }],
   },
+  {
+    position: { x: 7, y: 4 },
+    yields: [
+      { material: 'iron' as const, weight: 4 },
+      { material: 'slag' as const, weight: 1 },
+    ],
+  },
 ];
 
 export function createStage1State(): SimState {
