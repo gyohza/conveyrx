@@ -211,6 +211,51 @@ describe('map-unlocked pipe-path anchor', () => {
   });
 });
 
+describe('milestone intensity', () => {
+  it('tags the first-time-mechanics arc, welcome through operator-hallmark, as walkthrough', () => {
+    const arcIds = [
+      'welcome',
+      'place-source',
+      'configure-source',
+      'lay-pipe',
+      'place-subscriber',
+      'add-sell-function',
+      'connect-source-to-subscriber',
+      'source-subscribed',
+      'flowing',
+      'first-cash',
+      'source-exhausted',
+      'force-unsubscribe',
+      'unsubscribe-hallmark',
+      'map-unlocked',
+      'operator-hallmark',
+    ];
+    for (const id of arcIds) {
+      expect(findMilestone(id).intensity).toBe('walkthrough');
+    }
+  });
+
+  it('tags everything unlocked after the walkthrough arc as notice', () => {
+    const noticeIds = [
+      'slag-reaches-subscriber',
+      'filter-unlocked',
+      'filter-placed',
+      'take-unlocked',
+    ];
+    for (const id of noticeIds) {
+      expect(findMilestone(id).intensity).toBe('notice');
+    }
+  });
+
+  it('has no walkthrough milestone after operator-hallmark, matching the design spec exactly', () => {
+    const operatorHallmarkIndex = MILESTONES.findIndex((m) => m.id === 'operator-hallmark');
+    expect(operatorHallmarkIndex).toBeGreaterThanOrEqual(0);
+    for (const milestone of MILESTONES.slice(operatorHallmarkIndex + 1)) {
+      expect(milestone.intensity).not.toBe('walkthrough');
+    }
+  });
+});
+
 describe('milestone groups', () => {
   it('every group id refers to a real milestone', () => {
     const ids = new Set(MILESTONES.map((m) => m.id));

@@ -60,6 +60,13 @@ export interface MilestoneDef {
   spotlight?: boolean;
   /** Shown as an external reference link on a splash-style ({ anchor: { kind: 'none' } }) milestone. */
   link?: { label: string; url: string };
+  /**
+   * The independent intensity axis (see BACKLOG.md's v1 design guidelines): `walkthrough`
+   * (blocking spotlight, sim paused, map locked — reserved for the first-time-mechanics arc
+   * `welcome` -> `operator-hallmark` only), `notice` (lightweight toast, non-blocking —
+   * everything unlocked after that), or `achievement` (lightweight, own track/log).
+   */
+  intensity: 'walkthrough' | 'notice' | 'achievement';
 }
 
 function domAnchor(selector: string): SingleMilestoneAnchor {
@@ -200,6 +207,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     body: "You're running an automated extraction rig — packets of raw material will flow through it exactly the way values flow through an RxJS stream.",
     isTriggered: () => true,
     anchor: { kind: 'none' },
+    intensity: 'walkthrough',
   },
   {
     id: 'place-source',
@@ -208,6 +216,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     isTriggered: () => true,
     anchor: multiAnchor(domAnchor('[data-coachmark="tool-of"]'), mineAnchor()),
     autoCompleteWhen: ({ state }) => Object.keys(state.sources).length > 0,
+    intensity: 'walkthrough',
   },
   {
     id: 'configure-source',
@@ -217,6 +226,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     anchor: sourceAnchor(),
     autoCompleteWhen: ({ state }) =>
       Object.values(state.sources).some((source) => source.sequence.length > 0),
+    intensity: 'walkthrough',
   },
   {
     id: 'lay-pipe',
@@ -225,6 +235,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     isTriggered: () => true,
     anchor: layPipePathAnchor(),
     autoCompleteWhen: ({ state }) => Object.keys(state.conveyors).length > 0,
+    intensity: 'walkthrough',
   },
   {
     id: 'place-subscriber',
@@ -234,6 +245,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     anchor: subscriptionCtaAnchor(),
     autoCompleteWhen: ({ state }) => state.base !== null,
     spotlight: false,
+    intensity: 'walkthrough',
   },
   {
     id: 'add-sell-function',
@@ -242,6 +254,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     isTriggered: ({ state }) => state.base !== null,
     anchor: subscriberAnchor(),
     autoCompleteWhen: ({ state }) => (state.subscriber?.functions.next.length ?? 0) > 0,
+    intensity: 'walkthrough',
   },
   {
     id: 'connect-source-to-subscriber',
@@ -251,6 +264,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     anchor: sourceAnchor(),
     autoCompleteWhen: ({ state }) => isSourceConnectedToSubscriber(state),
     spotlight: false,
+    intensity: 'walkthrough',
   },
   {
     id: 'source-subscribed',
@@ -259,6 +273,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     isTriggered: () => true,
     anchor: entryConveyorAnchor(),
     autoCompleteWhen: ({ state }) => state.subscribed,
+    intensity: 'walkthrough',
   },
   {
     id: 'flowing',
@@ -267,6 +282,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     isTriggered: () => true,
     anchor: sourceAnchor(),
     spotlight: false,
+    intensity: 'walkthrough',
   },
   {
     id: 'first-cash',
@@ -274,6 +290,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     body: 'Sold! Every payout from the Subscriber lands in your balance up top.',
     isTriggered: ({ state }) => state.economy.saleCount > 0,
     anchor: cashReadoutAnchor,
+    intensity: 'walkthrough',
   },
   {
     id: 'source-exhausted',
@@ -281,6 +298,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     body: "Your source just emitted its last item — but it's still subscribed, and upkeep never stops. Watch the balance.",
     isTriggered: ({ state }) => hasFullyDrainedSource(state),
     anchor: cashReadoutAnchor,
+    intensity: 'walkthrough',
   },
   {
     id: 'force-unsubscribe',
@@ -290,6 +308,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     anchor: entryConveyorAnchor(),
     autoCompleteWhen: ({ state, hasLeakedBefore }) =>
       hasLeakedBefore && !hasFullyDrainedSource(state),
+    intensity: 'walkthrough',
   },
   {
     id: 'unsubscribe-hallmark',
@@ -298,6 +317,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     isTriggered: ({ hasUnsubscribedOnce }) => hasUnsubscribedOnce,
     anchor: { kind: 'none' },
     link: { label: 'Why unsubscribing matters', url: 'https://rxjs.dev/guide/subscription' },
+    intensity: 'walkthrough',
   },
   {
     id: 'map-unlocked',
@@ -306,6 +326,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     isTriggered: ({ state }) => isGateSatisfied(state, unlockGateFor('map')),
     anchor: multiAnchor(domAnchor('[data-coachmark="tool-map"]'), pipePathAnchor()),
     autoCompleteWhen: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'map'),
+    intensity: 'walkthrough',
   },
   {
     id: 'operator-hallmark',
@@ -313,6 +334,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     body: '`map()` is your first RxJS operator — code that sits between a source and a subscriber, transforming each value as it passes through. Every operator you unlock works the same way: drop it onto a pipe, and it runs on every packet that flows past.',
     isTriggered: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'map'),
     anchor: { kind: 'none' },
+    intensity: 'walkthrough',
   },
   {
     id: 'slag-reaches-subscriber',
@@ -320,6 +342,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     body: 'Slag sells for less than nothing — it just cost you cash. `filter()` can drop it before it ever reaches the Subscriber.',
     isTriggered: ({ hasSlagReachedSubscriber }) => hasSlagReachedSubscriber,
     anchor: cashReadoutAnchor,
+    intensity: 'notice',
   },
   {
     id: 'filter-unlocked',
@@ -328,6 +351,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     isTriggered: ({ state }) => isGateSatisfied(state, unlockGateFor('filter')),
     anchor: multiAnchor(domAnchor('[data-coachmark="tool-filter"]'), pipePathAnchor()),
     autoCompleteWhen: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'filter'),
+    intensity: 'notice',
   },
   {
     id: 'filter-placed',
@@ -335,6 +359,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     body: "`filter()` drops anything that doesn't match, instead of letting it flow through.",
     isTriggered: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'filter'),
     anchor: domAnchor('[data-coachmark="tool-filter"]'),
+    intensity: 'notice',
   },
   {
     id: 'take-unlocked',
@@ -342,6 +367,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     body: '`take()` unsubscribes itself after N items — cleanup with no manual `.unsubscribe()`.',
     isTriggered: ({ state }) => isGateSatisfied(state, unlockGateFor('take')),
     anchor: domAnchor('[data-coachmark="tool-take"]'),
+    intensity: 'notice',
   },
 ];
 
