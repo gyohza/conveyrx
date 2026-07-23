@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { buildCost } from '../core/editing';
+import { isGateSatisfied } from '../core/gate-condition';
+import { emptyState } from '../testing/state-builder';
+import { FILTER_UNLOCK_SLAG_SALE_COUNT, unlockGateFor } from './unlock-gates';
+import { SOURCE_KINDS } from './source-kinds';
+
+describe('unlockGateFor', () => {
+  it("of is gated on its own (zero) placement cost, so it's unlocked from the start", () => {
+    const state = emptyState();
+    state.economy.peakCash = 0;
+
+    expect(isGateSatisfied(state, unlockGateFor('of'))).toBe(true);
+    expect(unlockGateFor('of')).toEqual({ kind: 'cash', threshold: SOURCE_KINDS.of.cost });
+  });
+
+  it('from is gated on filter ever having been placed, not cash', () => {
+    const state = emptyState();
+    state.economy.peakCash = 100000;
+    expect(isGateSatisfied(state, unlockGateFor('from'))).toBe(false);
+
+    state.flags.everPlacedFilter = true;
+    expect(isGateSatisfied(state, unlockGateFor('from'))).toBe(true);
+  });
+
+  it('map and take are gated on peakCash reaching their build cost', () => {
+    const state = emptyState();
+    state.economy.peakCash = buildCost({ type: 'machine', kind: 'map' });
+    expect(isGateSatisfied(state, unlockGateFor('map'))).toBe(true);
+
+    state.economy.peakCash = buildCost({ type: 'machine', kind: 'take' }) - 1;
+    expect(isGateSatisfied(state, unlockGateFor('take'))).toBe(false);
+  });
+
+  it('filter is gated on slag sale count, not cash', () => {
+    const state = emptyState();
+    state.economy.peakCash = 100000;
+    expect(isGateSatisfied(state, unlockGateFor('filter'))).toBe(false);
+
+    state.economy.materialSaleCounts.slag = FILTER_UNLOCK_SLAG_SALE_COUNT;
+    expect(isGateSatisfied(state, unlockGateFor('filter'))).toBe(true);
+  });
+});
