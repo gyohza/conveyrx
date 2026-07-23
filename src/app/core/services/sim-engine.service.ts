@@ -75,91 +75,64 @@ export class SimEngineService {
   }
 
   place(request: BuildRequest, pos: GridPos): PlaceResult {
-    const state = this.stateSignal();
-    const before = structuredClone(state);
-    const wasSubscribed = state.subscribed;
-    const result = place(state, request, pos);
-    if (result.ok) {
-      this.pushUndo(before);
-      if (result.events && result.events.length > 0) this.events.next(result.events);
-      this.publish(state);
-      this.layoutChanged.next();
-      this.notifySubscriptionChange(wasSubscribed, state);
-    }
-    return result;
+    return this.mutate(
+      (state) => place(state, request, pos),
+      (result): result is Extract<PlaceResult, { ok: true }> => result.ok,
+      (result, state, before) => {
+        if (result.events && result.events.length > 0) this.events.next(result.events);
+        this.layoutChanged.next();
+        this.notifySubscriptionChange(before.subscribed, state);
+      },
+    );
   }
 
   reconfigureMachine(pos: GridPos, update: ConfigUpdate): ReconfigureResult {
-    const state = this.stateSignal();
-    const before = structuredClone(state);
-    const result = reconfigureMachine(state, pos, update);
-    if (result.ok) {
-      this.pushUndo(before);
-      this.publish(state);
-      this.layoutChanged.next();
-    }
-    return result;
+    return this.mutate(
+      (state) => reconfigureMachine(state, pos, update),
+      (result): result is Extract<ReconfigureResult, { ok: true }> => result.ok,
+      () => this.layoutChanged.next(),
+    );
   }
 
   buySourceSlot(pos: GridPos): BuySourceSlotResult {
-    const state = this.stateSignal();
-    const before = structuredClone(state);
-    const result = buySourceSlot(state, pos);
-    if (result.ok) {
-      this.pushUndo(before);
-      this.publish(state);
-      this.layoutChanged.next();
-    }
-    return result;
+    return this.mutate(
+      (state) => buySourceSlot(state, pos),
+      (result): result is Extract<BuySourceSlotResult, { ok: true }> => result.ok,
+      () => this.layoutChanged.next(),
+    );
   }
 
   removeSourceSlot(pos: GridPos): RemoveSourceSlotResult {
-    const state = this.stateSignal();
-    const before = structuredClone(state);
-    const result = removeSourceSlot(state, pos);
-    if (result.ok) {
-      this.pushUndo(before);
-      this.publish(state);
-      this.layoutChanged.next();
-    }
-    return result;
+    return this.mutate(
+      (state) => removeSourceSlot(state, pos),
+      (result): result is Extract<RemoveSourceSlotResult, { ok: true }> => result.ok,
+      () => this.layoutChanged.next(),
+    );
   }
 
   redirectConveyor(pos: GridPos, direction: Direction): boolean {
-    const state = this.stateSignal();
-    const before = structuredClone(state);
-    const changed = redirectConveyor(state, pos, direction);
-    if (changed) {
-      this.pushUndo(before);
-      this.publish(state);
-      this.layoutChanged.next();
-    }
-    return changed;
+    return this.mutate(
+      (state) => redirectConveyor(state, pos, direction),
+      (changed): changed is true => changed,
+      () => this.layoutChanged.next(),
+    );
   }
 
   addSubscriberFunction(column: SubscriberColumn, kind: SubscriberFunctionKind): boolean {
-    const state = this.stateSignal();
-    const before = structuredClone(state);
-    const added = addSubscriberFunction(state, column, kind);
-    if (added) {
-      this.pushUndo(before);
-      this.publish(state);
-      this.layoutChanged.next();
-    }
-    return added;
+    return this.mutate(
+      (state) => addSubscriberFunction(state, column, kind),
+      (added): added is true => added,
+      () => this.layoutChanged.next(),
+    );
   }
 
   /** Grows or collapses one wall of the Subscription by one cell — see `growSubscription` in `@sim/core/subscriber`. */
   growSubscription(edge: Direction, direction: 1 | -1): boolean {
-    const state = this.stateSignal();
-    const before = structuredClone(state);
-    const grown = growSubscriptionCore(state, edge, direction);
-    if (grown) {
-      this.pushUndo(before);
-      this.publish(state);
-      this.layoutChanged.next();
-    }
-    return grown;
+    return this.mutate(
+      (state) => growSubscriptionCore(state, edge, direction),
+      (grown): grown is true => grown,
+      () => this.layoutChanged.next(),
+    );
   }
 
   /** Whether `edge` may currently grow — never the entry wall, never anything but the committed direction once one exists. */
@@ -168,42 +141,37 @@ export class SimEngineService {
   }
 
   erase(pos: GridPos): EraseResult {
-    const state = this.stateSignal();
-    const before = structuredClone(state);
-    const result = erase(state, pos);
-    if (result.ok) {
-      this.pushUndo(before);
-      if (result.events.length > 0) this.events.next(result.events);
-      this.publish(state);
-      this.layoutChanged.next();
-    }
-    return result;
+    return this.mutate(
+      (state) => erase(state, pos),
+      (result): result is Extract<EraseResult, { ok: true }> => result.ok,
+      (result) => {
+        if (result.events.length > 0) this.events.next(result.events);
+        this.layoutChanged.next();
+      },
+    );
   }
 
   removeBase(): EraseResult {
-    const state = this.stateSignal();
-    const before = structuredClone(state);
-    const result = removeBase(state);
-    if (result.ok) {
-      this.pushUndo(before);
-      if (result.events.length > 0) this.events.next(result.events);
-      this.publish(state);
-      this.layoutChanged.next();
-    }
-    return result;
+    return this.mutate(
+      (state) => removeBase(state),
+      (result): result is Extract<EraseResult, { ok: true }> => result.ok,
+      (result) => {
+        if (result.events.length > 0) this.events.next(result.events);
+        this.layoutChanged.next();
+      },
+    );
   }
 
   clearAll(): number {
-    const state = this.stateSignal();
-    const before = structuredClone(state);
-    const { refund, events } = clearAll(state);
-    if (refund > 0 || events.length > 0) {
-      this.pushUndo(before);
-      if (events.length > 0) this.events.next(events);
-      this.publish(state);
-      this.layoutChanged.next();
-    }
-    return refund;
+    return this.mutate(
+      (state) => clearAll(state),
+      (result): result is { refund: number; events: SimEvent[] } =>
+        result.refund > 0 || result.events.length > 0,
+      ({ events }) => {
+        if (events.length > 0) this.events.next(events);
+        this.layoutChanged.next();
+      },
+    ).refund;
   }
 
   resetGame(): void {
@@ -217,13 +185,14 @@ export class SimEngineService {
   }
 
   toggleSubscribe(): void {
-    const state = this.stateSignal();
-    const before = structuredClone(state);
-    const events = toggleSubscribe(state);
-    this.pushUndo(before);
-    if (events.length > 0) this.events.next(events);
-    this.publish(state);
-    this.sourceSubscriptionChanged.next({ subscribed: state.subscribed });
+    this.mutate(
+      (state) => toggleSubscribe(state),
+      (events): events is SimEvent[] => Array.isArray(events),
+      (events, state) => {
+        if (events.length > 0) this.events.next(events);
+        this.sourceSubscriptionChanged.next({ subscribed: state.subscribed });
+      },
+    );
   }
 
   /** Placing an operator on a live pipe implicitly unsubscribes as a side effect — only announce it when that actually happened. */
@@ -231,6 +200,23 @@ export class SimEngineService {
     if (state.subscribed !== wasSubscribed) {
       this.sourceSubscriptionChanged.next({ subscribed: state.subscribed });
     }
+  }
+
+  /** Shared undo/publish plumbing for every state-mutating edit: clone, run `op`, and — only if `isOk` accepts the result — push undo history, publish the new state, and let the caller react via `onSuccess`. */
+  private mutate<R, S extends R>(
+    op: (state: SimState) => R,
+    isOk: (result: R) => result is S,
+    onSuccess: (result: S, state: SimState, before: SimState) => void,
+  ): R {
+    const state = this.stateSignal();
+    const before = structuredClone(state);
+    const result = op(state);
+    if (isOk(result)) {
+      this.pushUndo(before);
+      this.publish(state);
+      onSuccess(result, state, before);
+    }
+    return result;
   }
 
   undo(): void {
