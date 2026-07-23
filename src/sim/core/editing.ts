@@ -339,7 +339,7 @@ export function redirectConveyor(state: SimState, pos: GridPos, direction: Direc
   return true;
 }
 
-export function erase(state: SimState, pos: GridPos): EraseResult {
+function deleteEntity(state: SimState, pos: GridPos): EraseResult {
   const target = findEntityAt(state, pos);
   if (!target) return { ok: false, reason: 'empty' };
   if (target.kind === 'sink') return { ok: false, reason: 'protected' };
@@ -378,8 +378,14 @@ export function erase(state: SimState, pos: GridPos): EraseResult {
   }
 
   state.economy.cash += refund;
-  state.evalOrder = computeEvalOrder(state);
   return { ok: true, refund, events };
+}
+
+export function erase(state: SimState, pos: GridPos): EraseResult {
+  const result = deleteEntity(state, pos);
+  if (!result.ok) return result;
+  state.evalOrder = computeEvalOrder(state);
+  return result;
 }
 
 export function clearAll(state: SimState): { refund: number; events: SimEvent[] } {
@@ -391,13 +397,14 @@ export function clearAll(state: SimState): { refund: number; events: SimEvent[] 
       ...Object.values(state.machines).map((m) => m.position),
     ];
     for (const pos of positions) {
-      const result = erase(state, pos);
+      const result = deleteEntity(state, pos);
       if (result.ok) {
         refund += result.refund;
         events.push(...result.events);
       }
     }
   }
+  state.evalOrder = computeEvalOrder(state);
   return { refund, events };
 }
 

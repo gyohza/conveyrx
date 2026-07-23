@@ -663,6 +663,29 @@ describe('grid editing', () => {
 
       expect(clearAll(state)).toEqual({ refund: 0, events: [] });
     });
+
+    it('computes eval order once when clearing multiple entities', () => {
+      const state = createStage1State();
+      state.economy.cash = 1000;
+      place(state, CONVEYOR_EAST, { x: 0, y: 0 });
+      place(state, CONVEYOR_EAST, { x: 1, y: 0 });
+      place(state, CONVEYOR_EAST, { x: 2, y: 0 });
+      place(state, CONVEYOR_EAST, { x: 3, y: 0 });
+      place(state, CONVEYOR_EAST, { x: 4, y: 0 });
+      place(
+        state,
+        { type: 'conveyor', direction: 'east' },
+        { x: STAGE1_SINK_POS.x - 1, y: STAGE1_SINK_POS.y },
+      );
+      place(state, { type: 'subscriber' }, STAGE1_SINK_POS);
+
+      clearAll(state);
+
+      expect(Object.keys(state.conveyors)).toHaveLength(0);
+      expect(Object.keys(state.machines)).toHaveLength(0);
+      expect(Object.keys(state.sinks)).toHaveLength(1);
+      expect(state.evalOrder).toContainEqual({ kind: 'sink', id: expect.any(Number) });
+    });
   });
 
   describe('redirectConveyor', () => {
