@@ -195,7 +195,8 @@ export function isSourceConnectedToBase(state: SimState, source: SourceEntity): 
   let pos = source.position;
   let dir = outSide;
   const visited = new Set<string>();
-  for (let guard = 0; guard < 1000; guard++) {
+  const maxIterations = state.grid.width * state.grid.height;
+  for (let guard = 0; guard < maxIterations; guard++) {
     const nextPos = translate(pos, dir);
     const target = findEntityAt(state, nextPos);
     if (!target) return false;

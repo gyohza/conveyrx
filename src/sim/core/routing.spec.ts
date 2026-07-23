@@ -5,6 +5,7 @@ import {
   feederDirection,
   inferConveyorDirection,
   isBasePowered,
+  isSourceConnectedToBase,
   machinePorts,
   poweredConveyors,
   reachableFromSources,
@@ -348,6 +349,80 @@ describe('isBasePowered', () => {
     addConveyor(state, { x: 3, y: 4 }, 'east');
 
     expect(isBasePowered(state)).toBe(false);
+  });
+});
+
+describe('isSourceConnectedToBase', () => {
+  it('returns false when no base entry conveyor exists', () => {
+    const state = emptyState();
+    const source = addSource(state, { x: 0, y: 3 });
+    addConveyor(state, { x: 1, y: 3 }, 'east');
+
+    expect(isSourceConnectedToBase(state, source)).toBe(false);
+  });
+
+  it('returns false when source has no outgoing conveyor', () => {
+    const state = emptyState();
+    state.base = { min: { x: 4, y: 3 }, max: { x: 6, y: 5 } };
+    const source = addSource(state, { x: 0, y: 3 });
+    addConveyor(state, { x: 3, y: 3 }, 'east');
+
+    expect(isSourceConnectedToBase(state, source)).toBe(false);
+  });
+
+  it('returns true when a valid conveyor path connects source to base entry conveyor', () => {
+    const state = emptyState();
+    state.base = { min: { x: 4, y: 3 }, max: { x: 6, y: 5 } };
+    const source = addSource(state, { x: 0, y: 3 });
+    addConveyor(state, { x: 1, y: 3 }, 'east');
+    addConveyor(state, { x: 2, y: 3 }, 'east');
+    addConveyor(state, { x: 3, y: 3 }, 'east');
+
+    expect(isSourceConnectedToBase(state, source)).toBe(true);
+  });
+
+  it('returns false when conveyor path dead-ends before reaching entry conveyor', () => {
+    const state = emptyState();
+    state.base = { min: { x: 4, y: 3 }, max: { x: 6, y: 5 } };
+    const source = addSource(state, { x: 0, y: 3 });
+    addConveyor(state, { x: 1, y: 3 }, 'east');
+    addConveyor(state, { x: 2, y: 3 }, 'east');
+
+    expect(isSourceConnectedToBase(state, source)).toBe(false);
+  });
+
+  it('returns false when path contains a cycle and never reaches entry conveyor', () => {
+    const state = emptyState();
+    state.base = { min: { x: 6, y: 3 }, max: { x: 8, y: 5 } };
+    const source = addSource(state, { x: 0, y: 3 });
+    addConveyor(state, { x: 1, y: 3 }, 'east');
+    addConveyor(state, { x: 2, y: 3 }, 'south');
+    addConveyor(state, { x: 2, y: 4 }, 'west');
+    addConveyor(state, { x: 1, y: 4 }, 'north');
+
+    expect(isSourceConnectedToBase(state, source)).toBe(false);
+  });
+
+  it('returns true when path goes through a machine before reaching entry conveyor', () => {
+    const state = emptyState();
+    state.base = { min: { x: 5, y: 3 }, max: { x: 7, y: 5 } };
+    const source = addSource(state, { x: 0, y: 3 });
+    addConveyor(state, { x: 1, y: 3 }, 'east');
+    addMachine(state, 'map', { x: 2, y: 3 });
+    addConveyor(state, { x: 3, y: 3 }, 'east');
+    addConveyor(state, { x: 4, y: 3 }, 'east');
+
+    expect(isSourceConnectedToBase(state, source)).toBe(true);
+  });
+
+  it('returns false when machine has no outgoing conveyor', () => {
+    const state = emptyState();
+    state.base = { min: { x: 4, y: 3 }, max: { x: 6, y: 5 } };
+    const source = addSource(state, { x: 0, y: 3 });
+    addConveyor(state, { x: 1, y: 3 }, 'east');
+    addMachine(state, 'map', { x: 2, y: 3 });
+
+    expect(isSourceConnectedToBase(state, source)).toBe(false);
   });
 });
 
