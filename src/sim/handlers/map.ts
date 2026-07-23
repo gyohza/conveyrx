@@ -24,6 +24,10 @@ export const mapHandler: MachineHandler = {
     const waitingId = peekPort(inputPort);
     if (waitingId !== undefined) {
       const packet = state.packets[waitingId];
+      if (!packet) {
+        tryTakeFromPort(inputPort);
+        return events;
+      }
       const recipe = RECIPES[machine.config.recipeId];
       if (packet.material === recipe.from && portHasRoom(outputPort)) {
         tryTakeFromPort(inputPort);

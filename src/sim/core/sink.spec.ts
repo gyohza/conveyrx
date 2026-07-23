@@ -43,4 +43,16 @@ describe('stepSink', () => {
 
     expect(stepSink(state, sink)).toEqual([]);
   });
+
+  it('skips a queued id whose packet was already deleted, without throwing', () => {
+    const state = emptyState();
+    const sink = addSink(state, { x: 0, y: 0 });
+    const packet = addPacket(state, 'carbon');
+    sink.input.queue.push(packet.id);
+    delete state.packets[packet.id];
+
+    expect(() => stepSink(state, sink)).not.toThrow();
+    expect(sink.input.queue).toEqual([]);
+    expect(state.economy.cash).toBe(100);
+  });
 });

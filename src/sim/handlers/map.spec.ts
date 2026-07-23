@@ -80,4 +80,15 @@ describe('mapHandler', () => {
 
     expect(mapHandler.step({ state, machine })).toEqual([]);
   });
+
+  it('drops a queued id whose packet was already deleted, without throwing', () => {
+    const state = emptyState();
+    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'makeGlass');
+    const packet = addPacket(state, 'sand');
+    machine.inputs[0].queue.push(packet.id);
+    delete state.packets[packet.id];
+
+    expect(() => mapHandler.step({ state, machine })).not.toThrow();
+    expect(machine.inputs[0].queue).toEqual([]);
+  });
 });

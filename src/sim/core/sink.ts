@@ -12,6 +12,7 @@ export function stepSink(state: SimState, sink: SinkEntity): SimEvent[] {
 
   while ((packetId = tryTakeFromPort(sink.input)) !== undefined) {
     const packet = state.packets[packetId];
+    if (!packet) continue;
     const amount = MATERIALS[packet.material].sellPrice;
     if (sink.sinkType === 'cash') {
       state.economy.cash += amount;
