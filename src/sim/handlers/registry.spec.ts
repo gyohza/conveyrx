@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { getHandler, registerHandler } from './registry';
+import { getHandler, registerHandlers } from './registry';
 import type { MachineHandler } from './registry';
 
 describe('handler registry', () => {
-  it('returns a handler that was previously registered for its kind', () => {
-    const handler: MachineHandler = { kind: 'map', step: () => [] };
-    registerHandler(handler);
+  it('returns handlers that were registered in the exhaustive record', () => {
+    const mapHandler: MachineHandler = { kind: 'map', step: () => [] };
+    const filterHandler: MachineHandler = { kind: 'filter', step: () => [] };
+    const takeHandler: MachineHandler = { kind: 'take', step: () => [] };
 
-    expect(getHandler('map')).toBe(handler);
+    registerHandlers({ map: mapHandler, filter: filterHandler, take: takeHandler });
+
+    expect(getHandler('map')).toBe(mapHandler);
+    expect(getHandler('filter')).toBe(filterHandler);
+    expect(getHandler('take')).toBe(takeHandler);
   });
 
   it('throws a clear error when no handler is registered for a machine kind', () => {

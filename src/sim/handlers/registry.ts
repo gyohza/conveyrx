@@ -14,8 +14,10 @@ export interface MachineHandler {
 
 const handlers = new Map<MachineKind, MachineHandler>();
 
-export function registerHandler(handler: MachineHandler): void {
-  handlers.set(handler.kind, handler);
+export function registerHandlers(handlerMap: Record<MachineKind, MachineHandler>): void {
+  for (const [kind, handler] of Object.entries(handlerMap)) {
+    handlers.set(kind as MachineKind, handler);
+  }
 }
 
 export function getHandler(kind: MachineKind): MachineHandler {

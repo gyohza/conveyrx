@@ -1,10 +1,8 @@
 import { filterHandler } from './filter';
 import { mapHandler } from './map';
-import { registerHandler } from './registry';
+import { registerHandlers } from './registry';
 import { takeHandler } from './take';
 
-registerHandler(mapHandler);
-registerHandler(filterHandler);
-registerHandler(takeHandler);
+registerHandlers({ map: mapHandler, filter: filterHandler, take: takeHandler });
 
 export { getHandler } from './registry';
