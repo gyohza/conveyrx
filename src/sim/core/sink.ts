@@ -20,6 +20,8 @@ export function stepSink(state: SimState, sink: SinkEntity): SimEvent[] {
     } else {
       state.economy.research += amount;
     }
+    state.economy.materialSaleCounts[packet.material] =
+      (state.economy.materialSaleCounts[packet.material] ?? 0) + 1;
     events.push({ type: 'packetSold', packetId, material: packet.material });
     delete state.packets[packetId];
     events.push({ type: 'packetDespawned', packetId });

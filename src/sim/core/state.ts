@@ -1,4 +1,5 @@
 import type { ConveyorEntity, MachineEntity, MineSpec, SinkEntity, SourceEntity } from './entities';
+import type { MaterialId } from '../content/materials';
 import type { EntityId, GridRect, PacketId } from './types';
 import type { Packet } from './packet';
 import type { Subscription } from './subscriber';
@@ -10,6 +11,16 @@ export interface Economy {
   /** Count of packets ever sold to a cash sink — distinct from `peakCash`, which only rises once
    * cumulative earnings outpace spending and so can't detect an early individual sale on its own. */
   saleCount: number;
+  /** Per-material sale count, regardless of which sink took it — the production-count half of
+   * {@link GateCondition}, e.g. "slag sold N times". Absent key means never sold. */
+  materialSaleCounts: Partial<Record<MaterialId, number>>;
+}
+
+/** Monotonic "has this ever happened" switches — the boolean-flag half of {@link GateCondition}.
+ * Grouped separately from one-off entity state since a flag must survive the entity being erased
+ * (e.g. `everPlacedFilter` stays true after the filter itself is deleted). */
+export interface GateFlags {
+  everPlacedFilter: boolean;
 }
 
 export interface GridSize {
@@ -36,6 +47,7 @@ export interface SimState {
   packets: Record<PacketId, Packet>;
   mines: MineSpec[];
   economy: Economy;
+  flags: GateFlags;
   evalOrder: EvalStep[];
   base: GridRect | null;
   /** The placed Subscriber's function columns — null exactly when `base` is null. */

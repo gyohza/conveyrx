@@ -2,11 +2,11 @@ import type { SimState } from '@sim/core/state';
 
 const SAVE_KEY = 'conveyrx.save.v1';
 /**
- * Bumped when Stage 1's mine layout shrank to a single mine (Sand Dune): an older save's
- * `mines`/`sources` can reference the removed Iron Mine/Coal Seam/Copper Mine tiles, so it's
- * discarded rather than migrated, same precedent as every prior bump.
+ * Bumped for the `GateCondition` generalization: `SimState` gained `flags` and
+ * `economy.materialSaleCounts`, both required fields an older save won't have, so it's discarded
+ * rather than migrated, same precedent as every prior bump.
  */
-const SAVE_VERSION = 7;
+const SAVE_VERSION = 8;
 
 interface SavePayload {
   version: number;

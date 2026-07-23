@@ -23,6 +23,7 @@ describe('stepSink', () => {
       { type: 'packetDespawned', packetId: iron.id },
     ]);
     expect(state.economy.saleCount).toBe(2);
+    expect(state.economy.materialSaleCounts).toEqual({ carbon: 1, iron: 1 });
   });
 
   it('routes packets to research instead of cash for a research sink, without counting it as a sale', () => {
@@ -35,6 +36,28 @@ describe('stepSink', () => {
     expect(state.economy.research).toBe(MATERIALS.iron.sellPrice);
     expect(state.economy.cash).toBe(100);
     expect(state.economy.saleCount).toBe(0);
+  });
+
+  it('still counts a research-sink sale in materialSaleCounts — a gate cares that it sold, not where', () => {
+    const state = emptyState();
+    const sink = addSink(state, { x: 0, y: 0 }, { sinkType: 'research' });
+    sink.input.queue.push(addPacket(state, 'iron').id);
+
+    stepSink(state, sink);
+
+    expect(state.economy.materialSaleCounts).toEqual({ iron: 1 });
+  });
+
+  it('accumulates repeat sales of the same material across calls', () => {
+    const state = emptyState();
+    const sink = addSink(state, { x: 0, y: 0 });
+    sink.input.queue.push(addPacket(state, 'slag').id);
+    stepSink(state, sink);
+    sink.input.queue.push(addPacket(state, 'slag').id);
+
+    stepSink(state, sink);
+
+    expect(state.economy.materialSaleCounts.slag).toBe(2);
   });
 
   it('does nothing when the input port is empty', () => {

@@ -76,6 +76,30 @@ describe('grid editing', () => {
       });
     });
 
+    it('sets the everPlacedFilter flag when a filter is placed, but not for other machine kinds', () => {
+      const state = createStage1State();
+      place(state, CONVEYOR_EAST, CENTER);
+      state.economy.cash = 1000;
+
+      place(state, MAP, CENTER);
+      expect(state.flags.everPlacedFilter).toBe(false);
+
+      place(state, CONVEYOR_SOUTH, CENTER_SOUTH);
+      place(state, { type: 'machine', kind: 'filter' } as const, CENTER_SOUTH);
+      expect(state.flags.everPlacedFilter).toBe(true);
+    });
+
+    it('leaves everPlacedFilter set once a placed filter is later erased', () => {
+      const state = createStage1State();
+      place(state, CONVEYOR_EAST, CENTER);
+      state.economy.cash = 1000;
+      place(state, { type: 'machine', kind: 'filter' } as const, CENTER);
+
+      erase(state, CENTER);
+
+      expect(state.flags.everPlacedFilter).toBe(true);
+    });
+
     it('rejects placement outside the grid', () => {
       const state = createStage1State();
 

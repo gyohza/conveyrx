@@ -296,6 +296,7 @@ export function place(state: SimState, request: BuildRequest, pos: GridPos): Pla
     state.subscriber = createSubscription();
   } else {
     state.machines[id] = createMachineEntity(id, pos, request.kind, pipeDirection);
+    if (request.kind === 'filter') state.flags.everPlacedFilter = true;
   }
   state.economy.cash -= buildCost(request);
   state.evalOrder = computeEvalOrder(state);
