@@ -282,6 +282,20 @@ function feedsInto(
   return false;
 }
 
+/**
+ * Like {@link machinePorts}'s `inSide`, but also recognizes a source/machine neighbor whose own
+ * output faces `pos` — `machinePorts` only classifies conveyor neighbors, so an exit conveyor
+ * sitting directly downstream of a machine otherwise never resolves an incoming side.
+ */
+export function conveyorInSide(state: SimState, pos: GridPos): Direction | null {
+  for (const dir of DIRECTIONS) {
+    const neighborPos = translate(pos, dir);
+    const neighbor = findEntityAt(state, neighborPos);
+    if (neighbor && feedsInto(state, neighborPos, pos, neighbor.kind, neighbor.id)) return dir;
+  }
+  return null;
+}
+
 interface UpstreamPath {
   source: SourceEntity;
   /** Machines strictly between the source and the traced position, in source→position (flow) order. */

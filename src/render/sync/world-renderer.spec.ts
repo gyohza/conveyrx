@@ -505,6 +505,20 @@ describe('WorldRenderer', () => {
       expect(sprite.rotation).toBe(directionToRadians('south'));
       expect(sprite.scale.x).toBe(1);
     });
+
+    it('renders a curve tile for an exit conveyor fed directly by a machine, not just other conveyors', () => {
+      const { renderer, textures } = buildRenderer();
+      const state = emptyState();
+      addMachine(state, 'map', { x: 1, y: 3 }); // feeds west -> east into the turn
+      const turn = addConveyor(state, { x: 2, y: 3 }, 'south');
+
+      renderer.buildStatic(state);
+
+      const sprite = spriteAt(renderer, turn.position);
+      expect(sprite.texture).toBe(textures.conveyorCurve);
+      expect(sprite.rotation).toBe(directionToRadians('east'));
+      expect(sprite.scale.x).toBe(1);
+    });
   });
 
   describe('conveyor flow glow', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   activeEntityIds,
+  conveyorInSide,
   conveyorLanes,
   feederDirection,
   inferConveyorDirection,
@@ -110,6 +111,38 @@ describe('machinePorts', () => {
     addConveyor(state, { x: 2, y: 3 }, 'east');
 
     expect(machinePorts(state, machine.position)).toMatchObject({ inSide: 'west' });
+  });
+});
+
+describe('conveyorInSide', () => {
+  it('resolves null when nothing feeds into the position', () => {
+    const state = emptyState();
+
+    expect(conveyorInSide(state, POS)).toBeNull();
+  });
+
+  it('resolves the incoming side from a conveyor whose own direction points into the position, same as machinePorts', () => {
+    const state = emptyState();
+    addConveyor(state, { x: 2, y: 3 }, 'east'); // west of the position, pointing east into it
+
+    expect(conveyorInSide(state, POS)).toBe('west');
+  });
+
+  it('resolves the incoming side from a machine whose output feeds an existing exit conveyor, unlike machinePorts', () => {
+    const state = emptyState();
+    addMachine(state, 'map', { x: 2, y: 3 }); // west of the position
+    addConveyor(state, POS, 'east'); // the exit conveyor, fed by the machine
+
+    expect(conveyorInSide(state, POS)).toBe('west');
+    expect(machinePorts(state, POS).inSide).toBeNull(); // machinePorts ignores the machine neighbor
+  });
+
+  it('resolves the incoming side from a source whose output feeds an existing exit conveyor', () => {
+    const state = emptyState();
+    addSource(state, { x: 2, y: 3 }); // west of the position
+    addConveyor(state, POS, 'east'); // the exit conveyor, fed by the source
+
+    expect(conveyorInSide(state, POS)).toBe('west');
   });
 });
 

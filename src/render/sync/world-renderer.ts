@@ -17,6 +17,7 @@ import type {
 import type { SimEvent } from '@sim/core/events';
 import { findEntityAt } from '@sim/core/grid';
 import {
+  conveyorInSide,
   conveyorLanes,
   isBasePowered,
   machinePorts,
@@ -323,8 +324,7 @@ export class WorldRenderer {
     const lanes = conveyorLanes(state);
     const reachable = reachableFromSources(state);
     for (const conveyor of Object.values(state.conveyors)) {
-      const { inSide } = machinePorts(state, conveyor.position);
-      const curve = pickConveyorCurve(inSide, conveyor.direction);
+      const curve = pickConveyorCurve(conveyorInSide(state, conveyor.position), conveyor.direction);
       const isTerminal = terminalConveyor?.id === conveyor.id;
       let tile: Sprite;
       if (curve) {
