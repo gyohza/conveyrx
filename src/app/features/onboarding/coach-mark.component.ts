@@ -10,7 +10,7 @@ import { OnboardingService } from '@app/core/services/onboarding.service';
   selector: 'app-coach-mark',
   template: `
     @if (visibleMilestone(); as milestone) {
-      @if (milestone.anchor.kind === 'none') {
+      @if (milestone.intensity === 'walkthrough' && milestone.anchor.kind === 'none') {
         <div
           class="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4"
           role="status"
@@ -51,7 +51,11 @@ import { OnboardingService } from '@app/core/services/onboarding.service';
           </div>
         </div>
       } @else {
-        @if (milestone.spotlight !== false && spotlightHoles().length > 0) {
+        @if (
+          milestone.intensity === 'walkthrough' &&
+          milestone.spotlight !== false &&
+          spotlightHoles().length > 0
+        ) {
           <svg
             class="pointer-events-none fixed inset-0 z-30"
             [attr.width]="viewportSize().width"
@@ -120,10 +124,16 @@ export class CoachMarkComponent {
    * Grid/gridRect anchors need the Pixi canvas mounted to resolve a real position — showing them
    * any earlier (e.g. right after a page load/reload) would fall back to a bubble pointing
    * nowhere. DOM and splash anchors don't depend on Pixi, so they're never held back.
+   *
+   * `notice`-intensity milestones share this same bubble+arrow anchoring so they never float
+   * disconnected from what they're about, but the template keeps their backdrop/spotlight off —
+   * only `walkthrough` blocks.
    */
   protected readonly visibleMilestone = computed(() => {
     const milestone = this.onboarding.active();
-    if (!milestone || milestone.intensity !== 'walkthrough') return null;
+    if (!milestone || (milestone.intensity !== 'walkthrough' && milestone.intensity !== 'notice')) {
+      return null;
+    }
     const needsViewport = this.anchorsOf(milestone).some(
       (a) => a.kind === 'grid' || a.kind === 'gridRect',
     );

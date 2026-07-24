@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CoachMarkComponent } from './coach-mark.component';
 import { BuildToolService } from '@app/core/services/build-tool.service';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
@@ -229,44 +229,70 @@ describe('CoachMarkComponent', () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
   });
 
-  it("renders nothing for a notice-intensity milestone — that is NoticeToastComponent's job", () => {
-    const onboarding = TestBed.inject(OnboardingService);
-    const tools = TestBed.inject(BuildToolService);
-    const engine = TestBed.inject(SimEngineService);
-    const sourcePos = STAGE1_MINES[0].position;
-    engine.state().economy.cash = 500;
-    engine.state().economy.peakCash = 500;
-    onboarding.dismiss('welcome');
-    tools.select('of');
-    TestBed.flushEffects();
-    engine.place({ type: 'source', kind: 'of' }, sourcePos);
-    engine.buySourceSlot(sourcePos);
-    engine.buySourceSlot(sourcePos);
-    TestBed.flushEffects();
-    for (let x = sourcePos.x + 1; x < STAGE1_SINK_POS.x; x++) {
-      engine.place({ type: 'conveyor', direction: 'east' }, { x, y: sourcePos.y });
+  describe('notice-intensity milestones', () => {
+    /** Drives the game to 'filter-placed', a notice-intensity milestone anchored on the filter tool button. */
+    function reachFilterPlaced(): void {
+      const onboarding = TestBed.inject(OnboardingService);
+      const tools = TestBed.inject(BuildToolService);
+      const engine = TestBed.inject(SimEngineService);
+      const sourcePos = STAGE1_MINES[0].position;
+      engine.state().economy.cash = 500;
+      engine.state().economy.peakCash = 500;
+      onboarding.dismiss('welcome');
+      tools.select('of');
+      TestBed.flushEffects();
+      engine.place({ type: 'source', kind: 'of' }, sourcePos);
+      engine.buySourceSlot(sourcePos);
+      engine.buySourceSlot(sourcePos);
+      TestBed.flushEffects();
+      for (let x = sourcePos.x + 1; x < STAGE1_SINK_POS.x; x++) {
+        engine.place({ type: 'conveyor', direction: 'east' }, { x, y: sourcePos.y });
+      }
+      TestBed.flushEffects();
+      engine.place({ type: 'subscriber' }, { x: STAGE1_SINK_POS.x, y: sourcePos.y });
+      TestBed.flushEffects();
+      engine.addSubscriberFunction('next', 'sell');
+      TestBed.flushEffects();
+      engine.toggleSubscribe();
+      TestBed.flushEffects();
+      onboarding.dismiss('flowing');
+      onboarding.dismiss('unsubscribe-hallmark');
+      engine.place({ type: 'machine', kind: 'map' }, { x: sourcePos.x + 1, y: sourcePos.y });
+      TestBed.flushEffects();
+      onboarding.dismiss('operator-hallmark');
+      engine.place({ type: 'machine', kind: 'filter' }, { x: sourcePos.x + 2, y: sourcePos.y });
+      TestBed.flushEffects();
+      expect(onboarding.active()?.id).toBe('filter-placed');
+      expect(onboarding.active()?.intensity).toBe('notice');
     }
-    TestBed.flushEffects();
-    engine.place({ type: 'subscriber' }, { x: STAGE1_SINK_POS.x, y: sourcePos.y });
-    TestBed.flushEffects();
-    engine.addSubscriberFunction('next', 'sell');
-    TestBed.flushEffects();
-    engine.toggleSubscribe();
-    TestBed.flushEffects();
-    onboarding.dismiss('flowing');
-    onboarding.dismiss('unsubscribe-hallmark');
-    engine.place({ type: 'machine', kind: 'map' }, { x: sourcePos.x + 1, y: sourcePos.y });
-    TestBed.flushEffects();
-    onboarding.dismiss('operator-hallmark');
-    engine.place({ type: 'machine', kind: 'filter' }, { x: sourcePos.x + 2, y: sourcePos.y });
-    TestBed.flushEffects();
-    expect(onboarding.active()?.id).toBe('filter-placed');
-    expect(onboarding.active()?.intensity).toBe('notice');
 
-    const fixture = TestBed.createComponent(CoachMarkComponent);
-    fixture.detectChanges();
+    it('renders a bubble with no spotlight and no backdrop — notices are non-blocking', () => {
+      reachFilterPlaced();
 
-    expect(fixture.nativeElement.querySelector('[role="status"]')).toBeNull();
+      const fixture = TestBed.createComponent(CoachMarkComponent);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[role="status"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelectorAll('.ring-sky-400').length).toBe(0);
+      expect(fixture.nativeElement.querySelector('svg')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.fixed.inset-0')).toBeNull();
+    });
+
+    it("positions the bubble against the notice's real DOM anchor, instead of floating disconnected from it", () => {
+      reachFilterPlaced();
+      const anchorEl = document.createElement('div');
+      anchorEl.setAttribute('data-coachmark', 'tool-filter');
+      document.body.appendChild(anchorEl);
+      const rect = new DOMRect(200, 300, 40, 40);
+      vi.spyOn(anchorEl, 'getBoundingClientRect').mockReturnValue(rect);
+
+      const fixture = TestBed.createComponent(CoachMarkComponent);
+      fixture.detectChanges();
+
+      const bubble: HTMLElement = fixture.nativeElement.querySelector('[role="status"]');
+      expect(parseFloat(bubble.style.top)).toBeGreaterThan(rect.bottom - 1);
+      document.body.removeChild(anchorEl);
+    });
   });
 
   it('renders no darkened bands for a { spotlight: false } milestone, even though its anchor resolves', () => {
