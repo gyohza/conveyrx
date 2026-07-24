@@ -40,7 +40,7 @@ export const takeHandler: MachineHandler = {
 
         if (machine.internal.passed >= machine.config.count && source && state.subscribed) {
           unsubscribeAll(state);
-          events.push({ type: 'sourceUnsubscribed', sourceId: source.id });
+          events.push({ type: 'sourceUnsubscribed', sourceId: source.id, packetId: waitingId });
         }
       }
     }

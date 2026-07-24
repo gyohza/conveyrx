@@ -71,7 +71,9 @@ describe('takeHandler', () => {
 
     expect(machine.outputs[0].queue).toEqual([packet.id]);
     expect(state.subscribed).toBe(false);
-    expect(events).toEqual([{ type: 'sourceUnsubscribed', sourceId: source.id }]);
+    expect(events).toEqual([
+      { type: 'sourceUnsubscribed', sourceId: source.id, packetId: packet.id },
+    ]);
   });
 
   it('resets the source cursor when take completes and auto-unsubscribes it', () => {
