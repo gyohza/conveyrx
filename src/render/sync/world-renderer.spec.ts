@@ -873,6 +873,70 @@ describe('WorldRenderer', () => {
         ]),
       ).not.toThrow();
     });
+
+    function outlineOf(renderer: WorldRenderer): Graphics {
+      const view = renderer.packetLayer.children[0] as Container;
+      const outline = view.children.find((c): c is Graphics => c instanceof Graphics);
+      if (!outline) throw new Error('no outline graphic found on packet view');
+      return outline;
+    }
+
+    it('grows a neon outline on the packet that completes a take(), and holds the "unsubscribed" tint until it despawns', () => {
+      const { renderer } = buildRenderer();
+      const state = emptyState();
+      addSource(state, { x: 0, y: 3 });
+      renderer.buildStatic(state); // starts subscribed
+      const sourceSprite = renderer.entityLayer.children[0];
+      const subscribedTint = sourceSprite.tint;
+
+      renderer.applyEvents(state, [SPAWN]);
+      expect(outlineOf(renderer).visible).toBe(false);
+
+      renderer.applyEvents(state, [
+        { type: 'sourceUnsubscribed', sourceId: 1, packetId: SPAWN.packetId },
+      ]);
+      expect(outlineOf(renderer).visible).toBe(true);
+      expect(sourceSprite.tint).toBe(subscribedTint);
+
+      renderer.applyEvents(state, [{ type: 'packetDespawned', packetId: SPAWN.packetId }]);
+      expect(sourceSprite.tint).not.toBe(subscribedTint);
+    });
+
+    it('drops the completion outline instead of showing it on the next spawn reusing the same view', () => {
+      const { renderer } = buildRenderer();
+      const state = emptyState();
+
+      renderer.applyEvents(state, [SPAWN]);
+      renderer.applyEvents(state, [
+        { type: 'sourceUnsubscribed', sourceId: 1, packetId: SPAWN.packetId },
+      ]);
+      renderer.applyEvents(state, [{ type: 'packetDespawned', packetId: SPAWN.packetId }]);
+      renderer.update(5000);
+
+      renderer.applyEvents(state, [{ ...SPAWN, packetId: 2 }]);
+      expect(outlineOf(renderer).visible).toBe(false);
+    });
+
+    it('cancels a pending completion cue if the pipeline resubscribes before the marked packet arrives', () => {
+      const { renderer } = buildRenderer();
+      const state = emptyState();
+      addSource(state, { x: 0, y: 3 });
+      renderer.buildStatic(state);
+      const sourceSprite = renderer.entityLayer.children[0];
+      const subscribedTint = sourceSprite.tint;
+
+      renderer.applyEvents(state, [SPAWN]);
+      renderer.applyEvents(state, [
+        { type: 'sourceUnsubscribed', sourceId: 1, packetId: SPAWN.packetId },
+      ]);
+      expect(outlineOf(renderer).visible).toBe(true);
+
+      renderer.setSubscribed(state, true);
+      expect(outlineOf(renderer).visible).toBe(false);
+
+      renderer.applyEvents(state, [{ type: 'packetDespawned', packetId: SPAWN.packetId }]);
+      expect(sourceSprite.tint).toBe(subscribedTint);
+    });
   });
 
   describe('setPreview', () => {

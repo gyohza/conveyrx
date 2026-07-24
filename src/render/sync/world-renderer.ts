@@ -59,6 +59,7 @@ interface PacketView {
   root: Container;
   body: Sprite;
   label: Text;
+  outline: Graphics;
   fx: number;
   fy: number;
   tx: number;
@@ -72,6 +73,10 @@ interface PacketView {
 
 const SUBSCRIBED_TINT = 0x4ade80;
 const UNSUBSCRIBED_TINT = 0x64748b;
+
+/** Neon halo riding behind the packet that completes a `take(n)` — the trailing shadow of RxJS's `complete()`, chasing the last `next()` down the same pipe. */
+const COMPLETION_OUTLINE_COLOR = 0x22d3ee;
+const COMPLETION_OUTLINE_HALF = 15;
 
 const COUNTER_COLOR = 0xbfdbfe;
 const COUNTER_EMPTY_COLOR = 0xef4444;
@@ -252,6 +257,7 @@ export class WorldRenderer {
 
   private readonly packetViews = new Map<PacketId, PacketView>();
   private readonly viewPool: PacketView[] = [];
+  private pendingUnsubscribePacketId: PacketId | null = null;
   private readonly highlight: Sprite;
   private readonly ghost: Sprite;
   private readonly selection: Sprite;
@@ -414,7 +420,23 @@ export class WorldRenderer {
     this.updateGlowPower(state);
   }
 
+  /** Marks the packet that completed a `take(n)` so its view grows a neon outline for the rest of its trip; {@link setSubscribed} holds off on the "unsubscribed" visuals until that packet actually despawns at the subscriber. */
+  private markCompleting(packetId: PacketId): void {
+    this.pendingUnsubscribePacketId = packetId;
+    const view = this.packetViews.get(packetId);
+    if (view) view.outline.visible = true;
+  }
+
+  private clearCompleting(): void {
+    if (this.pendingUnsubscribePacketId === null) return;
+    const view = this.packetViews.get(this.pendingUnsubscribePacketId);
+    if (view) view.outline.visible = false;
+    this.pendingUnsubscribePacketId = null;
+  }
+
   setSubscribed(state: SimState, subscribed: boolean): void {
+    if (subscribed) this.clearCompleting();
+    else if (this.pendingUnsubscribePacketId !== null) return;
     for (const [sourceId, sprite] of this.sourceSprites) {
       sprite.tint = subscribed ? SUBSCRIBED_TINT : UNSUBSCRIBED_TINT;
       const source = state.sources[sourceId];
@@ -460,10 +482,14 @@ export class WorldRenderer {
           this.transform(event.packetId, event.material);
           break;
         case 'packetDespawned':
+          if (event.packetId === this.pendingUnsubscribePacketId) {
+            this.pendingUnsubscribePacketId = null;
+            this.setSubscribed(state, false);
+          }
           this.despawn(event.packetId);
           break;
         case 'sourceUnsubscribed':
-          this.setSubscribed(state, false);
+          this.markCompleting(event.packetId);
           break;
       }
     }
@@ -924,6 +950,7 @@ export class WorldRenderer {
     view.scaleTarget = 1;
     view.pulse = 0;
     view.despawning = false;
+    view.outline.visible = false;
     view.root.position.set(center.x, center.y);
     view.root.scale.set(0);
     view.root.visible = true;
@@ -968,15 +995,22 @@ export class WorldRenderer {
 
   private createView(): PacketView {
     const root = new Container();
+    const outline = new Graphics();
+    const half = COMPLETION_OUTLINE_HALF;
+    outline
+      .poly([0, -half, half, 0, 0, half, -half, 0])
+      .stroke({ width: 3, color: COMPLETION_OUTLINE_COLOR, alpha: 0.9 });
+    outline.visible = false;
     const body = new Sprite();
     body.anchor.set(0.5);
     const label = makeLabel('', 10, 0x08131f, true);
-    root.addChild(body, label);
+    root.addChild(outline, body, label);
     this.packetLayer.addChild(root);
     return {
       root,
       body,
       label,
+      outline,
       fx: 0,
       fy: 0,
       tx: 0,
