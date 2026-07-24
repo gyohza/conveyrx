@@ -203,7 +203,7 @@ export class GameCanvasComponent {
     // subscription — it must never be claimed as a drag-start cell, or that click can never land.
     if (this.engine.isSubscriberRegion(pos)) return false;
     const kind = findEntityAt(this.engine.state(), pos)?.kind;
-    return kind === 'source' || kind === 'conveyor';
+    return kind === 'source' || kind === 'conveyor' || kind === 'machine';
   }
 
   /** Dissolves the current layout away, resets underneath it, then brings the fresh grid back in. */

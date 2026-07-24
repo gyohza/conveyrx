@@ -160,6 +160,21 @@ describe('GameCanvasComponent', () => {
     expect(Object.values(engine.state().conveyors)).toHaveLength(1);
   });
 
+  it('starts a pipe-lay drag from a machine and lays the first conveyor in the drag direction', async () => {
+    const { handlers } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 500;
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 3, y: 4 });
+    engine.place({ type: 'machine', kind: 'map' }, { x: 3, y: 4 });
+
+    expect(handlers.current!.canStartPipeDrag({ x: 3, y: 4 })).toBe(true);
+
+    handlers.current!.onPipeDragStart();
+    handlers.current!.onPaint({ x: 4, y: 4 }, 'east', { x: 3, y: 4 });
+
+    expect(Object.values(engine.state().conveyors)).toHaveLength(1);
+  });
+
   it('does not erase on paint — erase is drag-only from the toolbar', async () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
