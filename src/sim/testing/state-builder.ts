@@ -112,9 +112,16 @@ export function addMachine(
   kind: MachineKind,
   pos: GridPos,
   config?: RecipeId | MaterialId[] | number,
+  pipeDirection?: Direction,
 ): MachineEntity {
   const id = state.nextEntityId++;
-  const base = { id, position: pos, inputs: [createPort(1)], outputs: [createPort(1)] };
+  const base = {
+    id,
+    position: pos,
+    inputs: [createPort(1)],
+    outputs: [createPort(1)],
+    pipeDirection,
+  };
   let machine: MachineEntity;
   if (kind === 'map') {
     machine = {

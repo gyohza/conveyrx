@@ -112,6 +112,55 @@ describe('machinePorts', () => {
 
     expect(machinePorts(state, machine.position)).toMatchObject({ inSide: 'west' });
   });
+
+  it('ignores a neighboring machine with no pipeDirection of its own', () => {
+    const state = emptyState();
+    addMachine(state, 'map', { x: 2, y: 3 }); // west of the position, no recorded pipeDirection
+
+    expect(machinePorts(state, POS)).toEqual({
+      inSide: null,
+      outSide: null,
+      inCount: 0,
+      outCount: 0,
+    });
+  });
+
+  it('resolves the incoming side from a machine neighbor whose pipeDirection points into the position', () => {
+    const state = emptyState();
+    addMachine(state, 'map', { x: 2, y: 3 }, undefined, 'east'); // west, flowing east into the position
+
+    expect(machinePorts(state, POS)).toEqual({
+      inSide: 'west',
+      outSide: null,
+      inCount: 1,
+      outCount: 0,
+    });
+  });
+
+  it('resolves the outgoing side from a machine neighbor whose pipeDirection points further away', () => {
+    const state = emptyState();
+    addMachine(state, 'map', { x: 4, y: 3 }, undefined, 'east'); // east, flowing further east
+
+    expect(machinePorts(state, POS)).toEqual({
+      inSide: null,
+      outSide: 'east',
+      inCount: 0,
+      outCount: 1,
+    });
+  });
+
+  it('chains two adjacent machines by their recorded pipeDirection, in/out at once', () => {
+    const state = emptyState();
+    addMachine(state, 'map', { x: 2, y: 3 }, undefined, 'east'); // west -> in
+    addMachine(state, 'map', { x: 4, y: 3 }, undefined, 'east'); // east -> out
+
+    expect(machinePorts(state, POS)).toEqual({
+      inSide: 'west',
+      outSide: 'east',
+      inCount: 1,
+      outCount: 1,
+    });
+  });
 });
 
 describe('conveyorInSide', () => {
@@ -330,6 +379,20 @@ describe('poweredConveyors', () => {
     const before = addConveyor(state, { x: 1, y: 3 }, 'east'); // feeds the machine
     addMachine(state, 'map', { x: 2, y: 3 });
     const after = addConveyor(state, { x: 3, y: 3 }, 'east'); // fed by the machine's output
+
+    const powered = poweredConveyors(state);
+
+    expect(powered.has(before.id)).toBe(true);
+    expect(powered.has(after.id)).toBe(true);
+  });
+
+  it('powers straight through two machines built directly next to each other, with no conveyor between', () => {
+    const state = emptyState();
+    addSource(state, { x: 0, y: 3 });
+    const before = addConveyor(state, { x: 1, y: 3 }, 'east'); // feeds the first machine
+    addMachine(state, 'map', { x: 2, y: 3 }, undefined, 'east');
+    addMachine(state, 'map', { x: 3, y: 3 }, undefined, 'east'); // directly adjacent, no bridge conveyor
+    const after = addConveyor(state, { x: 4, y: 3 }, 'east'); // fed by the second machine's output
 
     const powered = poweredConveyors(state);
 

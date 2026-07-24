@@ -15,6 +15,7 @@ import { CONVEYOR_COST, FROM_COST, START_CASH, SUBSCRIBER_COST } from '../conten
 import { RECIPES } from '../content/recipes';
 import { STAGE1_MINES, STAGE1_SINK_POS, createStage1State } from '../content/stage1-layout';
 import { addConveyor, addPacket, addSource, emptyState } from '../testing/state-builder';
+import { reachableFromSources } from './routing';
 import { createSubscription } from './subscriber';
 import type { MineSpec } from './entities';
 import type { GridRect } from './types';
@@ -295,6 +296,25 @@ describe('grid editing', () => {
       expect(Object.keys(state.conveyors)).toHaveLength(0);
       expect(Object.values(state.machines)[0]).toMatchObject({ position: CENTER });
       expect(state.economy.cash).toBe(cashAfterConveyor - RECIPES.makeGlass.cost);
+    });
+
+    it('stays connected through two machines slotted onto adjacent conveyors, no bridge tile left between them', () => {
+      const state = emptyState();
+      addSource(state, { x: 0, y: 3 });
+      addConveyor(state, { x: 1, y: 3 }, 'east'); // feeds the first machine
+      place(state, CONVEYOR_EAST, { x: 2, y: 3 }); // becomes the first machine
+      place(state, CONVEYOR_EAST, { x: 3, y: 3 }); // becomes the second machine, adjacent to the first
+      const after = addConveyor(state, { x: 4, y: 3 }, 'east'); // fed by the second machine's output
+      state.economy.cash = 1000;
+
+      place(state, MAP, { x: 2, y: 3 });
+      const secondMachine = place(state, MAP, { x: 3, y: 3 });
+
+      expect(secondMachine.ok).toBe(true);
+      const reachable = reachableFromSources(state);
+      expect(reachable.has(Object.values(state.machines)[0].id)).toBe(true);
+      expect(reachable.has(Object.values(state.machines)[1].id)).toBe(true);
+      expect(reachable.has(after.id)).toBe(true);
     });
 
     it('replaces a conveyor that renders as a curve too — curve-vs-straight is a render detail, not a sim one', () => {

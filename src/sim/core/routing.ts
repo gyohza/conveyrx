@@ -14,6 +14,12 @@ export interface MachinePorts {
   outCount: number;
 }
 
+/**
+ * A neighboring machine counts as a conveyor-like feeder/receiver via its `pipeDirection` — the
+ * direction of the conveyor it was slotted onto — so two machines built back-to-back with no
+ * conveyor tile between them still chain. A machine with no recorded `pipeDirection` (e.g. one
+ * built directly in tests without going through `place`) is treated as a dead end on that side.
+ */
 export function machinePorts(state: SimState, position: GridPos): MachinePorts {
   let inSide: Direction | null = null;
   let outSide: Direction | null = null;
@@ -23,10 +29,17 @@ export function machinePorts(state: SimState, position: GridPos): MachinePorts {
   for (const dir of DIRECTIONS) {
     const neighborPos = translate(position, dir);
     const neighbor = findEntityAt(state, neighborPos);
-    if (!neighbor || neighbor.kind !== 'conveyor') continue;
+    if (!neighbor) continue;
 
-    const conveyor = state.conveyors[neighbor.id];
-    const feedsIn = samePos(translate(conveyor.position, conveyor.direction), position);
+    const neighborDirection =
+      neighbor.kind === 'conveyor'
+        ? state.conveyors[neighbor.id].direction
+        : neighbor.kind === 'machine'
+          ? state.machines[neighbor.id].pipeDirection
+          : undefined;
+    if (neighborDirection === undefined) continue;
+
+    const feedsIn = samePos(translate(neighborPos, neighborDirection), position);
     if (feedsIn) {
       inSide = dir;
       inCount++;
