@@ -331,7 +331,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'operator-hallmark',
     title: 'Your first operator',
-    body: '`map()` is your first RxJS operator — code that sits between a source and a subscriber, transforming each value as it passes through. Every operator you unlock works the same way: drop it onto a pipe, and it runs on every packet that flows past.',
+    body: '`map()` is your first RxJS operator — code that sits between a source and a subscriber, transforming each packet as it passes through. Every operator you unlock works the same way: drop it onto a pipe, and it runs on every packet that flows past.',
     isTriggered: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'map'),
     anchor: { kind: 'none' },
     intensity: 'walkthrough',

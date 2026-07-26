@@ -23,7 +23,7 @@ export const SOURCE_KINDS: Record<SourceKind, SourceKindDef> = {
     rateTicks: 20,
     description: 'starts a stream from explicit values',
     expandedDescription:
-      'A source operator — RxJS calls this category "source" operators. Emits exactly the values you give it, in the order you add them, then completes. Free to place, but each value costs more than the last to add — and on a mine with a byproduct, buying a slot resolves its material by the same odds as `from`. Nothing is extracted until you subscribe.',
+      'Grouped under Creation, though RxJS itself calls this a source operator. Emits exactly the packets you give it, in the order you add them, then completes. Free to place, but each value costs more than the last to add — and on a mine with a byproduct, buying a slot resolves its material by the same odds as `from`. Nothing is extracted until you subscribe.',
     docsUrl: 'https://rxjs.dev/api/index/function/of',
   },
   from: {
@@ -34,7 +34,7 @@ export const SOURCE_KINDS: Record<SourceKind, SourceKindDef> = {
     rateTicks: 20,
     description: 'starts a stream from an iterable',
     expandedDescription:
-      "A source operator — RxJS calls this category \"source\" operators. Draws each item live from the mine's odds, one at a time, until it's produced its full count, then completes. Nothing is extracted until you subscribe, and a forgotten subscription keeps draining upkeep even once it's done producing.",
+      "Grouped under Creation, though RxJS itself calls this a source operator. Draws each packet live from the mine's odds, one at a time, until it's produced its full count, then completes. Nothing is extracted until you subscribe, and a forgotten subscription keeps draining upkeep even once it's done producing.",
     docsUrl: 'https://rxjs.dev/api/index/function/from',
   },
 };
