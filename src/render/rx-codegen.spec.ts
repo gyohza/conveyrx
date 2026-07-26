@@ -44,6 +44,33 @@ describe('declareAllSources', () => {
     expect(code).toContain('map(sand => new Glass(sand))');
   });
 
+  it('shows a placeholder comment in place of an unconfigured map machine', () => {
+    const state = emptyState();
+    addSource(state, { x: 0, y: 0 }, { sequence: ['sand', 'sand'] });
+    addConveyor(state, { x: 1, y: 0 }, 'east');
+    addMachine(state, 'map', { x: 2, y: 0 }, null);
+
+    expect(declareAllSources(state)).toContain('map(/* choose a recipe */)');
+  });
+
+  it('shows a placeholder comment in place of an unconfigured filter machine', () => {
+    const state = emptyState();
+    addSource(state, { x: 0, y: 0 }, { sequence: ['carbon', 'slag'] });
+    addConveyor(state, { x: 1, y: 0 }, 'east');
+    addMachine(state, 'filter', { x: 2, y: 0 }, null);
+
+    expect(declareAllSources(state)).toContain('filter(/* choose materials to allow */)');
+  });
+
+  it('shows a placeholder comment in place of an unconfigured take machine', () => {
+    const state = emptyState();
+    addSource(state, { x: 0, y: 0 }, { sequence: ['carbon'] });
+    addConveyor(state, { x: 1, y: 0 }, 'east');
+    addMachine(state, 'take', { x: 2, y: 0 }, null);
+
+    expect(declareAllSources(state)).toContain('take(/* choose a count */)');
+  });
+
   it('represents a filter machine as a filter() predicate', () => {
     const state = emptyState();
     addSource(state, { x: 0, y: 0 }, { sequence: ['carbon', 'slag'] });

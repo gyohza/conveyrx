@@ -39,16 +39,19 @@ function wrapCallArgs(fnName: string, items: string[]): string {
 
 function operatorFor(machine: MachineEntity): string {
   if (machine.kind === 'map') {
+    if (!machine.config) return 'map(/* choose a recipe */)';
     const recipe = RECIPES[machine.config.recipeId];
     const fromLabel = MATERIALS[recipe.from].label.toLowerCase();
     const toLabel = MATERIALS[recipe.to].label;
     return `map(${fromLabel} => new ${toLabel}(${fromLabel}))`;
   }
   if (machine.kind === 'filter') {
+    if (!machine.config) return 'filter(/* choose materials to allow */)';
     const allowLabels = machine.config.allow.map((material) => MATERIALS[material].label);
     if (allowLabels.length === 1) return `filter(value => value instanceof ${allowLabels[0]})`;
     return `filter(value => [${allowLabels.join(', ')}].some(T => value instanceof T))`;
   }
+  if (!machine.config) return 'take(/* choose a count */)';
   return `take(${machine.config.count})`;
 }
 
