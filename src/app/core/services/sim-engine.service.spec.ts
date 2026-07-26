@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SimEngineService } from './sim-engine.service';
+import { SAVE_KEY } from './game-save';
 import { CONVEYOR_COST, SLOT_REFUND_RATE, START_CASH, ofSlotCost } from '@sim/content/economy';
 import { RECIPES } from '@sim/content/recipes';
 import { STAGE1_MINES } from '@sim/content/stage1-layout';
@@ -657,7 +658,7 @@ describe('SimEngineService', () => {
 
       engine.resetGame();
 
-      const raw = localStorage.getItem('conveyrx.save.v1');
+      const raw = localStorage.getItem(SAVE_KEY);
       expect(raw).not.toBeNull();
       const saved = JSON.parse(raw as string);
       expect(Object.keys(saved.state.conveyors)).toHaveLength(0);

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { clearSavedGame, loadGame, saveGame } from './game-save';
+import { SAVE_KEY, clearSavedGame, loadGame, saveGame } from './game-save';
 import { createStage1State } from '@sim/content/stage1-layout';
 
 describe('game-save', () => {
@@ -21,25 +21,19 @@ describe('game-save', () => {
   });
 
   it('discards a save written under a different schema version', () => {
-    localStorage.setItem(
-      'conveyrx.save.v1',
-      JSON.stringify({ version: 999, state: createStage1State() }),
-    );
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 999, state: createStage1State() }));
 
     expect(loadGame()).toBeNull();
   });
 
   it('discards a save written before the stage-1 mine-count change (version 6)', () => {
-    localStorage.setItem(
-      'conveyrx.save.v1',
-      JSON.stringify({ version: 6, state: createStage1State() }),
-    );
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 6, state: createStage1State() }));
 
     expect(loadGame()).toBeNull();
   });
 
   it('returns null for corrupted JSON instead of throwing', () => {
-    localStorage.setItem('conveyrx.save.v1', 'not json');
+    localStorage.setItem(SAVE_KEY, 'not json');
 
     expect(() => loadGame()).not.toThrow();
     expect(loadGame()).toBeNull();

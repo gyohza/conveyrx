@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { clearSeenIds, loadSeenIds, saveSeenIds } from './onboarding-save';
+import { ONBOARDING_KEY, clearSeenIds, loadSeenIds, saveSeenIds } from './onboarding-save';
 
 describe('onboarding-save', () => {
   beforeEach(() => {
@@ -17,16 +17,13 @@ describe('onboarding-save', () => {
   });
 
   it('discards a save written under a different schema version', () => {
-    localStorage.setItem(
-      'conveyrx.onboarding.v1',
-      JSON.stringify({ version: 999, seenIds: ['welcome'] }),
-    );
+    localStorage.setItem(ONBOARDING_KEY, JSON.stringify({ version: 999, seenIds: ['welcome'] }));
 
     expect(loadSeenIds()).toEqual(new Set());
   });
 
   it('returns an empty set for corrupted JSON instead of throwing', () => {
-    localStorage.setItem('conveyrx.onboarding.v1', 'not json');
+    localStorage.setItem(ONBOARDING_KEY, 'not json');
 
     expect(() => loadSeenIds()).not.toThrow();
     expect(loadSeenIds()).toEqual(new Set());
