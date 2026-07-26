@@ -84,6 +84,7 @@ const COUNTER_BLINK_MS = 400;
 
 const STRANDED_ALPHA = 0.5;
 const STRANDED_MARK_COLOR = 0xef4444;
+const UNCONFIGURED_LABEL_COLOR = 0xfca5a5;
 
 /** Dark blue reads clearly against the grid's mid-gray ground; the green this replaced didn't. */
 const CTA_COLOR = 0x1e3a8a;
@@ -140,6 +141,7 @@ export function cellCenter(pos: GridPos): { x: number; y: number } {
 }
 
 function machineSubLabel(machine: MachineEntity): string {
+  if (!machine.config) return 'set args';
   if (machine.kind === 'map') {
     const recipe = RECIPES[machine.config.recipeId];
     return `${MATERIALS[recipe.from].shortLabel}→${MATERIALS[recipe.to].shortLabel}`;
@@ -404,7 +406,7 @@ export class WorldRenderer {
         machine.position,
         outSide ?? 'east',
       );
-      if (!reachable.has(machine.id)) {
+      if (!reachable.has(machine.id) || !machine.config) {
         tile.alpha = STRANDED_ALPHA;
         this.addStrandedMark(machine.position);
       }
@@ -412,7 +414,11 @@ export class WorldRenderer {
       const center = cellCenter(machine.position);
       const name = makeLabel(def.label, 13, 0xe0e7ff, true);
       name.position.set(center.x, center.y - 5);
-      const sub = makeLabel(machineSubLabel(machine), 10, 0xc7d2fe);
+      const sub = makeLabel(
+        machineSubLabel(machine),
+        10,
+        machine.config ? 0xc7d2fe : UNCONFIGURED_LABEL_COLOR,
+      );
       sub.position.set(center.x, center.y + 9);
       this.entityLayer.addChild(name, sub);
     }

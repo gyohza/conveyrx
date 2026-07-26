@@ -6,7 +6,7 @@ import { CELL_SIZE, TICK_MS, WorldRenderer, cellCenter, craterField } from './wo
 import { STAGE1_MINES, createStage1State } from '@sim/content/stage1-layout';
 import type { MineSpec } from '@sim/core/entities';
 import { MATERIALS } from '@sim/content/materials';
-import { place, redirectConveyor } from '@sim/core/editing';
+import { place, reconfigureMachine, redirectConveyor } from '@sim/core/editing';
 import { createSubscription } from '@sim/core/subscriber';
 import { toggleSubscribe } from '@sim/core/subscription';
 import { addConveyor, addMachine, addSource, emptyState } from '@sim/testing/state-builder';
@@ -79,6 +79,7 @@ describe('WorldRenderer', () => {
       state.economy.cash = 1000;
       place(state, { type: 'conveyor', direction: 'east' }, { x: 5, y: 3 });
       place(state, { type: 'machine', kind: 'map' }, { x: 5, y: 3 });
+      reconfigureMachine(state, { x: 5, y: 3 }, { kind: 'map', recipeId: 'makeGlass' });
       place(state, { type: 'conveyor', direction: 'east' }, { x: 2, y: 3 });
       place(state, { type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
       place(state, { type: 'conveyor', direction: 'east' }, { x: 6, y: 3 });
@@ -94,6 +95,19 @@ describe('WorldRenderer', () => {
       // also stamp a competing "sell" identity onto the entity layer, as if selling were the
       // whole feature rather than one function that may live inside it.
       expect(labels).not.toContain('sell');
+    });
+
+    it('labels an unconfigured machine "set args" in light red, distinct from a configured one', () => {
+      const { renderer } = buildRenderer();
+      const state = emptyState();
+      addSource(state, { x: 0, y: 0 });
+      addConveyor(state, { x: 1, y: 0 }, 'east');
+      addMachine(state, 'map', { x: 2, y: 0 }, null);
+
+      renderer.buildStatic(state);
+
+      const label = textAt(renderer.entityLayer, 'set args');
+      expect(label.style.fill).toBe(0xfca5a5);
     });
 
     it('labels the base with its own name, distinct from the sell tile inside it', () => {
@@ -693,6 +707,32 @@ describe('WorldRenderer', () => {
 
       expect(spriteAt(renderer, machine.position).alpha).toBe(0.5);
       expect(renderer.strandedLayer.children.length).toBe(1);
+    });
+
+    it('marks an unconfigured machine as invalid even when it is fully connected', () => {
+      const { renderer } = buildRenderer();
+      const state = emptyState();
+      addSource(state, { x: 0, y: 0 });
+      addConveyor(state, { x: 1, y: 0 }, 'east');
+      const machine = addMachine(state, 'map', { x: 2, y: 0 }, null);
+
+      renderer.buildStatic(state);
+
+      expect(spriteAt(renderer, machine.position).alpha).toBe(0.5);
+      expect(renderer.strandedLayer.children.length).toBe(1);
+    });
+
+    it('does not mark a configured, connected machine as invalid', () => {
+      const { renderer } = buildRenderer();
+      const state = emptyState();
+      addSource(state, { x: 0, y: 0 });
+      addConveyor(state, { x: 1, y: 0 }, 'east');
+      const machine = addMachine(state, 'map', { x: 2, y: 0 }, 'makeGlass');
+
+      renderer.buildStatic(state);
+
+      expect(spriteAt(renderer, machine.position).alpha).toBe(1);
+      expect(renderer.strandedLayer.children.length).toBe(0);
     });
 
     it('clears stranded marks on rebuild once the connection is restored', () => {
