@@ -59,6 +59,21 @@ export class OnboardingService {
    */
   readonly shouldPauseSim = computed(() => this.active()?.intensity === 'walkthrough');
 
+  /**
+   * True while a full-screen, unanchored walkthrough splash (`welcome`, `operator-hallmark`, …)
+   * is up — the one variant of coach-mark that owns the whole viewport. Anchored walkthrough
+   * steps (e.g. `configure-source`) are meant to coexist with whatever they're pointing at, so
+   * only the unanchored kind should ever pre-empt another overlay like an arg picker.
+   */
+  readonly isBlockingSplashActive = computed(() => {
+    const milestone = this.active();
+    return (
+      milestone !== null &&
+      milestone.intensity === 'walkthrough' &&
+      milestone.anchor.kind === 'none'
+    );
+  });
+
   readonly log = computed<LoggedMilestone[]>(() => {
     const ctx = this.context();
     const seen = this.seenSignal();

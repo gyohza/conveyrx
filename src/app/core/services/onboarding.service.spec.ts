@@ -126,6 +126,16 @@ describe('OnboardingService', () => {
     expect(onboarding.shouldPauseSim()).toBe(true);
   });
 
+  it('flags a blocking splash only for a walkthrough milestone with no anchor', () => {
+    const onboarding = TestBed.inject(OnboardingService);
+    expect(onboarding.active()?.id).toBe('welcome');
+    expect(onboarding.isBlockingSplashActive()).toBe(true);
+
+    onboarding.dismiss('welcome');
+    expect(onboarding.active()?.id).toBe('place-source');
+    expect(onboarding.isBlockingSplashActive()).toBe(false);
+  });
+
   it('unpauses the sim once no milestone is active, post-setup', () => {
     runUpToSubscribing();
     subscribeSource();
