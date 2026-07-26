@@ -1,5 +1,4 @@
 import { Component, computed, inject } from '@angular/core';
-import { MATERIALS, materialColorHex } from '@sim/content/materials';
 import { SLOT_REFUND_RATE, ofSlotCost } from '@sim/content/economy';
 import type { SourceEntity } from '@sim/core/entities';
 import { findEntityAt } from '@sim/core/grid';
@@ -7,6 +6,7 @@ import type { GridPos } from '@sim/core/types';
 import { BuildToolService } from '@app/core/services/build-tool.service';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
+import { MaterialIconComponent } from '@app/shared/material-icon.component';
 
 interface PickerTarget {
   pos: GridPos;
@@ -16,6 +16,7 @@ interface PickerTarget {
 
 @Component({
   selector: 'app-source-arg-picker',
+  imports: [MaterialIconComponent],
   template: `
     @if (target(); as t) {
       <button
@@ -32,12 +33,8 @@ interface PickerTarget {
         [style.left.px]="placement().left"
       >
         @for (material of t.source.sequence; track $index) {
-          <span
-            class="relative flex size-7 items-center justify-center rounded-full text-[10px] font-bold text-slate-950"
-            [style.background-color]="materialColorHex(material)"
-            [attr.aria-label]="MATERIALS[material].label"
-          >
-            {{ MATERIALS[material].shortLabel }}
+          <span class="relative">
+            <app-material-icon [material]="material" [size]="28" />
             @if ($index === t.source.sequence.length - 1) {
               <button
                 type="button"
@@ -78,8 +75,6 @@ export class SourceArgPickerComponent {
   private readonly tools = inject(BuildToolService);
   private readonly engine = inject(SimEngineService);
   private readonly viewport = inject(GameViewportService);
-  protected readonly MATERIALS = MATERIALS;
-  protected readonly materialColorHex = materialColorHex;
 
   protected readonly target = computed<PickerTarget | null>(() => {
     const pos = this.tools.selectedCell();
