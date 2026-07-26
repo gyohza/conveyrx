@@ -25,11 +25,14 @@ describe('declareAllSources', () => {
     expect(declareAllSources(emptyState())).toContain('of');
   });
 
-  it('shows just the from() declaration for a source with nothing built downstream', () => {
+  it('shows the materials lookup and the from() declaration for a source with nothing built downstream', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 0 }, { sequence: carbons(3) });
+    addSource(state, { x: 0, y: 0 }, { sequence: carbons(1) });
 
-    expect(declareAllSources(state)).toBe('const carbon$ = from([carbon, carbon, carbon]);');
+    expect(declareAllSources(state)).toBe(
+      "const carbonMaterials = sourceService.get('0,0').getMaterials();\n" +
+        "const carbon$ = from([carbonMaterials.get('a')]);",
+    );
   });
 
   it('adds a .pipe(map(...)) stage for a machine encountered along the way', () => {
@@ -93,9 +96,12 @@ describe('declareAllSources', () => {
 
   it('names a mixed-material source generically ("ore") instead of after one material', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 0 }, { sequence: ['carbon', 'slag', 'carbon'] });
+    addSource(state, { x: 0, y: 0 }, { sequence: ['carbon', 'slag'] });
 
-    expect(declareAllSources(state)).toContain('const ore$ = from([carbon, slag, carbon]);');
+    expect(declareAllSources(state)).toContain(
+      "const oreMaterials = sourceService.get('0,0').getMaterials();\n" +
+        "const ore$ = from([\n  oreMaterials.get('a'),\n  oreMaterials.get('b'),\n]);",
+    );
   });
 
   it('wraps a long emission array onto multiple lines', () => {
@@ -105,10 +111,16 @@ describe('declareAllSources', () => {
     const code = declareAllSources(state);
 
     expect(code).toContain('[\n');
-    expect(code.split('\n').every((line) => line.length <= 60)).toBe(true);
+    // first line is the fixed lookup declaration; only the wrapped array needs to stay narrow
+    expect(
+      code
+        .split('\n')
+        .slice(1)
+        .every((line) => line.length <= 60),
+    ).toBe(true);
   });
 
-  it('numbers variable names once more than one source exists', () => {
+  it('numbers variable and materials names in step, once more than one source exists', () => {
     const state = emptyState();
     addSource(state, { x: 0, y: 0 }, { sequence: carbons(1) });
     addSource(state, { x: 0, y: 1 }, { sequence: carbons(1) });
@@ -117,6 +129,19 @@ describe('declareAllSources', () => {
 
     expect(code).toContain('carbon1$');
     expect(code).toContain('carbon2$');
+    expect(code).toContain('carbon1Materials');
+    expect(code).toContain('carbon2Materials');
+  });
+
+  it("keys each source's lookup by its grid position, so two sources of the same material never collide", () => {
+    const state = emptyState();
+    addSource(state, { x: 0, y: 0 }, { sequence: carbons(1) });
+    addSource(state, { x: 0, y: 1 }, { sequence: carbons(1) });
+
+    const code = declareAllSources(state);
+
+    expect(code).toContain("sourceService.get('0,0')");
+    expect(code).toContain("sourceService.get('0,1')");
   });
 });
 
@@ -175,28 +200,48 @@ describe('subscribeStatement / unsubscribeStatement', () => {
 });
 
 describe('declareSource', () => {
-  it('names a single-machine chain and a multi-machine chain identically to declareAllSources', () => {
+  it("looks a 'from' source up on the source service, then reads its drawn items off the result", () => {
     const state = emptyState();
-    const source = addSource(state, { x: 0, y: 0 }, { sequence: carbons(2) });
+    const source = addSource(state, { x: 0, y: 0 }, { sequence: carbons(1) });
 
-    expect(declareSource(state, source, 'carbon$')).toBe('const carbon$ = from([carbon, carbon]);');
+    expect(declareSource(state, source, 'carbon$')).toBe(
+      "const carbonMaterials = sourceService.get('0,0').getMaterials();\n" +
+        "const carbon$ = from([carbonMaterials.get('a')]);",
+    );
   });
 
-  it("renders an 'of' source with its values as individual arguments, not an array", () => {
+  it("looks an 'of' source up on the source service, then reads its bought slots off the result", () => {
     const state = emptyState();
-    const source = addSource(state, { x: 0, y: 0 }, { kind: 'of', sequence: carbons(2) });
+    const source = addSource(state, { x: 0, y: 0 }, { kind: 'of', sequence: carbons(1) });
 
-    expect(declareSource(state, source, 'carbon$')).toBe('const carbon$ = of(carbon, carbon);');
+    expect(declareSource(state, source, 'carbon$')).toBe(
+      "const carbonMaterials = sourceService.get('0,0').getMaterials();\n" +
+        "const carbon$ = of(carbonMaterials.get('a'));",
+    );
   });
 
-  it("wraps a long 'of' argument list onto multiple lines without array brackets", () => {
+  it("renders 'of()' with no lookup line when nothing has been bought yet", () => {
+    const state = emptyState();
+    const source = addSource(state, { x: 0, y: 0 }, { kind: 'of', sequence: [] });
+
+    expect(declareSource(state, source, 'carbon$')).toBe('const carbon$ = of();');
+  });
+
+  it("wraps a long 'of' argument list onto multiple lines", () => {
     const state = emptyState();
     const source = addSource(state, { x: 0, y: 0 }, { kind: 'of', sequence: carbons(20) });
 
     const code = declareSource(state, source, 'carbon$');
 
     expect(code).toContain('of(\n');
-    expect(code).not.toContain('[');
-    expect(code.split('\n').every((line) => line.length <= 60)).toBe(true);
+    expect(code).not.toContain('new Map');
+    expect(code.match(/carbonMaterials\.get\(/g)).toHaveLength(20);
+    // first line is the fixed lookup declaration; only the wrapped args need to stay narrow
+    expect(
+      code
+        .split('\n')
+        .slice(1)
+        .every((line) => line.length <= 60),
+    ).toBe(true);
   });
 });

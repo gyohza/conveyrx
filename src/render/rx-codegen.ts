@@ -12,6 +12,11 @@ function materialIdentifier(material: MaterialId): string {
   return MATERIALS[material].label.toLowerCase();
 }
 
+/** `a`, `b`, `c`, … — one letter per drawn/bought slot, in order. */
+function slotLetter(index: number): string {
+  return String.fromCharCode(97 + index);
+}
+
 function wrapArray(items: string[]): string {
   const oneLine = `[${items.join(', ')}]`;
   if (oneLine.length <= LINE_WIDTH) return oneLine;
@@ -83,18 +88,52 @@ function oddsSummary(yields: MineYield[]): string {
 }
 
 /**
+ * Every material a source has produced was resolved by `sourceService` — whichever mine, market,
+ * or other origin sits under the source tile, picking each value by odds the player never sees
+ * (see `editing.ts`'s placement check for what a source can sit on). So generated code never
+ * invents a material value inline for `of` or `from`; it always looks the source up first, reads
+ * its resolved materials into a local, then reads each slot off *that* — the player bought or
+ * drew the slot, they didn't build the lookup themselves, but they can still see it was fetched
+ * from somewhere real. `sourceService` and the object it returns are never declared anywhere in
+ * the generated code, same idiom as `subscriber.sell(value)` in `sinkConsumer()`.
+ *
+ * The lookup key is the source's grid position, not its (material-derived, display-only)
+ * variable name — two different physical sources that happen to produce the same material must
+ * never resolve to the same key, and a stream's display name/numbering can shift independently
+ * of where its source actually sits.
+ */
+function sourceKey(source: SourceEntity): string {
+  return `${source.position.x},${source.position.y}`;
+}
+
+function materialsLookup(source: SourceEntity, materialsVar: string): string {
+  return `const ${materialsVar} = sourceService.get('${sourceKey(source)}').getMaterials();`;
+}
+
+function slotValues(materialsVar: string, count: number): string[] {
+  return Array.from({ length: count }, (_, i) => `${materialsVar}.get('${slotLetter(i)}')`);
+}
+
+/**
  * The always-current shape of a source's stream — its emitted items and any operators between it
  * and wherever the chain currently ends — with no `.subscribe()`. Pure function of topology, so
  * it's safe to regenerate on every layout edit without touching the separate activity log.
  */
 export function declareSource(state: SimState, source: SourceEntity, varName: string): string {
-  const items = source.sequence.map((material) => materialIdentifier(material));
-  const emission = source.kind === 'of' ? wrapCallArgs('of', items) : `from(${wrapArray(items)})`;
   const { machines } = traceSourceChain(state, source);
-  const statement =
+  const pipe = (emission: string): string =>
     machines.length === 0
       ? `const ${varName} = ${emission};`
       : `const ${varName} = ${emission}.pipe(\n${machines.map((machine) => `    ${operatorFor(machine)}`).join(',\n')}\n);`;
+
+  const materialsVar = `${varName.replace('$', '')}Materials`;
+  const values = slotValues(materialsVar, source.sequence.length);
+  const emission = source.kind === 'of' ? wrapCallArgs('of', values) : `from(${wrapArray(values)})`;
+  const declaration = pipe(emission);
+  const statement =
+    source.sequence.length === 0
+      ? declaration
+      : `${materialsLookup(source, materialsVar)}\n${declaration}`;
 
   const showsOdds =
     source.kind === 'from' && source.yields.length > 1 && source.cursor < sourceCap(source);
