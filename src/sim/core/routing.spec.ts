@@ -648,6 +648,26 @@ describe('traceReachableMaterials', () => {
     expect(traceReachableMaterials(state, { x: 4, y: 3 })).toEqual(new Set(['carbon', 'iron']));
   });
 
+  it('is empty once an unconfigured map sits upstream, since it blocks every packet', () => {
+    const state = emptyState();
+    addSource(state, { x: 0, y: 3 }, { sequence: ['sand', 'iron'] });
+    addConveyor(state, { x: 1, y: 3 }, 'east');
+    addMachine(state, 'map', { x: 2, y: 3 }, null);
+    addConveyor(state, { x: 3, y: 3 }, 'east');
+
+    expect(traceReachableMaterials(state, { x: 4, y: 3 })).toEqual(new Set());
+  });
+
+  it('is empty once an unconfigured filter sits upstream, since it blocks every packet', () => {
+    const state = emptyState();
+    addSource(state, { x: 0, y: 3 }, { sequence: ['carbon', 'iron'] });
+    addConveyor(state, { x: 1, y: 3 }, 'east');
+    addMachine(state, 'filter', { x: 2, y: 3 }, null);
+    addConveyor(state, { x: 3, y: 3 }, 'east');
+
+    expect(traceReachableMaterials(state, { x: 4, y: 3 })).toEqual(new Set());
+  });
+
   it('composes multiple machines in source-to-position flow order', () => {
     const state = emptyState();
     addSource(state, { x: 0, y: 3 }, { sequence: ['sand', 'iron', 'slag'] });

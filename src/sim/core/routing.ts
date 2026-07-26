@@ -361,11 +361,14 @@ export function traceReachableMaterials(state: SimState, pos: GridPos): Set<Mate
       : upstream.source.sequence;
   return upstream.machines.reduce((reachable, machine) => {
     if (machine.kind === 'map') {
+      if (!machine.config) return new Set<MaterialId>();
       const recipe = RECIPES[machine.config.recipeId];
       return reachable.has(recipe.from) ? new Set([recipe.to]) : new Set();
     }
     if (machine.kind === 'filter') {
-      return new Set([...reachable].filter((material) => machine.config.allow.includes(material)));
+      const { config } = machine;
+      if (!config) return new Set<MaterialId>();
+      return new Set([...reachable].filter((material) => config.allow.includes(material)));
     }
     return reachable;
   }, new Set(seed));
