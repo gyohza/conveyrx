@@ -78,6 +78,19 @@ describe('filterHandler', () => {
     expect(filterHandler.step({ state, machine })).toEqual([]);
   });
 
+  it('blocks an unconfigured machine from passing or dropping any input', () => {
+    const state = emptyState();
+    const machine = addMachine(state, 'filter', { x: 1, y: 0 }, null);
+    const packet = addPacket(state, 'carbon');
+    machine.inputs[0].queue.push(packet.id);
+
+    const events = filterHandler.step({ state, machine });
+
+    expect(events).toEqual([]);
+    expect(machine.inputs[0].queue).toEqual([packet.id]);
+    expect(state.packets[packet.id]).toBeDefined();
+  });
+
   it('drops a queued id whose packet was already deleted, without throwing', () => {
     const state = emptyState();
     const machine = addMachine(state, 'filter', { x: 1, y: 0 }, ['carbon']);

@@ -25,12 +25,12 @@ export const filterHandler: MachineHandler = {
       const packet = state.packets[waitingId];
       if (!packet) {
         tryTakeFromPort(inputPort);
-      } else if (machine.config.allow.includes(packet.material)) {
+      } else if (machine.config?.allow.includes(packet.material)) {
         if (portHasRoom(outputPort)) {
           tryTakeFromPort(inputPort);
           tryPushToPort(outputPort, waitingId);
         }
-      } else {
+      } else if (machine.config) {
         tryTakeFromPort(inputPort);
         delete state.packets[waitingId];
         events.push({ type: 'packetDespawned', packetId: waitingId });

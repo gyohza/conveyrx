@@ -32,7 +32,11 @@ export const takeHandler: MachineHandler = {
     drainOutput(state, machine, events);
 
     const waitingId = peekPort(inputPort);
-    if (waitingId !== undefined && machine.internal.passed < machine.config.count) {
+    if (
+      waitingId !== undefined &&
+      machine.config &&
+      machine.internal.passed < machine.config.count
+    ) {
       if (portHasRoom(outputPort)) {
         tryTakeFromPort(inputPort);
         tryPushToPort(outputPort, waitingId);

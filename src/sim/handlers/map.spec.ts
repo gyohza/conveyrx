@@ -81,6 +81,19 @@ describe('mapHandler', () => {
     expect(mapHandler.step({ state, machine })).toEqual([]);
   });
 
+  it('blocks an unconfigured machine from consuming any input', () => {
+    const state = emptyState();
+    const machine = addMachine(state, 'map', { x: 1, y: 0 }, null);
+    const packet = addPacket(state, 'sand');
+    machine.inputs[0].queue.push(packet.id);
+
+    const events = mapHandler.step({ state, machine });
+
+    expect(events).toEqual([]);
+    expect(machine.inputs[0].queue).toEqual([packet.id]);
+    expect(state.packets[packet.id].material).toBe('sand');
+  });
+
   it('drops a queued id whose packet was already deleted, without throwing', () => {
     const state = emptyState();
     const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'makeGlass');

@@ -150,6 +150,19 @@ describe('takeHandler', () => {
     if (machine.kind === 'take') expect(machine.internal.passed).toBe(1);
   });
 
+  it('blocks an unconfigured machine from consuming any input', () => {
+    const state = emptyState();
+    const machine = addMachine(state, 'take', { x: 1, y: 0 }, null);
+    const packet = addPacket(state, 'carbon');
+    machine.inputs[0].queue.push(packet.id);
+
+    const events = takeHandler.step({ state, machine });
+
+    expect(events).toEqual([]);
+    expect(machine.inputs[0].queue).toEqual([packet.id]);
+    expect(machine.outputs[0].queue).toEqual([]);
+  });
+
   it('does not re-emit sourceUnsubscribed when the source is already unsubscribed', () => {
     const state = emptyState();
     state.subscribed = false;

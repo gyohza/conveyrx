@@ -28,12 +28,14 @@ export const mapHandler: MachineHandler = {
         tryTakeFromPort(inputPort);
         return events;
       }
-      const recipe = RECIPES[machine.config.recipeId];
-      if (packet.material === recipe.from && portHasRoom(outputPort)) {
-        tryTakeFromPort(inputPort);
-        packet.material = recipe.to;
-        events.push({ type: 'packetTransformed', packetId: waitingId, material: recipe.to });
-        tryPushToPort(outputPort, waitingId);
+      if (machine.config) {
+        const recipe = RECIPES[machine.config.recipeId];
+        if (packet.material === recipe.from && portHasRoom(outputPort)) {
+          tryTakeFromPort(inputPort);
+          packet.material = recipe.to;
+          events.push({ type: 'packetTransformed', packetId: waitingId, material: recipe.to });
+          tryPushToPort(outputPort, waitingId);
+        }
       }
     }
 
