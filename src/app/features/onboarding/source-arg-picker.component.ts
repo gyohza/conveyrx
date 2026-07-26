@@ -5,6 +5,7 @@ import { findEntityAt } from '@sim/core/grid';
 import type { GridPos } from '@sim/core/types';
 import { BuildToolService } from '@app/core/services/build-tool.service';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
+import { OnboardingService } from '@app/core/services/onboarding.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { MaterialIconComponent } from '@app/shared/material-icon.component';
 
@@ -75,8 +76,11 @@ export class SourceArgPickerComponent {
   private readonly tools = inject(BuildToolService);
   private readonly engine = inject(SimEngineService);
   private readonly viewport = inject(GameViewportService);
+  private readonly onboarding = inject(OnboardingService);
 
+  /** A blocking onboarding splash takes precedence over this popover — see `isBlockingSplashActive`. */
   protected readonly target = computed<PickerTarget | null>(() => {
+    if (this.onboarding.isBlockingSplashActive()) return null;
     const pos = this.tools.selectedCell();
     if (!pos) return null;
     const entity = findEntityAt(this.engine.state(), pos);

@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { SourceArgPickerComponent } from './source-arg-picker.component';
 import { BuildToolService } from '@app/core/services/build-tool.service';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
+import { OnboardingService } from '@app/core/services/onboarding.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
+import { skipMilestonesBefore } from '@app/testing/onboarding';
 import { STAGE1_MINES } from '@sim/content/stage1-layout';
 import { ofSlotCost } from '@sim/content/economy';
 import type { PixiGameApp } from '@render/pixi-app';
@@ -19,6 +21,7 @@ function placeOfSource(engine: SimEngineService, pos = PURE_MINE_POS): { x: numb
 describe('SourceArgPickerComponent', () => {
   beforeEach(() => {
     localStorage.clear();
+    TestBed.inject(OnboardingService).dismiss('welcome');
   });
 
   it('renders nothing while no source is selected', () => {
@@ -176,6 +179,27 @@ describe('SourceArgPickerComponent', () => {
     const source = Object.values(engine.state().sources)[0];
     expect(source.sequence).toEqual(['sand']);
     expect(engine.state().economy.cash).toBeCloseTo(cashBefore + ofSlotCost(1) * 0.7, 10);
+  });
+
+  it('stays hidden behind a blocking onboarding splash, then reopens once the splash is dismissed', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const tools = TestBed.inject(BuildToolService);
+    const onboarding = TestBed.inject(OnboardingService);
+    skipMilestonesBefore(onboarding, 'operator-hallmark');
+    const pos = placeOfSource(engine);
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 5, y: 4 });
+    engine.place({ type: 'machine', kind: 'map' }, { x: 5, y: 4 });
+    tools.selectCell(pos);
+    expect(onboarding.active()?.id).toBe('operator-hallmark');
+    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="group"]')).toBeNull();
+
+    onboarding.dismiss('operator-hallmark');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="group"]')).not.toBeNull();
   });
 
   it('positions itself just to the right of the source cell, once the viewport is ready', () => {
