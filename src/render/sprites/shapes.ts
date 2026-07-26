@@ -31,9 +31,9 @@ function drawArrow(g: Graphics, x: number, y: number, angle: number, color: numb
   return g.poly(points).fill({ color });
 }
 
-/** Matches the source (`of`/`from`) tiles' own body color, so an unpowered pipe reads as part of the same "observable" family rather than a distinct belt material. */
+/** Matches the source (`of`/`from`) tiles' own body color, so an unpowered pipe reads as part of the same "observable" family rather than a distinct rail material. */
 const RAIL = { color: 0x334155, width: 4 };
-/** The arrow reads as part of the belt itself, not a separate decoration painted on top of it. */
+/** The arrow reads as part of the rail itself, not a separate decoration painted on top of it. */
 const ARROW_COLOR = RAIL.color;
 /** The plug is the pipe's own cut end, so it shares the rail's color rather than looking like a separate material. */
 const PLUG_COLOR = RAIL.color;
