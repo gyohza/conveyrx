@@ -40,6 +40,13 @@ enough to plan, it lives here instead.
   same odds. A `slag-reaches-subscriber` coach-mark fires the first time a sold packet is slag,
   ahead of the `filter-unlocked` nudge. See "Resource system" below for the full material table and
   mine positions.
+- **Market — per-material sell dispatch**: `stepSink` (`src/sim/core/sink.ts`) no longer looks up a
+  generic `sellPrice` inline; it dispatches through `Market` (`src/sim/content/market.ts`), one
+  named method per material (`sellSand`, `sellIron`, ... `sellRover`), each free to grow bespoke
+  sell-time behavior later without reshaping the dispatch site again. This is the "one method per
+  material" half of the settled selling guideline — the success/error/complete-column-aware half
+  described under Subscriber Phase 2 below is still unbuilt, blocked on that phase's own
+  unresolved packet-classification design.
 
 ## Resource system
 
@@ -232,9 +239,9 @@ palette.** Builds on Phase 1 (shipped — see above).
 - Needs real packet classification: today nothing distinguishes "success" from "error" from
   "complete" once a packet reaches the base — everything just sells. What actually routes a packet
   to each column (upstream `filter` conditions? a thrown/failed recipe? `take`'s auto-unsubscribe
-  for "complete"?) is unresolved and needs its own design pass before Phase 2 starts. A
-  `Market`-style per-material sell service (see BACKLOG.md) likely needs to be designed alongside
-  this, not before it.
+  for "complete"?) is unresolved and needs its own design pass before Phase 2 starts. `Market`
+  (see "Shipped" above) already exists for per-material dispatch; Phase 2 just needs to call it
+  from wherever `error`/`complete` packets end up, once that routing is designed.
 - Also reopens the "no entity is bigger than 1×1" limitation flagged for Tier 5
   (`machinePorts`/`entityPortConflict`/sprite baking all assume single-cell), since 3 columns implies
   a wider footprint than today's single-cell-per-slot base rect — solve it once, here.

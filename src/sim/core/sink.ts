@@ -1,4 +1,4 @@
-import { MATERIALS } from '../content/materials';
+import { Market, sellMethodName } from '../content/market';
 import type { SinkEntity } from './entities';
 import type { SimEvent } from './events';
 import { tryTakeFromPort } from './port';
@@ -13,15 +13,7 @@ export function stepSink(state: SimState, sink: SinkEntity): SimEvent[] {
   while ((packetId = tryTakeFromPort(sink.input)) !== undefined) {
     const packet = state.packets[packetId];
     if (!packet) continue;
-    const amount = MATERIALS[packet.material].sellPrice;
-    if (sink.sinkType === 'cash') {
-      state.economy.cash += amount;
-      state.economy.saleCount += 1;
-    } else {
-      state.economy.research += amount;
-    }
-    state.economy.materialSaleCounts[packet.material] =
-      (state.economy.materialSaleCounts[packet.material] ?? 0) + 1;
+    Market[sellMethodName(packet.material)](state, sink);
     events.push({ type: 'packetSold', packetId, material: packet.material });
     delete state.packets[packetId];
     events.push({ type: 'packetDespawned', packetId });
