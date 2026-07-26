@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { ToolButtonComponent } from './tool-button.component';
 
+const TEST_DOCS_URL = 'https://rxjs.dev/api/index/function/map';
+
 function setInputs(
   fixture: ReturnType<typeof TestBed.createComponent<ToolButtonComponent>>,
   inputs: Partial<{
@@ -80,19 +82,19 @@ describe('ToolButtonComponent', () => {
 
   it('renders a docs link pointing at the given URL, opening in a new tab', () => {
     const fixture = TestBed.createComponent(ToolButtonComponent);
-    setInputs(fixture, { docsUrl: 'https://rxjs.dev/api/index/function/map' });
+    setInputs(fixture, { docsUrl: TEST_DOCS_URL });
     fixture.detectChanges();
 
     const link = fixture.nativeElement.querySelector('a') as HTMLAnchorElement;
     expect(link).not.toBeNull();
-    expect(link.href).toBe('https://rxjs.dev/api/index/function/map');
+    expect(link.href).toBe(TEST_DOCS_URL);
     expect(link.target).toBe('_blank');
     expect(link.rel).toContain('noopener');
   });
 
   it("clicking the docs link doesn't also select the tool", () => {
     const fixture = TestBed.createComponent(ToolButtonComponent);
-    setInputs(fixture, { docsUrl: 'https://rxjs.dev/api/index/function/map' });
+    setInputs(fixture, { docsUrl: TEST_DOCS_URL });
     fixture.detectChanges();
     let pickedCount = 0;
     fixture.componentInstance.picked.subscribe(() => pickedCount++);
