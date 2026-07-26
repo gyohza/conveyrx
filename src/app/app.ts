@@ -2,6 +2,7 @@ import { Component, OnInit, effect, inject } from '@angular/core';
 import { GameCanvasComponent } from './features/game-canvas/game-canvas.component';
 import { CoachMarkComponent } from './features/onboarding/coach-mark.component';
 import { FunctionPickerComponent } from './features/onboarding/function-picker.component';
+import { MachineArgPickerComponent } from './features/onboarding/machine-arg-picker.component';
 import { SourceArgPickerComponent } from './features/onboarding/source-arg-picker.component';
 import { SubscriberDestroyControlComponent } from './features/onboarding/subscriber-destroy-control.component';
 import { TutorialLogComponent } from './features/onboarding/tutorial-log.component';
@@ -21,6 +22,7 @@ import { UiStateService } from './core/services/ui-state.service';
     FooterComponent,
     FunctionPickerComponent,
     GameCanvasComponent,
+    MachineArgPickerComponent,
     SourceArgPickerComponent,
     StatusStripComponent,
     RxSidebarComponent,
