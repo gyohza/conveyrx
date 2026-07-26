@@ -475,6 +475,20 @@ describe('ToolbarComponent', () => {
       expect(tools.tool()).toBeNull();
     });
 
+    it('dropping an operator selects the freshly-placed cell, opening its arg picker', () => {
+      makeOperatorsAffordable();
+      layPipe();
+      const tools = TestBed.inject(BuildToolService);
+      registerViewport(PIPE_POS);
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      fixture.detectChanges();
+
+      startDrag(fixture, MACHINE_DEFS.map.label);
+      document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
+
+      expect(tools.selectedCell()).toEqual(PIPE_POS);
+    });
+
     it('dropping on a cell with no pipe builds nothing and clears the drag', () => {
       makeOperatorsAffordable();
       const engine = TestBed.inject(SimEngineService);

@@ -242,7 +242,7 @@ export class ToolbarComponent {
       ? ({ type: 'source', kind: drag.kind } as const)
       : ({ type: 'machine', kind: drag.kind } as const);
     const result = this.engine.place(request, pos);
-    if (result.ok && drag.kind === 'of') this.tools.selectCell(pos);
+    if (result.ok && drag.kind !== 'from') this.tools.selectCell(pos);
   }
 
   private canErase(pos: GridPos): boolean {
