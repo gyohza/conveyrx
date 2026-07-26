@@ -1,14 +1,16 @@
 import { Component, computed, inject } from '@angular/core';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
-import { MATERIALS, materialColorHex } from '@sim/content/materials';
+import { MATERIALS } from '@sim/content/materials';
 import type { MachineEntity, MineSpec } from '@sim/core/entities';
 import { findEntityAt } from '@sim/core/grid';
 import { BuildToolService } from '@app/core/services/build-tool.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
+import { MaterialIconComponent } from '@app/shared/material-icon.component';
 
 @Component({
   selector: 'app-status-strip',
+  imports: [MaterialIconComponent],
   template: `
     <div
       class="flex min-h-9 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-800 bg-slate-900 px-4 py-1.5 text-xs text-slate-400"
@@ -32,12 +34,7 @@ import { SimEngineService } from '@app/core/services/sim-engine.service';
         <span>{{ summary(mine) }}</span>
         <span class="flex gap-1">
           @for (yield of mine.yields; track yield.material) {
-            <span
-              class="flex shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-[9px] font-bold text-slate-950"
-              [style.background-color]="materialColorHex(yield.material)"
-            >
-              {{ MATERIALS[yield.material].shortLabel }}
-            </span>
+            <app-material-icon [material]="yield.material" [size]="18" />
           }
         </span>
       } @else {
@@ -50,7 +47,6 @@ export class StatusStripComponent {
   private readonly ui = inject(UiStateService);
   private readonly engine = inject(SimEngineService);
   private readonly tools = inject(BuildToolService);
-  protected readonly materialColorHex = materialColorHex;
   protected readonly MATERIALS = MATERIALS;
   protected readonly MACHINE_DEFS = MACHINE_DEFS;
 

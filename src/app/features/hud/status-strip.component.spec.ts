@@ -51,7 +51,7 @@ describe('StatusStripComponent', () => {
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Mine');
     expect(text).toContain('Carbon');
-    expect(fixture.nativeElement.querySelectorAll('span.rounded-full')).toHaveLength(
+    expect(fixture.nativeElement.querySelectorAll('app-material-icon')).toHaveLength(
       mine.yields.length,
     );
   });
@@ -75,7 +75,7 @@ describe('StatusStripComponent', () => {
     expect(text).toContain('Mine');
     expect(text).toContain('80% Iron');
     expect(text).toContain('20% Slag');
-    expect(fixture.nativeElement.querySelectorAll('span.rounded-full')).toHaveLength(
+    expect(fixture.nativeElement.querySelectorAll('app-material-icon')).toHaveLength(
       mine.yields.length,
     );
   });
