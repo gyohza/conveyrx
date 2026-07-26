@@ -6,21 +6,11 @@ import { traceSourceChain } from '@sim/core/routing';
 import { sourceCap } from '@sim/core/source';
 import type { SimState } from '@sim/core/state';
 
-const MATERIAL_EMOJI: Record<MaterialId, string> = {
-  sand: '🏜',
-  iron: '🔩',
-  carbon: '⚫',
-  copper: '🟠',
-  slag: '🟤',
-  glass: '👓',
-  silicon: '💠',
-  steel: '🔗',
-  motor: '⚙️',
-  solarPanel: '☀️',
-  rover: '🤖',
-};
-
 const LINE_WIDTH = 40;
+
+function materialIdentifier(material: MaterialId): string {
+  return MATERIALS[material].label.toLowerCase();
+}
 
 function wrapArray(items: string[]): string {
   const oneLine = `[${items.join(', ')}]`;
@@ -41,7 +31,7 @@ function operatorFor(machine: MachineEntity): string {
   if (machine.kind === 'map') {
     if (!machine.config) return 'map(/* choose a recipe */)';
     const recipe = RECIPES[machine.config.recipeId];
-    const fromLabel = MATERIALS[recipe.from].label.toLowerCase();
+    const fromLabel = materialIdentifier(recipe.from);
     const toLabel = MATERIALS[recipe.to].label;
     return `map(${fromLabel} => new ${toLabel}(${fromLabel}))`;
   }
@@ -98,7 +88,7 @@ function oddsSummary(yields: MineYield[]): string {
  * it's safe to regenerate on every layout edit without touching the separate activity log.
  */
 export function declareSource(state: SimState, source: SourceEntity, varName: string): string {
-  const items = source.sequence.map((material) => MATERIAL_EMOJI[material]);
+  const items = source.sequence.map((material) => materialIdentifier(material));
   const emission = source.kind === 'of' ? wrapCallArgs('of', items) : `from(${wrapArray(items)})`;
   const { machines } = traceSourceChain(state, source);
   const statement =

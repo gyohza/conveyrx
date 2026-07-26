@@ -29,7 +29,7 @@ describe('declareAllSources', () => {
     const state = emptyState();
     addSource(state, { x: 0, y: 0 }, { sequence: carbons(3) });
 
-    expect(declareAllSources(state)).toBe('const carbon$ = from([⚫, ⚫, ⚫]);');
+    expect(declareAllSources(state)).toBe('const carbon$ = from([carbon, carbon, carbon]);');
   });
 
   it('adds a .pipe(map(...)) stage for a machine encountered along the way', () => {
@@ -95,7 +95,7 @@ describe('declareAllSources', () => {
     const state = emptyState();
     addSource(state, { x: 0, y: 0 }, { sequence: ['carbon', 'slag', 'carbon'] });
 
-    expect(declareAllSources(state)).toContain('const ore$ = from([⚫, 🟤, ⚫]);');
+    expect(declareAllSources(state)).toContain('const ore$ = from([carbon, slag, carbon]);');
   });
 
   it('wraps a long emission array onto multiple lines', () => {
@@ -179,14 +179,14 @@ describe('declareSource', () => {
     const state = emptyState();
     const source = addSource(state, { x: 0, y: 0 }, { sequence: carbons(2) });
 
-    expect(declareSource(state, source, 'carbon$')).toBe('const carbon$ = from([⚫, ⚫]);');
+    expect(declareSource(state, source, 'carbon$')).toBe('const carbon$ = from([carbon, carbon]);');
   });
 
   it("renders an 'of' source with its values as individual arguments, not an array", () => {
     const state = emptyState();
     const source = addSource(state, { x: 0, y: 0 }, { kind: 'of', sequence: carbons(2) });
 
-    expect(declareSource(state, source, 'carbon$')).toBe('const carbon$ = of(⚫, ⚫);');
+    expect(declareSource(state, source, 'carbon$')).toBe('const carbon$ = of(carbon, carbon);');
   });
 
   it("wraps a long 'of' argument list onto multiple lines without array brackets", () => {
