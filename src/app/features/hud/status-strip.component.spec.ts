@@ -5,7 +5,6 @@ import { BuildToolService } from '@app/core/services/build-tool.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
 import { STAGE1_MINES } from '@sim/content/stage1-layout';
-import { FILTER_COST } from '@sim/content/economy';
 import type { MineSpec } from '@sim/core/entities';
 
 function placeMachine(engine: SimEngineService, kind: 'map' | 'filter' | 'take') {
@@ -110,7 +109,7 @@ describe('StatusStripComponent', () => {
       expect(fixture.nativeElement.textContent).not.toContain('Hover a mine');
     });
 
-    it("shows the map's recipe selector and reconfigures it on change", () => {
+    it('shows a hint to configure an unconfigured operator, with no inline controls — that happens on the map', () => {
       const engine = TestBed.inject(SimEngineService);
       const tools = TestBed.inject(BuildToolService);
       const pos = placeMachine(engine, 'map');
@@ -118,54 +117,21 @@ describe('StatusStripComponent', () => {
       const fixture = TestBed.createComponent(StatusStripComponent);
       fixture.detectChanges();
 
-      const select = fixture.nativeElement.querySelector('select') as HTMLSelectElement;
-      expect(select).not.toBeNull();
-      expect([...select.options].map((o) => o.value)).toEqual(['makeGlass', 'makeSilicon']);
-
-      select.value = 'makeSilicon';
-      select.dispatchEvent(new Event('change'));
-
-      const machine = Object.values(engine.state().machines)[0];
-      expect(machine.kind).toBe('map');
-      if (machine.kind === 'map') expect(machine.config.recipeId).toBe('makeSilicon');
+      expect(fixture.nativeElement.textContent).toContain('configure it on the map');
+      expect(fixture.nativeElement.querySelector('select')).toBeNull();
+      expect(fixture.nativeElement.querySelector('button')).toBeNull();
     });
 
-    it("shows the filter's per-material pass/block toggles and reconfigures on click", () => {
+    it('drops the configure hint once an operator has been configured', () => {
       const engine = TestBed.inject(SimEngineService);
       const tools = TestBed.inject(BuildToolService);
-      const pos = placeMachine(engine, 'filter');
+      const pos = placeMachine(engine, 'map');
+      engine.reconfigureMachine(pos, { kind: 'map', recipeId: 'makeGlass' });
       tools.selectCell(pos);
       const fixture = TestBed.createComponent(StatusStripComponent);
       fixture.detectChanges();
 
-      const buttons = [...fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[];
-      const ironButton = buttons.find((b) => b.textContent?.includes('Iron'))!;
-      expect(ironButton.textContent).toContain('block');
-      expect(fixture.nativeElement.textContent).toContain(`Ƶ${FILTER_COST}`);
-
-      ironButton.click();
-      fixture.detectChanges();
-
-      const machine = Object.values(engine.state().machines)[0];
-      expect(machine.kind).toBe('filter');
-      if (machine.kind === 'filter') expect(machine.config.allow).toContain('iron');
-    });
-
-    it("shows the take machine's count selector and reconfigures it on change", () => {
-      const engine = TestBed.inject(SimEngineService);
-      const tools = TestBed.inject(BuildToolService);
-      const pos = placeMachine(engine, 'take');
-      tools.selectCell(pos);
-      const fixture = TestBed.createComponent(StatusStripComponent);
-      fixture.detectChanges();
-
-      const select = fixture.nativeElement.querySelector('select') as HTMLSelectElement;
-      select.value = '5';
-      select.dispatchEvent(new Event('change'));
-
-      const machine = Object.values(engine.state().machines)[0];
-      expect(machine.kind).toBe('take');
-      if (machine.kind === 'take') expect(machine.config.count).toBe(5);
+      expect(fixture.nativeElement.textContent).not.toContain('configure it on the map');
     });
   });
 
