@@ -37,6 +37,6 @@ export function clearSavedGame(): void {
   try {
     localStorage.removeItem(SAVE_KEY);
   } catch {
-    /* empty */
+    /* storage disabled; nothing to clear */
   }
 }
