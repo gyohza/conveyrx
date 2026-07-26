@@ -7,7 +7,7 @@ import { STAGE1_MINES } from '@sim/content/stage1-layout';
 import type { GridPos } from '@sim/core/types';
 
 const CONVEYOR_EAST = { type: 'conveyor', direction: 'east' } as const;
-const MAP = { type: 'machine', kind: 'map', recipeId: 'makeGlass' } as const;
+const MAP = { type: 'machine', kind: 'map' } as const;
 
 /** Lays a pipe pointing into `pos` and drops the Subscriber there, giving the subscription functions/columns to work with. */
 function placeSubscriberAt(engine: SimEngineService, pos: GridPos): void {
@@ -179,7 +179,10 @@ describe('SimEngineService', () => {
 
       expect(result.ok).toBe(true);
       expect(Object.keys(engine.state().conveyors)).toHaveLength(0);
-      expect(Object.values(engine.state().machines)[0]).toMatchObject({ position: { x: 3, y: 1 } });
+      expect(Object.values(engine.state().machines)[0]).toMatchObject({
+        position: { x: 3, y: 1 },
+        config: null,
+      });
       expect(engine.state().economy.cash).toBe(cashAfterConveyor - RECIPES.makeGlass.cost);
       expect(emitted).toEqual([]); // no packet was riding it, so nothing to despawn
     });
@@ -234,7 +237,7 @@ describe('SimEngineService', () => {
       expect(engine.state().economy.cash).toBe(cashAfterPlacing);
       const machine = Object.values(engine.state().machines)[0];
       expect(machine.kind).toBe('filter');
-      if (machine.kind === 'filter') expect(machine.config.allow).toEqual(['carbon', 'iron']);
+      if (machine.kind === 'filter') expect(machine.config?.allow).toEqual(['carbon', 'iron']);
       expect(layoutSpy).toHaveBeenCalledTimes(1);
     });
 

@@ -107,11 +107,12 @@ export function addConveyor(state: SimState, pos: GridPos, direction: Direction)
   return conveyor;
 }
 
+/** Pass `null` explicitly to build an unconfigured machine (omit the arg for the usual test default). */
 export function addMachine(
   state: SimState,
   kind: MachineKind,
   pos: GridPos,
-  config?: RecipeId | MaterialId[] | number,
+  config?: RecipeId | MaterialId[] | number | null,
   pipeDirection?: Direction,
 ): MachineEntity {
   const id = state.nextEntityId++;
@@ -128,20 +129,24 @@ export function addMachine(
       ...base,
       internal: undefined,
       kind,
-      config: { recipeId: (config as RecipeId) ?? 'makeGlass' } as MapConfig,
+      config:
+        config === null ? null : ({ recipeId: (config as RecipeId) ?? 'makeGlass' } as MapConfig),
     };
   } else if (kind === 'filter') {
     machine = {
       ...base,
       internal: undefined,
       kind,
-      config: { allow: (config as MaterialId[]) ?? ['carbon'] } as FilterConfig,
+      config:
+        config === null
+          ? null
+          : ({ allow: (config as MaterialId[]) ?? ['carbon'] } as FilterConfig),
     };
   } else {
     machine = {
       ...base,
       kind,
-      config: { count: (config as number) ?? 1 },
+      config: config === null ? null : { count: (config as number) ?? 1 },
       internal: { passed: 0, sourceWasSubscribed: false },
     };
   }

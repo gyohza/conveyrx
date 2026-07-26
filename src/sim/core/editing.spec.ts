@@ -11,7 +11,13 @@ import {
   removeBase,
   removeSourceSlot,
 } from './editing';
-import { CONVEYOR_COST, FROM_COST, START_CASH, SUBSCRIBER_COST } from '../content/economy';
+import {
+  CONVEYOR_COST,
+  FILTER_COST,
+  FROM_COST,
+  START_CASH,
+  SUBSCRIBER_COST,
+} from '../content/economy';
 import { RECIPES } from '../content/recipes';
 import { STAGE1_MINES, STAGE1_SINK_POS, createStage1State } from '../content/stage1-layout';
 import { addConveyor, addPacket, addSource, emptyState } from '../testing/state-builder';
@@ -31,11 +37,8 @@ function freshBaseRect(): GridRect {
 const CONVEYOR_EAST = { type: 'conveyor', direction: 'east' } as const;
 const CONVEYOR_WEST = { type: 'conveyor', direction: 'west' } as const;
 const CONVEYOR_SOUTH = { type: 'conveyor', direction: 'south' } as const;
-const MAP = {
-  type: 'machine',
-  kind: 'map',
-  recipeId: 'makeGlass',
-} as const;
+const MAP = { type: 'machine', kind: 'map' } as const;
+const FILTER = { type: 'machine', kind: 'filter' } as const;
 const SOURCE = { type: 'source', kind: 'from' } as const;
 const SOURCE_OF = { type: 'source', kind: 'of' } as const;
 
@@ -62,7 +65,7 @@ describe('grid editing', () => {
       expect(state.evalOrder).toContainEqual({ kind: 'conveyor', id: placed.id });
     });
 
-    it('places a machine with the requested recipe and charges the machine cost', () => {
+    it('places a machine unconfigured, charged its cheapest possible configuration', () => {
       const state = createStage1State();
       place(state, CONVEYOR_EAST, CENTER);
       state.economy.cash = 1000;
@@ -71,10 +74,19 @@ describe('grid editing', () => {
 
       expect(result.ok).toBe(true);
       expect(state.economy.cash).toBe(1000 - RECIPES.makeGlass.cost);
-      expect(Object.values(state.machines)[0]).toMatchObject({
-        kind: 'map',
-        config: { recipeId: 'makeGlass' },
-      });
+      expect(Object.values(state.machines)[0]).toMatchObject({ kind: 'map', config: null });
+    });
+
+    it('places a filter machine configured with no allowed materials, charged upfront', () => {
+      const state = createStage1State();
+      place(state, CONVEYOR_EAST, CENTER);
+      state.economy.cash = 1000;
+
+      const result = place(state, FILTER, CENTER);
+
+      expect(result.ok).toBe(true);
+      expect(state.economy.cash).toBe(1000 - FILTER_COST);
+      expect(Object.values(state.machines)[0]).toMatchObject({ kind: 'filter', config: null });
     });
 
     it('sets the everPlacedFilter flag when a filter is placed, but not for other machine kinds', () => {
@@ -542,11 +554,42 @@ describe('grid editing', () => {
   });
 
   describe('reconfigureMachine', () => {
+    it('costs nothing extra to configure with the cheapest recipe — already paid for at placement', () => {
+      const state = createStage1State();
+      place(state, CONVEYOR_EAST, CENTER);
+      state.economy.cash = 1000;
+      place(state, MAP, CENTER); // charged RECIPES.makeGlass.cost, the cheapest, but left unconfigured
+      const cashBefore = state.economy.cash;
+
+      const result = reconfigureMachine(state, CENTER, { kind: 'map', recipeId: 'makeGlass' });
+
+      expect(result).toEqual({ ok: true, costDelta: 0 });
+      expect(state.economy.cash).toBe(cashBefore);
+      expect(Object.values(state.machines)[0]).toMatchObject({
+        config: { recipeId: 'makeGlass' },
+      });
+    });
+
+    it('charges the extra delta above the pre-paid cost when the first configure choice is pricier', () => {
+      const state = createStage1State();
+      place(state, CONVEYOR_EAST, CENTER);
+      state.economy.cash = 1000;
+      place(state, MAP, CENTER); // charged RECIPES.makeGlass.cost, the cheapest, but left unconfigured
+      const cashBefore = state.economy.cash;
+
+      const result = reconfigureMachine(state, CENTER, { kind: 'map', recipeId: 'makeSilicon' });
+
+      const delta = RECIPES.makeSilicon.cost - RECIPES.makeGlass.cost;
+      expect(result).toEqual({ ok: true, costDelta: delta });
+      expect(state.economy.cash).toBe(cashBefore - delta);
+    });
+
     it('refunds the difference as cash when downgrading to a cheaper recipe', () => {
       const state = createStage1State();
       place(state, CONVEYOR_EAST, CENTER);
       state.economy.cash = 1000;
-      place(state, MAP, CENTER); // defaults to makeGlass
+      place(state, MAP, CENTER); // unconfigured
+      reconfigureMachine(state, CENTER, { kind: 'map', recipeId: 'makeGlass' }); // initial configure
       reconfigureMachine(state, CENTER, { kind: 'map', recipeId: 'makeSilicon' });
       const cashBefore = state.economy.cash;
 
@@ -565,7 +608,8 @@ describe('grid editing', () => {
       const state = createStage1State();
       place(state, CONVEYOR_EAST, CENTER);
       state.economy.cash = 1000;
-      place(state, { type: 'machine', kind: 'take' }, CENTER); // defaults to count 1
+      place(state, { type: 'machine', kind: 'take' }, CENTER); // unconfigured
+      reconfigureMachine(state, CENTER, { kind: 'take', count: 1 }); // initial configure
       reconfigureMachine(state, CENTER, { kind: 'take', count: 9 });
       const cashBefore = state.economy.cash;
 
@@ -579,7 +623,8 @@ describe('grid editing', () => {
       const state = createStage1State();
       place(state, CONVEYOR_EAST, CENTER);
       state.economy.cash = 1000;
-      place(state, MAP, CENTER); // defaults to makeGlass
+      place(state, MAP, CENTER); // unconfigured
+      reconfigureMachine(state, CENTER, { kind: 'map', recipeId: 'makeGlass' }); // initial configure
       reconfigureMachine(state, CENTER, { kind: 'map', recipeId: 'makeSilicon' });
       state.economy.cash = 0;
 
@@ -654,6 +699,7 @@ describe('grid editing', () => {
       state.economy.cash = 1000;
       place(state, CONVEYOR_SOUTH, CENTER);
       place(state, MAP, CENTER);
+      reconfigureMachine(state, CENTER, { kind: 'map', recipeId: 'makeGlass' });
       const cashAfterMap = state.economy.cash;
 
       const result = erase(state, CENTER);
@@ -676,6 +722,7 @@ describe('grid editing', () => {
       place(state, CONVEYOR_EAST, CENTER_WEST);
       place(state, CONVEYOR_EAST, CENTER);
       place(state, MAP, CENTER);
+      reconfigureMachine(state, CENTER, { kind: 'map', recipeId: 'makeGlass' });
       place(state, CONVEYOR_EAST, { x: STAGE1_SINK_POS.x - 1, y: STAGE1_SINK_POS.y });
       place(state, { type: 'subscriber' }, STAGE1_SINK_POS);
       const cashAfterBuilding = state.economy.cash;

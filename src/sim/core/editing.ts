@@ -80,7 +80,13 @@ function costFor(input: MachineCostInput): number {
   return MACHINE_DEFS[input.kind].cost!;
 }
 
-function defaultMachineCost(kind: MachineKind): number {
+/**
+ * A machine is placed unconfigured (see {@link MachineEntity.config}) but still charged its
+ * cheapest possible configuration up front, same as before — that keeps toolbar unlock-gates,
+ * refunds, and reconfigure deltas consistent even though no config is actually chosen yet.
+ * {@link reconfigureMachine} only charges the *extra* delta above this placeholder.
+ */
+function unconfiguredMachineCost(kind: MachineKind): number {
   if (kind === 'map') return costFor({ kind, recipeId: MACHINE_DEFS.map.availableRecipes![0] });
   if (kind === 'take') return costFor({ kind, count: MACHINE_DEFS.take.availableCounts![0] });
   return costFor({ kind });
@@ -90,13 +96,20 @@ export function buildCost(request: BuildRequest): number {
   if (request.type === 'conveyor') return CONVEYOR_COST;
   if (request.type === 'source') return SOURCE_KINDS[request.kind].cost;
   if (request.type === 'subscriber') return SUBSCRIBER_COST;
-  return defaultMachineCost(request.kind);
+  return unconfiguredMachineCost(request.kind);
 }
 
 export function machineCost(machine: MachineEntity): number {
-  if (machine.kind === 'map')
-    return costFor({ kind: machine.kind, recipeId: machine.config.recipeId });
-  if (machine.kind === 'take') return costFor({ kind: machine.kind, count: machine.config.count });
+  if (machine.kind === 'map') {
+    return machine.config
+      ? costFor({ kind: machine.kind, recipeId: machine.config.recipeId })
+      : unconfiguredMachineCost('map');
+  }
+  if (machine.kind === 'take') {
+    return machine.config
+      ? costFor({ kind: machine.kind, count: machine.config.count })
+      : unconfiguredMachineCost('take');
+  }
   return costFor({ kind: machine.kind });
 }
 
@@ -233,25 +246,15 @@ function createMachineEntity(
 ): MachineEntity {
   const base = { id, position, inputs: [createPort(1)], outputs: [createPort(1)], pipeDirection };
   if (kind === 'map') {
-    return {
-      ...base,
-      internal: undefined,
-      kind,
-      config: { recipeId: MACHINE_DEFS.map.availableRecipes![0] },
-    };
+    return { ...base, internal: undefined, kind, config: null };
   }
   if (kind === 'filter') {
-    return {
-      ...base,
-      internal: undefined,
-      kind,
-      config: { allow: [MACHINE_DEFS.filter.filterableMaterials![0]] },
-    };
+    return { ...base, internal: undefined, kind, config: null };
   }
   return {
     ...base,
     kind,
-    config: { count: MACHINE_DEFS.take.availableCounts![0] },
+    config: null,
     internal: { passed: 0, sourceWasSubscribed: false },
   };
 }

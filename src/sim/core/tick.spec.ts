@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { stepN, tick } from './tick';
-import { place } from './editing';
+import { place, reconfigureMachine } from './editing';
 import { addSubscriberFunction } from './subscriber';
 import { toggleSubscribe } from './subscription';
 import {
@@ -27,6 +27,7 @@ function buildWorkingLine(): SimState {
     place(state, { type: 'conveyor', direction: 'east' }, { x, y });
     if (x === machineX) {
       place(state, { type: 'machine', kind: 'map' }, { x, y });
+      reconfigureMachine(state, { x, y }, { kind: 'map', recipeId: 'makeGlass' });
     }
   }
   place(state, { type: 'subscriber' }, { x: endX, y });

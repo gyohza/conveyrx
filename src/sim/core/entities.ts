@@ -42,20 +42,27 @@ interface MachineEntityBase {
   pipeDirection?: Direction;
 }
 
-/** No `direction` field: a machine's input/output sides are derived from adjacent conveyor topology (see routing.ts's machinePorts), not player-chosen. */
+/**
+ * No `direction` field: a machine's input/output sides are derived from adjacent conveyor
+ * topology (see routing.ts's machinePorts), not player-chosen.
+ *
+ * `config` is `null` until the player explicitly sets it via the adjacent arg picker — a machine
+ * is never given a default config on placement, and stays a no-op (blocking its stream) until
+ * configured. See handlers/{map,filter,take}.ts.
+ */
 export interface MapMachineEntity extends MachineEntityBase {
   kind: 'map';
-  config: MapConfig;
+  config: MapConfig | null;
 }
 
 export interface FilterMachineEntity extends MachineEntityBase {
   kind: 'filter';
-  config: FilterConfig;
+  config: FilterConfig | null;
 }
 
 export interface TakeMachineEntity extends Omit<MachineEntityBase, 'internal'> {
   kind: 'take';
-  config: TakeConfig;
+  config: TakeConfig | null;
   internal: TakeInternal;
 }
 
