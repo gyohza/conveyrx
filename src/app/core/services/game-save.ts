@@ -1,6 +1,6 @@
 import type { SimState } from '@sim/core/state';
 
-const SAVE_KEY = 'conveyrx.save.v1';
+export const SAVE_KEY = 'conveyrx.save.v1';
 /**
  * Bumped for the `GateCondition` generalization: `SimState` gained `flags` and
  * `economy.materialSaleCounts`, both required fields an older save won't have, so it's discarded

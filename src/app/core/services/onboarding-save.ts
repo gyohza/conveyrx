@@ -1,4 +1,4 @@
-const ONBOARDING_KEY = 'conveyrx.onboarding.v1';
+export const ONBOARDING_KEY = 'conveyrx.onboarding.v1';
 const ONBOARDING_VERSION = 1;
 
 interface OnboardingPayload {
