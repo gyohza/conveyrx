@@ -18,7 +18,6 @@ const MATERIAL_DATA = {
   rover: { id: 'rover', label: 'Rover', shortLabel: 'rv', color: 0xf43f5e, sellPrice: 50 },
 } as const;
 
-/** Derived from the material data's own keys, so a new material only needs adding in one place. */
 export type MaterialId = keyof typeof MATERIAL_DATA;
 
 export interface MaterialDef {

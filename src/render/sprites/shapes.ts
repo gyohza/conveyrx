@@ -108,7 +108,7 @@ export function drawConveyorCurveTile(): Graphics {
   return g;
 }
 
-/** The same curve rail, with no arrow — the curved counterpart of {@link drawConveyorStubTile}. */
+/** The curved counterpart of {@link drawConveyorStubTile}. */
 export function drawConveyorCurveStubTile(): Graphics {
   const g = new Graphics();
   pinBounds(g);
@@ -168,7 +168,6 @@ export function drawConveyorPlugTile(): Graphics {
   return g;
 }
 
-/** The same plug, but subscribed — its power symbol lights up instead of staying dim. */
 export function drawConveyorPlugPluggedTile(): Graphics {
   const g = new Graphics();
   pinBounds(g);
