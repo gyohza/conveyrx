@@ -3,7 +3,7 @@ import { buildCost } from '../core/editing';
 import { isGateSatisfied } from '../core/gate-condition';
 import { emptyState } from '../testing/state-builder';
 import { FILTER_UNLOCK_SLAG_SALE_COUNT, unlockGateFor } from './unlock-gates';
-import { SOURCE_KINDS } from './source-kinds';
+import { CREATION_KINDS } from './creation-kinds';
 
 describe('unlockGateFor', () => {
   it("of is gated on its own (zero) placement cost, so it's unlocked from the start", () => {
@@ -11,7 +11,7 @@ describe('unlockGateFor', () => {
     state.economy.peakCash = 0;
 
     expect(isGateSatisfied(state, unlockGateFor('of'))).toBe(true);
-    expect(unlockGateFor('of')).toEqual({ kind: 'cash', threshold: SOURCE_KINDS.of.cost });
+    expect(unlockGateFor('of')).toEqual({ kind: 'cash', threshold: CREATION_KINDS.of.cost });
   });
 
   it('from is gated on filter ever having been placed, not cash', () => {

@@ -1,7 +1,10 @@
 import type { MaterialId } from '../content/materials';
-import type { MineYield } from './entities';
+import type { SourceYield } from './entities';
 
-export function pickWeighted(yields: MineYield[], random: () => number = Math.random): MaterialId {
+export function pickWeighted(
+  yields: SourceYield[],
+  random: () => number = Math.random,
+): MaterialId {
   const total = yields.reduce((sum, y) => sum + y.weight, 0);
   let roll = random() * total;
   for (const y of yields) {

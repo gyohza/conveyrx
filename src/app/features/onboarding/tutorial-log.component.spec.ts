@@ -15,7 +15,7 @@ describe('TutorialLogComponent', () => {
 
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Welcome');
-    expect(text).toContain('Place your source');
+    expect(text).toContain('Place your observable');
     expect(text).not.toContain('Transform it');
   });
 

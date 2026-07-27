@@ -6,7 +6,7 @@ import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { OnboardingService } from '@app/core/services/onboarding.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { skipMilestonesBefore } from '@app/testing/onboarding';
-import { STAGE1_MINES } from '@sim/content/stage1-layout';
+import { STAGE1_SOURCES } from '@sim/content/stage1-layout';
 import { RECIPES } from '@sim/content/recipes';
 import type { PixiGameApp } from '@render/pixi-app';
 
@@ -34,12 +34,12 @@ describe('MachineArgPickerComponent', () => {
     expect(fixture.nativeElement.querySelector('[role="group"]')).toBeNull();
   });
 
-  it('renders nothing when the selected cell is a source, not a machine', () => {
+  it('renders nothing when the selected cell is an observable, not a machine', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
     engine.state().economy.cash = 500;
-    const pos = STAGE1_MINES[0].position;
-    engine.place({ type: 'source', kind: 'of' }, pos);
+    const pos = STAGE1_SOURCES[0].position;
+    engine.place({ type: 'observable', kind: 'of' }, pos);
     tools.selectCell(pos);
     const fixture = TestBed.createComponent(MachineArgPickerComponent);
     fixture.detectChanges();

@@ -4,8 +4,8 @@ import { StatusStripComponent } from './status-strip.component';
 import { BuildToolService } from '@app/core/services/build-tool.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
-import { STAGE1_MINES } from '@sim/content/stage1-layout';
-import type { MineSpec } from '@sim/core/entities';
+import { STAGE1_SOURCES } from '@sim/content/stage1-layout';
+import type { SourceSpec } from '@sim/core/entities';
 
 function placeMachine(engine: SimEngineService, kind: 'map' | 'filter' | 'take') {
   engine.state().economy.cash = 500;
@@ -24,69 +24,69 @@ describe('StatusStripComponent', () => {
     const fixture = TestBed.createComponent(StatusStripComponent);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Hover a mine');
+    expect(fixture.nativeElement.textContent).toContain('Hover a source');
   });
 
-  it('shows a placeholder when hovering a non-mine cell', () => {
+  it('shows a placeholder when hovering a non-source cell', () => {
     const ui = TestBed.inject(UiStateService);
     ui.hoveredPos.set({ x: 5, y: 5 });
     const fixture = TestBed.createComponent(StatusStripComponent);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Hover a mine');
+    expect(fixture.nativeElement.textContent).toContain('Hover a source');
   });
 
-  it('shows the yield and one badge per distinct material for a pure mine', () => {
+  it('shows the yield and one badge per distinct material for a pure source', () => {
     const ui = TestBed.inject(UiStateService);
     const engine = TestBed.inject(SimEngineService);
-    const mine: MineSpec = {
+    const source: SourceSpec = {
       position: { x: 3, y: 3 },
       yields: [{ material: 'carbon', weight: 3 }],
     };
-    engine.state().mines.push(mine);
-    ui.hoveredPos.set(mine.position);
+    engine.state().sources.push(source);
+    ui.hoveredPos.set(source.position);
     const fixture = TestBed.createComponent(StatusStripComponent);
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Mine');
+    expect(text).toContain('Source');
     expect(text).toContain('Carbon');
     expect(fixture.nativeElement.querySelectorAll('app-material-icon')).toHaveLength(
-      mine.yields.length,
+      source.yields.length,
     );
   });
 
-  it('breaks a byproduct mine down into a percentage per material', () => {
+  it('breaks a byproduct source down into a percentage per material', () => {
     const ui = TestBed.inject(UiStateService);
     const engine = TestBed.inject(SimEngineService);
-    const mine: MineSpec = {
+    const source: SourceSpec = {
       position: { x: 3, y: 3 },
       yields: [
         { material: 'iron', weight: 4 },
         { material: 'slag', weight: 1 },
       ],
     };
-    engine.state().mines.push(mine);
-    ui.hoveredPos.set(mine.position);
+    engine.state().sources.push(source);
+    ui.hoveredPos.set(source.position);
     const fixture = TestBed.createComponent(StatusStripComponent);
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Mine');
+    expect(text).toContain('Source');
     expect(text).toContain('80% Iron');
     expect(text).toContain('20% Slag');
     expect(fixture.nativeElement.querySelectorAll('app-material-icon')).toHaveLength(
-      mine.yields.length,
+      source.yields.length,
     );
   });
 
-  it('still shows the mine breakdown once a source is built there', () => {
+  it('still shows the source breakdown once an observable is built there', () => {
     const engine = TestBed.inject(SimEngineService);
     const ui = TestBed.inject(UiStateService);
-    const mine = STAGE1_MINES[0];
+    const source = STAGE1_SOURCES[0];
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source', kind: 'from' }, mine.position);
-    ui.hoveredPos.set(mine.position);
+    engine.place({ type: 'observable', kind: 'from' }, source.position);
+    ui.hoveredPos.set(source.position);
     const fixture = TestBed.createComponent(StatusStripComponent);
     fixture.detectChanges();
 
@@ -95,18 +95,18 @@ describe('StatusStripComponent', () => {
   });
 
   describe('selected machine config', () => {
-    it('takes priority over a hovered mine', () => {
+    it('takes priority over a hovered source', () => {
       const engine = TestBed.inject(SimEngineService);
       const tools = TestBed.inject(BuildToolService);
       const ui = TestBed.inject(UiStateService);
       const pos = placeMachine(engine, 'map');
       tools.selectCell(pos);
-      ui.hoveredPos.set(STAGE1_MINES[0].position);
+      ui.hoveredPos.set(STAGE1_SOURCES[0].position);
       const fixture = TestBed.createComponent(StatusStripComponent);
       fixture.detectChanges();
 
       expect(fixture.nativeElement.textContent).toContain('map');
-      expect(fixture.nativeElement.textContent).not.toContain('Hover a mine');
+      expect(fixture.nativeElement.textContent).not.toContain('Hover a source');
     });
 
     it('shows a hint to configure an unconfigured operator, with no inline controls — that happens on the map', () => {
@@ -135,12 +135,12 @@ describe('StatusStripComponent', () => {
     });
   });
 
-  it('selecting an of source shows no controls here — configuring it happens on the map', () => {
+  it('selecting an of observable shows no controls here — configuring it happens on the map', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
     engine.state().economy.cash = 500;
-    const pos = STAGE1_MINES[0].position;
-    engine.place({ type: 'source', kind: 'of' }, pos);
+    const pos = STAGE1_SOURCES[0].position;
+    engine.place({ type: 'observable', kind: 'of' }, pos);
     tools.selectCell(pos);
     const fixture = TestBed.createComponent(StatusStripComponent);
     fixture.detectChanges();

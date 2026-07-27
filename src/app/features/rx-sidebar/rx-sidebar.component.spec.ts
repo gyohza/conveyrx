@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { RxSidebarComponent } from './rx-sidebar.component';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
-import { STAGE1_MINES } from '@sim/content/stage1-layout';
+import { STAGE1_SOURCES } from '@sim/content/stage1-layout';
 
 describe('RxSidebarComponent', () => {
   beforeEach(() => {
@@ -13,7 +13,7 @@ describe('RxSidebarComponent', () => {
   it('renders generated code reflecting the current sim state', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 1000;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     const fixture = TestBed.createComponent(RxSidebarComponent);
     fixture.detectChanges();
 
@@ -28,7 +28,7 @@ describe('RxSidebarComponent', () => {
     const pre = () => fixture.nativeElement.querySelector('pre') as HTMLElement;
 
     engine.state().economy.cash = 1000;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     fixture.detectChanges();
 
     expect(pre().textContent).toContain('from(');
@@ -37,7 +37,7 @@ describe('RxSidebarComponent', () => {
   it('renders the code with syntax-highlighting spans, not one flat text node', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 1000;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     const fixture = TestBed.createComponent(RxSidebarComponent);
     fixture.detectChanges();
 
@@ -47,10 +47,10 @@ describe('RxSidebarComponent', () => {
     expect(keywordSpan?.className).toContain('text-purple-400');
   });
 
-  it('logs a subscribe statement live when the source is switched on, without a page reload', () => {
+  it('logs a subscribe statement live when the observable is switched on, without a page reload', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 1000;
-    const placed = engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    const placed = engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     expect(placed.ok).toBe(true);
     const fixture = TestBed.createComponent(RxSidebarComponent);
     fixture.detectChanges();
@@ -62,10 +62,10 @@ describe('RxSidebarComponent', () => {
     expect(text).toContain('let sub = sand$.subscribe(');
   });
 
-  it('logs an unsubscribe statement when a subscribed source is switched off', () => {
+  it('logs an unsubscribe statement when a subscribed observable is switched off', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 1000;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     const fixture = TestBed.createComponent(RxSidebarComponent);
     fixture.detectChanges();
 
@@ -81,7 +81,7 @@ describe('RxSidebarComponent', () => {
   it('clears the subscribe/unsubscribe log once the stream topology changes', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 1000;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     const fixture = TestBed.createComponent(RxSidebarComponent);
     fixture.detectChanges();
 

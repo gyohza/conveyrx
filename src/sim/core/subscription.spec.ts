@@ -5,7 +5,7 @@ import {
   addMachine,
   addPacket,
   addSink,
-  addSource,
+  addObservable,
   emptyState,
 } from '../testing/state-builder';
 
@@ -21,28 +21,28 @@ describe('toggleSubscribe', () => {
     expect(state.subscribed).toBe(false);
   });
 
-  it("resets every source's cursor and timers when transitioning to unsubscribed, so every source always replays fresh", () => {
+  it("resets every observable's cursor and timers when transitioning to unsubscribed, so every observable always replays fresh", () => {
     const state = emptyState();
     state.subscribed = true;
-    const source = addSource(state, { x: 0, y: 0 });
-    source.cursor = 2;
-    source.ticksSinceLastSpawn = 15;
+    const observable = addObservable(state, { x: 0, y: 0 });
+    observable.cursor = 2;
+    observable.ticksSinceLastSpawn = 15;
 
     toggleSubscribe(state);
 
-    expect(source.cursor).toBe(0);
-    expect(source.ticksSinceLastSpawn).toBe(0);
+    expect(observable.cursor).toBe(0);
+    expect(observable.ticksSinceLastSpawn).toBe(0);
   });
 
   it('leaves in-progress counters untouched when transitioning to subscribed', () => {
     const state = emptyState();
     state.subscribed = false;
-    const source = addSource(state, { x: 0, y: 0 });
-    source.cursor = 2;
+    const observable = addObservable(state, { x: 0, y: 0 });
+    observable.cursor = 2;
 
     toggleSubscribe(state);
 
-    expect(source.cursor).toBe(2);
+    expect(observable.cursor).toBe(2);
   });
 
   it('discards every in-flight packet on unsubscribe, wherever it was sitting', () => {
@@ -53,9 +53,9 @@ describe('toggleSubscribe', () => {
     const onConveyor = addPacket(state);
     conveyor.slot = onConveyor.id;
 
-    const source = addSource(state, { x: 1, y: 0 });
-    const queuedAtSource = addPacket(state);
-    source.output.queue.push(queuedAtSource.id);
+    const observable = addObservable(state, { x: 1, y: 0 });
+    const queuedAtObservable = addPacket(state);
+    observable.output.queue.push(queuedAtObservable.id);
 
     const machine = addMachine(state, 'map', { x: 2, y: 0 });
     const atMachineInput = addPacket(state);
@@ -71,7 +71,7 @@ describe('toggleSubscribe', () => {
 
     expect(state.packets).toEqual({});
     expect(conveyor.slot).toBeNull();
-    expect(source.output.queue).toEqual([]);
+    expect(observable.output.queue).toEqual([]);
     expect(machine.inputs[0].queue).toEqual([]);
     expect(machine.outputs[0].queue).toEqual([]);
     expect(sink.input.queue).toEqual([]);
@@ -81,7 +81,7 @@ describe('toggleSubscribe', () => {
       .map((e) => e.packetId)
       .sort((a, b) => a - b);
     expect(despawnedIds).toEqual(
-      [onConveyor.id, queuedAtSource.id, atMachineInput.id, atMachineOutput.id, atSink.id].sort(
+      [onConveyor.id, queuedAtObservable.id, atMachineInput.id, atMachineOutput.id, atSink.id].sort(
         (a, b) => a - b,
       ),
     );

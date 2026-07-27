@@ -4,10 +4,10 @@ import type {
   MachineEntity,
   MachineKind,
   MapConfig,
-  MineYield,
+  SourceYield,
   SinkEntity,
   SinkType,
-  SourceEntity,
+  ObservableEntity,
 } from '../core/entities';
 import { createPort } from '../core/port';
 import type { SimState } from '../core/state';
@@ -16,7 +16,7 @@ import type { Packet } from '../core/packet';
 import type { MaterialId } from '../content/materials';
 import { SELL_METHOD_NAMES } from '../content/market';
 import type { RecipeId } from '../content/recipes';
-import type { SourceKind } from '../content/source-kinds';
+import type { CreationKind } from '../content/creation-kinds';
 
 export function emptyState(width = 8, height = 4, cash = 100): SimState {
   return {
@@ -26,10 +26,10 @@ export function emptyState(width = 8, height = 4, cash = 100): SimState {
     grid: { width, height },
     machines: {},
     conveyors: {},
-    sources: {},
+    observables: {},
     sinks: {},
     packets: {},
-    mines: [],
+    sources: [],
     economy: { cash, research: 0, peakCash: cash, saleCount: 0, materialSaleCounts: {} },
     flags: { everPlacedFilter: false },
     evalOrder: [],
@@ -43,30 +43,30 @@ export function emptyState(width = 8, height = 4, cash = 100): SimState {
   };
 }
 
-function deriveYields(sequence: MaterialId[]): MineYield[] {
+function deriveYields(sequence: MaterialId[]): SourceYield[] {
   const weights = new Map<MaterialId, number>();
   for (const material of sequence) weights.set(material, (weights.get(material) ?? 0) + 1);
   return [...weights].map(([material, weight]) => ({ material, weight }));
 }
 
-const DEFAULT_FROM_YIELDS: MineYield[] = [{ material: 'carbon', weight: 1 }];
+const DEFAULT_FROM_YIELDS: SourceYield[] = [{ material: 'carbon', weight: 1 }];
 
-export function addSource(
+export function addObservable(
   state: SimState,
   pos: GridPos,
   opts?: {
-    kind?: SourceKind;
+    kind?: CreationKind;
     sequence?: MaterialId[];
-    yields?: MineYield[];
+    yields?: SourceYield[];
     outputCapacity?: number;
   },
-): SourceEntity {
+): ObservableEntity {
   const kind = opts?.kind ?? 'from';
   const sequence = opts?.sequence ?? [];
   const yields =
     opts?.yields ??
     (kind === 'from' ? (sequence.length > 0 ? deriveYields(sequence) : DEFAULT_FROM_YIELDS) : []);
-  const source: SourceEntity = {
+  const observable: ObservableEntity = {
     id: state.nextEntityId++,
     position: pos,
     kind,
@@ -77,8 +77,8 @@ export function addSource(
     ticksSinceLastSpawn: 0,
     output: createPort(opts?.outputCapacity ?? 1),
   };
-  state.sources[source.id] = source;
-  return source;
+  state.observables[observable.id] = observable;
+  return observable;
 }
 
 export function addSink(
@@ -147,7 +147,7 @@ export function addMachine(
       ...base,
       kind,
       config: config === null ? null : { count: (config as number) ?? 1 },
-      internal: { passed: 0, sourceWasSubscribed: false },
+      internal: { passed: 0, observableWasSubscribed: false },
     };
   }
   state.machines[machine.id] = machine;

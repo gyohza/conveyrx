@@ -9,13 +9,13 @@ import { MACHINE_DEFS } from '../content/machine-defs';
 import type { MaterialId } from '../content/materials';
 import { RECIPES } from '../content/recipes';
 import type { RecipeId } from '../content/recipes';
-import { SOURCE_KINDS } from '../content/source-kinds';
-import type { SourceKind } from '../content/source-kinds';
+import { CREATION_KINDS } from '../content/creation-kinds';
+import type { CreationKind } from '../content/creation-kinds';
 import { findBaseEntryConveyor, isBaseEntryPoint, isInBaseBuffer, isInsideBase } from './base';
 import type { MachineEntity, MachineKind } from './entities';
 import { computeEvalOrder } from './eval-order';
 import type { SimEvent } from './events';
-import { findEntityAt, findMine, inBounds } from './grid';
+import { findEntityAt, findSource, inBounds } from './grid';
 import { createPort } from './port';
 import { pickWeighted } from './random';
 import { feederDirection, machinePorts, poweredConveyors } from './routing';
@@ -28,7 +28,7 @@ import type { Direction, EntityId, GridPos, PacketId } from './types';
 export type BuildRequest =
   | { type: 'conveyor'; direction: Direction }
   | { type: 'machine'; kind: MachineKind }
-  | { type: 'source'; kind: SourceKind }
+  | { type: 'observable'; kind: CreationKind }
   | { type: 'subscriber' };
 
 export type PlaceResult =
@@ -38,14 +38,14 @@ export type PlaceResult =
       reason:
         | 'out-of-bounds'
         | 'occupied'
-        | 'not-a-mine'
+        | 'not-a-source'
         | 'insufficient-cash'
         | 'machine-port-taken'
         | 'inside-base'
         | 'base-buffer-restricted'
         | 'base-entry-taken'
         | 'requires-pipe'
-        | 'mine-reserved'
+        | 'source-reserved'
         | 'already-placed';
     };
 
@@ -58,13 +58,13 @@ export type ReconfigureResult =
   | { ok: true; costDelta: number }
   | { ok: false; reason: 'not-a-machine' | 'kind-mismatch' | 'insufficient-cash' };
 
-export type BuySourceSlotResult =
+export type BuyObservableSlotResult =
   | { ok: true; material: MaterialId; cost: number }
-  | { ok: false; reason: 'not-a-source' | 'kind-mismatch' | 'insufficient-cash' };
+  | { ok: false; reason: 'not-a-observable' | 'kind-mismatch' | 'insufficient-cash' };
 
-export type RemoveSourceSlotResult =
+export type RemoveObservableSlotResult =
   | { ok: true; refund: number }
-  | { ok: false; reason: 'not-a-source' | 'kind-mismatch' | 'nothing-to-remove' };
+  | { ok: false; reason: 'not-a-observable' | 'kind-mismatch' | 'nothing-to-remove' };
 
 export type EraseResult =
   { ok: true; refund: number; events: SimEvent[] } | { ok: false; reason: 'empty' | 'protected' };
@@ -94,7 +94,7 @@ function unconfiguredMachineCost(kind: MachineKind): number {
 
 export function buildCost(request: BuildRequest): number {
   if (request.type === 'conveyor') return CONVEYOR_COST;
-  if (request.type === 'source') return SOURCE_KINDS[request.kind].cost;
+  if (request.type === 'observable') return CREATION_KINDS[request.kind].cost;
   if (request.type === 'subscriber') return SUBSCRIBER_COST;
   return unconfiguredMachineCost(request.kind);
 }
@@ -136,38 +136,39 @@ export function reconfigureMachine(
   return { ok: true, costDelta };
 }
 
-/** On a mine with a byproduct, the slot's material is resolved by the mine's odds, not player choice. */
-export function buySourceSlot(
+/** On a source with a byproduct, the slot's material is resolved by the source's odds, not player choice. */
+export function buyObservableSlot(
   state: SimState,
   pos: GridPos,
   random: () => number = Math.random,
-): BuySourceSlotResult {
+): BuyObservableSlotResult {
   const target = findEntityAt(state, pos);
-  if (!target || target.kind !== 'source') return { ok: false, reason: 'not-a-source' };
-  const source = state.sources[target.id];
-  if (source.kind !== 'of') return { ok: false, reason: 'kind-mismatch' };
+  if (!target || target.kind !== 'observable') return { ok: false, reason: 'not-a-observable' };
+  const observable = state.observables[target.id];
+  if (observable.kind !== 'of') return { ok: false, reason: 'kind-mismatch' };
 
-  const cost = ofSlotCost(source.sequence.length);
+  const cost = ofSlotCost(observable.sequence.length);
   if (state.economy.cash < cost) return { ok: false, reason: 'insufficient-cash' };
 
-  const mine = findMine(state, pos)!;
-  const material = pickWeighted(mine.yields, random);
-  source.sequence.push(material);
-  source.slotCosts.push(cost);
+  const source = findSource(state, pos)!;
+  const material = pickWeighted(source.yields, random);
+  observable.sequence.push(material);
+  observable.slotCosts.push(cost);
   state.economy.cash -= cost;
   return { ok: true, material, cost };
 }
 
-/** Only the most recent slot is removable, and only before the source has emitted it. */
-export function removeSourceSlot(state: SimState, pos: GridPos): RemoveSourceSlotResult {
+/** Only the most recent slot is removable, and only before the observable has emitted it. */
+export function removeObservableSlot(state: SimState, pos: GridPos): RemoveObservableSlotResult {
   const target = findEntityAt(state, pos);
-  if (!target || target.kind !== 'source') return { ok: false, reason: 'not-a-source' };
-  const source = state.sources[target.id];
-  if (source.kind !== 'of') return { ok: false, reason: 'kind-mismatch' };
-  if (source.cursor >= source.sequence.length) return { ok: false, reason: 'nothing-to-remove' };
+  if (!target || target.kind !== 'observable') return { ok: false, reason: 'not-a-observable' };
+  const observable = state.observables[target.id];
+  if (observable.kind !== 'of') return { ok: false, reason: 'kind-mismatch' };
+  if (observable.cursor >= observable.sequence.length)
+    return { ok: false, reason: 'nothing-to-remove' };
 
-  const paid = source.slotCosts.pop()!;
-  source.sequence.pop();
+  const paid = observable.slotCosts.pop()!;
+  observable.sequence.pop();
   const refund = paid * SLOT_REFUND_RATE;
   state.economy.cash += refund;
   return { ok: true, refund };
@@ -181,7 +182,7 @@ function conveyorConflictsWithMachinePorts(
   for (const dir of DIRECTIONS) {
     const neighborPos = translate(pos, dir);
     const neighbor = findEntityAt(state, neighborPos);
-    if (!neighbor || (neighbor.kind !== 'machine' && neighbor.kind !== 'source')) continue;
+    if (!neighbor || (neighbor.kind !== 'machine' && neighbor.kind !== 'observable')) continue;
 
     const pointsAtMachine = dir === direction;
     const ports = machinePorts(state, neighborPos);
@@ -207,18 +208,18 @@ export function canPlace(state: SimState, request: BuildRequest, pos: GridPos): 
   const occupant = findEntityAt(state, pos);
   if (request.type === 'subscriber') {
     if (occupant) return { ok: false, reason: 'occupied' };
-    if (findMine(state, pos)) return { ok: false, reason: 'mine-reserved' };
+    if (findSource(state, pos)) return { ok: false, reason: 'source-reserved' };
     if (feederDirection(state, pos) === null) return { ok: false, reason: 'requires-pipe' };
   } else if (request.type === 'machine') {
     if (!occupant) return { ok: false, reason: 'requires-pipe' };
     if (occupant.kind !== 'conveyor') return { ok: false, reason: 'occupied' };
   } else if (occupant) {
     return { ok: false, reason: 'occupied' };
-  } else if (request.type === 'conveyor' && findMine(state, pos)) {
-    return { ok: false, reason: 'mine-reserved' };
+  } else if (request.type === 'conveyor' && findSource(state, pos)) {
+    return { ok: false, reason: 'source-reserved' };
   }
-  if (request.type === 'source' && !findMine(state, pos)) {
-    return { ok: false, reason: 'not-a-mine' };
+  if (request.type === 'observable' && !findSource(state, pos)) {
+    return { ok: false, reason: 'not-a-source' };
   }
   if (state.economy.cash < buildCost(request)) return { ok: false, reason: 'insufficient-cash' };
   if (
@@ -255,7 +256,7 @@ function createMachineEntity(
     ...base,
     kind,
     config: null,
-    internal: { passed: 0, sourceWasSubscribed: false },
+    internal: { passed: 0, observableWasSubscribed: false },
   };
 }
 
@@ -280,15 +281,15 @@ export function place(state: SimState, request: BuildRequest, pos: GridPos): Pla
   const id = state.nextEntityId++;
   if (request.type === 'conveyor') {
     state.conveyors[id] = { id, position: pos, direction: request.direction, slot: null };
-  } else if (request.type === 'source') {
-    const mine = findMine(state, pos)!;
-    state.sources[id] = {
+  } else if (request.type === 'observable') {
+    const source = findSource(state, pos)!;
+    state.observables[id] = {
       id,
       position: pos,
       kind: request.kind,
       sequence: [],
       slotCosts: [],
-      yields: request.kind === 'from' ? mine.yields.map((y) => ({ ...y })) : [],
+      yields: request.kind === 'from' ? source.yields.map((y) => ({ ...y })) : [],
       cursor: 0,
       ticksSinceLastSpawn: 0,
       output: createPort(1),
@@ -315,7 +316,7 @@ function conveyorConflictsAfterRedirect(state: SimState, pos: GridPos): boolean 
   for (const dir of DIRECTIONS) {
     const neighborPos = translate(pos, dir);
     const neighbor = findEntityAt(state, neighborPos);
-    if (!neighbor || (neighbor.kind !== 'machine' && neighbor.kind !== 'source')) continue;
+    if (!neighbor || (neighbor.kind !== 'machine' && neighbor.kind !== 'observable')) continue;
     if (entityPortConflict(state, neighborPos)) return true;
   }
   return false;
@@ -360,11 +361,11 @@ function deleteEntity(state: SimState, pos: GridPos): EraseResult {
     if (conveyor.slot !== null) despawn(conveyor.slot);
     delete state.conveyors[target.id];
     refund = CONVEYOR_COST;
-  } else if (target.kind === 'source') {
-    const source = state.sources[target.id];
-    source.output.queue.forEach(despawn);
-    delete state.sources[target.id];
-    refund = SOURCE_KINDS[source.kind].cost;
+  } else if (target.kind === 'observable') {
+    const observable = state.observables[target.id];
+    observable.output.queue.forEach(despawn);
+    delete state.observables[target.id];
+    refund = CREATION_KINDS[observable.kind].cost;
   } else {
     const machine = state.machines[target.id];
     [...machine.inputs, ...machine.outputs].forEach((port) => port.queue.forEach(despawn));

@@ -3,7 +3,7 @@ import { stepConveyor } from './conveyor';
 import type { SimEvent } from './events';
 import { stepMachine } from './machine';
 import { stepSink } from './sink';
-import { stepSource } from './source';
+import { stepObservable } from './observable';
 import type { SimState } from './state';
 
 export function tick(
@@ -23,8 +23,8 @@ export function tick(
       case 'machine':
         events.push(...stepMachine(state, state.machines[step.id]));
         break;
-      case 'source':
-        events.push(...stepSource(state, state.sources[step.id], random));
+      case 'observable':
+        events.push(...stepObservable(state, state.observables[step.id], random));
         break;
     }
   }

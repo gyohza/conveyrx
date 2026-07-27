@@ -1,6 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { SLOT_REFUND_RATE, ofSlotCost } from '@sim/content/economy';
-import type { SourceEntity } from '@sim/core/entities';
+import type { ObservableEntity } from '@sim/core/entities';
 import { findEntityAt } from '@sim/core/grid';
 import type { GridPos } from '@sim/core/types';
 import { BuildToolService } from '@app/core/services/build-tool.service';
@@ -11,12 +11,12 @@ import { MaterialIconComponent } from '@app/shared/material-icon.component';
 
 interface PickerTarget {
   pos: GridPos;
-  source: SourceEntity;
+  observable: ObservableEntity;
   nextCost: number;
 }
 
 @Component({
-  selector: 'app-source-arg-picker',
+  selector: 'app-observable-arg-picker',
   imports: [MaterialIconComponent],
   template: `
     @if (target(); as t) {
@@ -33,10 +33,10 @@ interface PickerTarget {
         [style.top.px]="placement().top"
         [style.left.px]="placement().left"
       >
-        @for (material of t.source.sequence; track $index) {
+        @for (material of t.observable.sequence; track $index) {
           <span class="relative">
             <app-material-icon [material]="material" [size]="28" />
-            @if ($index === t.source.sequence.length - 1) {
+            @if ($index === t.observable.sequence.length - 1) {
               <button
                 type="button"
                 class="absolute -top-1.5 -right-1.5 flex size-3.5 cursor-pointer items-center justify-center rounded-full bg-red-950 text-red-300 hover:bg-red-900"
@@ -72,7 +72,7 @@ interface PickerTarget {
     '(document:keydown.escape)': 'close()',
   },
 })
-export class SourceArgPickerComponent {
+export class ObservableArgPickerComponent {
   private readonly tools = inject(BuildToolService);
   private readonly engine = inject(SimEngineService);
   private readonly viewport = inject(GameViewportService);
@@ -84,10 +84,10 @@ export class SourceArgPickerComponent {
     const pos = this.tools.selectedCell();
     if (!pos) return null;
     const entity = findEntityAt(this.engine.state(), pos);
-    if (!entity || entity.kind !== 'source') return null;
-    const source = this.engine.state().sources[entity.id];
-    if (source.kind !== 'of') return null;
-    return { pos, source, nextCost: ofSlotCost(source.sequence.length) };
+    if (!entity || entity.kind !== 'observable') return null;
+    const observable = this.engine.state().observables[entity.id];
+    if (observable.kind !== 'of') return null;
+    return { pos, observable, nextCost: ofSlotCost(observable.sequence.length) };
   });
 
   protected readonly canAfford = computed(() => {
@@ -96,7 +96,7 @@ export class SourceArgPickerComponent {
   });
 
   /**
-   * To the cell's right, not below it — the "configure-source" coach-mark anchors its own bubble
+   * To the cell's right, not below it — the "configure-observable" coach-mark anchors its own bubble
    * below this same cell, and a shared offset would stack the two on top of each other.
    */
   protected readonly placement = computed(() => {
@@ -111,12 +111,12 @@ export class SourceArgPickerComponent {
 
   protected buyNextSlot(): void {
     const t = this.target();
-    if (t) this.engine.buySourceSlot(t.pos);
+    if (t) this.engine.buyObservableSlot(t.pos);
   }
 
   protected removeSlot(): void {
     const t = this.target();
-    if (t) this.engine.removeSourceSlot(t.pos);
+    if (t) this.engine.removeObservableSlot(t.pos);
   }
 
   protected close(): void {

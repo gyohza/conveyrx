@@ -4,7 +4,7 @@ import { SimEngineService } from './sim-engine.service';
 import { SAVE_KEY } from './game-save';
 import { CONVEYOR_COST, SLOT_REFUND_RATE, START_CASH, ofSlotCost } from '@sim/content/economy';
 import { RECIPES } from '@sim/content/recipes';
-import { STAGE1_MINES } from '@sim/content/stage1-layout';
+import { STAGE1_SOURCES } from '@sim/content/stage1-layout';
 import type { GridPos } from '@sim/core/types';
 
 const CONVEYOR_EAST = { type: 'conveyor', direction: 'east' } as const;
@@ -48,7 +48,7 @@ describe('SimEngineService', () => {
     const emitted: unknown[] = [];
     engine.events.subscribe((events) => emitted.push(events));
 
-    engine.tick(); // stage 1's source has a long spawn interval, so tick 1 is silent
+    engine.tick(); // stage 1's observable has a long spawn interval, so tick 1 is silent
 
     expect(emitted).toEqual([]);
   });
@@ -101,7 +101,7 @@ describe('SimEngineService', () => {
     it('treats an entity on the active subscribed path as not erasable', () => {
       const engine = TestBed.inject(SimEngineService);
       engine.state().economy.cash = 1000;
-      engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+      engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
       engine.place(CONVEYOR_EAST, { x: 2, y: 2 });
       engine.place(CONVEYOR_EAST, { x: 3, y: 2 });
       placeSubscriberAt(engine, { x: 5, y: 2 });
@@ -191,15 +191,15 @@ describe('SimEngineService', () => {
     it('announces a subscription-changed notification when placing an operator auto-unsubscribes an active stream', () => {
       const engine = TestBed.inject(SimEngineService);
       engine.state().economy.cash = 1000;
-      const minePos = STAGE1_MINES[0].position;
-      engine.place({ type: 'source', kind: 'from' }, minePos);
-      // Directly east of the mine, so the source's output feeds it — a genuinely powered pipe.
-      engine.place(CONVEYOR_EAST, { x: minePos.x + 1, y: minePos.y });
+      const sourcePos = STAGE1_SOURCES[0].position;
+      engine.place({ type: 'observable', kind: 'from' }, sourcePos);
+      // Directly east of the source, so the observable's output feeds it — a genuinely powered pipe.
+      engine.place(CONVEYOR_EAST, { x: sourcePos.x + 1, y: sourcePos.y });
       engine.toggleSubscribe(); // subscribe
       const subscriptionChanges: unknown[] = [];
-      engine.sourceSubscriptionChanged.subscribe((change) => subscriptionChanges.push(change));
+      engine.subscriptionChanged.subscribe((change) => subscriptionChanges.push(change));
 
-      const result = engine.place(MAP, { x: minePos.x + 1, y: minePos.y });
+      const result = engine.place(MAP, { x: sourcePos.x + 1, y: sourcePos.y });
 
       expect(result.ok).toBe(true);
       expect(engine.state().subscribed).toBe(false);
@@ -211,7 +211,7 @@ describe('SimEngineService', () => {
       engine.state().economy.cash = 100;
       engine.place(CONVEYOR_EAST, { x: 3, y: 1 });
       const subscriptionChanges: unknown[] = [];
-      engine.sourceSubscriptionChanged.subscribe((change) => subscriptionChanges.push(change));
+      engine.subscriptionChanged.subscribe((change) => subscriptionChanges.push(change));
 
       engine.place(MAP, { x: 3, y: 1 });
 
@@ -254,21 +254,21 @@ describe('SimEngineService', () => {
     });
   });
 
-  describe('buySourceSlot / removeSourceSlot', () => {
+  describe('buyObservableSlot / removeObservableSlot', () => {
     it('buys the first slot at its listed price and announces a layout change', () => {
       const engine = TestBed.inject(SimEngineService);
-      const minePos = STAGE1_MINES[0].position; // Sand Dune — pure
-      engine.place({ type: 'source', kind: 'of' }, minePos);
+      const sourcePos = STAGE1_SOURCES[0].position; // Sand Dune — pure
+      engine.place({ type: 'observable', kind: 'of' }, sourcePos);
       const cashAfterPlacing = engine.state().economy.cash;
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      const result = engine.buySourceSlot(minePos);
+      const result = engine.buyObservableSlot(sourcePos);
 
       expect(result).toEqual({ ok: true, material: 'sand', cost: ofSlotCost(0) });
       expect(engine.state().economy.cash).toBe(cashAfterPlacing - ofSlotCost(0));
-      const source = Object.values(engine.state().sources)[0];
-      expect(source.sequence).toEqual(['sand']);
+      const observable = Object.values(engine.state().observables)[0];
+      expect(observable.sequence).toEqual(['sand']);
       expect(layoutSpy).toHaveBeenCalledTimes(1);
     });
 
@@ -277,22 +277,22 @@ describe('SimEngineService', () => {
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      const result = engine.buySourceSlot({ x: 0, y: 0 });
+      const result = engine.buyObservableSlot({ x: 0, y: 0 });
 
-      expect(result).toEqual({ ok: false, reason: 'not-a-source' });
+      expect(result).toEqual({ ok: false, reason: 'not-a-observable' });
       expect(layoutSpy).not.toHaveBeenCalled();
     });
 
     it('removes the most recent slot, refunding 70% of its price, and announces a layout change', () => {
       const engine = TestBed.inject(SimEngineService);
-      const minePos = STAGE1_MINES[0].position;
-      engine.place({ type: 'source', kind: 'of' }, minePos);
-      engine.buySourceSlot(minePos);
+      const sourcePos = STAGE1_SOURCES[0].position;
+      engine.place({ type: 'observable', kind: 'of' }, sourcePos);
+      engine.buyObservableSlot(sourcePos);
       const cashBeforeRefund = engine.state().economy.cash;
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      const result = engine.removeSourceSlot(minePos);
+      const result = engine.removeObservableSlot(sourcePos);
 
       expect(result).toEqual({ ok: true, refund: ofSlotCost(0) * SLOT_REFUND_RATE });
       expect(engine.state().economy.cash).toBeCloseTo(
@@ -307,9 +307,9 @@ describe('SimEngineService', () => {
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      const result = engine.removeSourceSlot({ x: 0, y: 0 });
+      const result = engine.removeObservableSlot({ x: 0, y: 0 });
 
-      expect(result).toEqual({ ok: false, reason: 'not-a-source' });
+      expect(result).toEqual({ ok: false, reason: 'not-a-observable' });
       expect(layoutSpy).not.toHaveBeenCalled();
     });
   });
@@ -584,7 +584,7 @@ describe('SimEngineService', () => {
     it('undoing a subscribe toggle restores the previous subscription state', () => {
       const engine = TestBed.inject(SimEngineService);
       engine.state().economy.cash = 1000;
-      engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+      engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
 
       engine.toggleSubscribe();
       expect(engine.state().subscribed).toBe(true);
@@ -597,7 +597,7 @@ describe('SimEngineService', () => {
     it('discards every in-flight packet and announces its despawn when unsubscribing', () => {
       const engine = TestBed.inject(SimEngineService);
       engine.state().economy.cash = 1000;
-      engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+      engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
       engine.place(CONVEYOR_EAST, { x: 3, y: 1 });
       const conveyor = Object.values(engine.state().conveyors).find(
         (c) => c.position.x === 3 && c.position.y === 1,

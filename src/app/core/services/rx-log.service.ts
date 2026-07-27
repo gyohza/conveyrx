@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
-  declareAllSources,
-  sourceVarName,
+  declareAllObservables,
+  observableVarName,
   subVarName,
   subscribeStatement,
   unsubscribeStatement,
@@ -25,31 +25,31 @@ export class RxLogService {
   constructor() {
     this.reset();
     this.engine.layoutChanged.subscribe(() => this.reset());
-    this.engine.sourceSubscriptionChanged.subscribe(({ subscribed }) => this.logToggle(subscribed));
+    this.engine.subscriptionChanged.subscribe(({ subscribed }) => this.logToggle(subscribed));
   }
 
   private reset(): void {
-    this.declarationsSignal.set(declareAllSources(this.engine.state()));
+    this.declarationsSignal.set(declareAllObservables(this.engine.state()));
     this.activitySignal.set([]);
     this.everSubscribed.clear();
   }
 
-  /** One shared `.subscribe()`/`.unsubscribe()` call fans out to every source currently on the board. */
+  /** One shared `.subscribe()`/`.unsubscribe()` call fans out to every observable currently on the board. */
   private logToggle(subscribed: boolean): void {
     const state = this.engine.state();
-    const lines = Object.values(state.sources).map((source) => {
+    const lines = Object.values(state.observables).map((observable) => {
       if (subscribed) {
         const line = subscribeStatement(
           state,
-          source,
-          sourceVarName(state, source),
-          subVarName(state, source),
-          !this.everSubscribed.has(source.id),
+          observable,
+          observableVarName(state, observable),
+          subVarName(state, observable),
+          !this.everSubscribed.has(observable.id),
         );
-        this.everSubscribed.add(source.id);
+        this.everSubscribed.add(observable.id);
         return line;
       }
-      return unsubscribeStatement(subVarName(state, source));
+      return unsubscribeStatement(subVarName(state, observable));
     });
 
     this.activitySignal.update((prev) => [...prev, ...lines]);

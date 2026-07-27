@@ -2,7 +2,7 @@ import { Injectable, computed, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import { tick as tickSim } from '@sim/core/tick';
 import {
-  buySourceSlot,
+  buyObservableSlot,
   canPlace,
   clearAll,
   erase,
@@ -10,16 +10,16 @@ import {
   reconfigureMachine,
   redirectConveyor,
   removeBase,
-  removeSourceSlot,
+  removeObservableSlot,
 } from '@sim/core/editing';
 import type {
   BuildRequest,
-  BuySourceSlotResult,
+  BuyObservableSlotResult,
   ConfigUpdate,
   EraseResult,
   PlaceResult,
   ReconfigureResult,
-  RemoveSourceSlotResult,
+  RemoveObservableSlotResult,
 } from '@sim/core/editing';
 import { findEntityAt } from '@sim/core/grid';
 import type { SimEvent } from '@sim/core/events';
@@ -45,7 +45,7 @@ import { activeEntityIds } from '@sim/core/routing';
 import { createStage1State } from '@sim/content/stage1-layout';
 import { loadGame, saveGame } from './game-save';
 
-export interface SourceSubscriptionChange {
+export interface SubscriptionChange {
   subscribed: boolean;
 }
 
@@ -58,7 +58,7 @@ export class SimEngineService {
   readonly state = this.stateSignal.asReadonly();
   readonly events = new Subject<SimEvent[]>();
   readonly layoutChanged = new Subject<void>();
-  readonly sourceSubscriptionChanged = new Subject<SourceSubscriptionChange>();
+  readonly subscriptionChanged = new Subject<SubscriptionChange>();
   readonly historyRestored = new Subject<void>();
 
   private readonly undoStack = signal<SimState[]>([]);
@@ -94,18 +94,18 @@ export class SimEngineService {
     );
   }
 
-  buySourceSlot(pos: GridPos): BuySourceSlotResult {
+  buyObservableSlot(pos: GridPos): BuyObservableSlotResult {
     return this.mutate(
-      (state) => buySourceSlot(state, pos),
-      (result): result is Extract<BuySourceSlotResult, { ok: true }> => result.ok,
+      (state) => buyObservableSlot(state, pos),
+      (result): result is Extract<BuyObservableSlotResult, { ok: true }> => result.ok,
       () => this.layoutChanged.next(),
     );
   }
 
-  removeSourceSlot(pos: GridPos): RemoveSourceSlotResult {
+  removeObservableSlot(pos: GridPos): RemoveObservableSlotResult {
     return this.mutate(
-      (state) => removeSourceSlot(state, pos),
-      (result): result is Extract<RemoveSourceSlotResult, { ok: true }> => result.ok,
+      (state) => removeObservableSlot(state, pos),
+      (result): result is Extract<RemoveObservableSlotResult, { ok: true }> => result.ok,
       () => this.layoutChanged.next(),
     );
   }
@@ -190,7 +190,7 @@ export class SimEngineService {
       (events): events is SimEvent[] => Array.isArray(events),
       (events, state) => {
         if (events.length > 0) this.events.next(events);
-        this.sourceSubscriptionChanged.next({ subscribed: state.subscribed });
+        this.subscriptionChanged.next({ subscribed: state.subscribed });
       },
     );
   }
@@ -198,7 +198,7 @@ export class SimEngineService {
   /** Placing an operator on a live pipe implicitly unsubscribes as a side effect — only announce it when that actually happened. */
   private notifySubscriptionChange(wasSubscribed: boolean, state: SimState): void {
     if (state.subscribed !== wasSubscribed) {
-      this.sourceSubscriptionChanged.next({ subscribed: state.subscribed });
+      this.subscriptionChanged.next({ subscribed: state.subscribed });
     }
   }
 

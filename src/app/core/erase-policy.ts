@@ -8,7 +8,7 @@ export interface EraseGuardEngine {
 }
 
 export interface EraseGuardOnboarding {
-  canEraseSource(): boolean;
+  canEraseObservable(): boolean;
 }
 
 /** The one authoritative "can this cell be erased right now" check, shared by every erase entry point. */
@@ -19,5 +19,5 @@ export function canEraseCell(
 ): boolean {
   if (!engine.canErase(pos)) return false;
   const kind = findEntityAt(engine.state(), pos)?.kind;
-  return kind !== 'source' || onboarding.canEraseSource();
+  return kind !== 'observable' || onboarding.canEraseObservable();
 }

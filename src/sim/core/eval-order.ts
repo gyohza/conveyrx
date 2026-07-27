@@ -7,8 +7,8 @@ import type { Direction, GridPos } from './types';
 
 function outputHeading(state: SimState, ref: EntityRef): { pos: GridPos; dir: Direction } | null {
   switch (ref.kind) {
-    case 'source': {
-      const e = state.sources[ref.id];
+    case 'observable': {
+      const e = state.observables[ref.id];
       const { outSide } = machinePorts(state, e.position);
       return outSide ? { pos: e.position, dir: outSide } : null;
     }
@@ -30,7 +30,7 @@ function downstreamOf(state: SimState, ref: EntityRef): EntityRef | undefined {
   const heading = outputHeading(state, ref);
   if (!heading) return undefined;
   const target = findEntityAt(state, translate(heading.pos, heading.dir));
-  return target && target.kind !== 'source' ? target : undefined;
+  return target && target.kind !== 'observable' ? target : undefined;
 }
 
 function allRefs(state: SimState): EntityRef[] {
@@ -39,7 +39,7 @@ function allRefs(state: SimState): EntityRef[] {
     ...Object.values(state.sinks).map((e): EntityRef => ({ kind: 'sink', id: e.id })),
     ...Object.values(state.machines).map((e): EntityRef => ({ kind: 'machine', id: e.id })),
     ...Object.values(state.conveyors).map((e): EntityRef => ({ kind: 'conveyor', id: e.id })),
-    ...Object.values(state.sources).map((e): EntityRef => ({ kind: 'source', id: e.id })),
+    ...Object.values(state.observables).map((e): EntityRef => ({ kind: 'observable', id: e.id })),
   ].sort(byId);
 }
 

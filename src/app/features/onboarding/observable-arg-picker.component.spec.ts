@@ -1,37 +1,40 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { SourceArgPickerComponent } from './source-arg-picker.component';
+import { ObservableArgPickerComponent } from './observable-arg-picker.component';
 import { BuildToolService } from '@app/core/services/build-tool.service';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { OnboardingService } from '@app/core/services/onboarding.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { skipMilestonesBefore } from '@app/testing/onboarding';
-import { STAGE1_MINES } from '@sim/content/stage1-layout';
+import { STAGE1_SOURCES } from '@sim/content/stage1-layout';
 import { ofSlotCost } from '@sim/content/economy';
 import type { PixiGameApp } from '@render/pixi-app';
 
-const PURE_MINE_POS = STAGE1_MINES[0].position;
+const PURE_MINE_POS = STAGE1_SOURCES[0].position;
 
-function placeOfSource(engine: SimEngineService, pos = PURE_MINE_POS): { x: number; y: number } {
+function placeOfObservable(
+  engine: SimEngineService,
+  pos = PURE_MINE_POS,
+): { x: number; y: number } {
   engine.state().economy.cash = 500;
-  engine.place({ type: 'source', kind: 'of' }, pos);
+  engine.place({ type: 'observable', kind: 'of' }, pos);
   return pos;
 }
 
-describe('SourceArgPickerComponent', () => {
+describe('ObservableArgPickerComponent', () => {
   beforeEach(() => {
     localStorage.clear();
     TestBed.inject(OnboardingService).dismiss('welcome');
   });
 
-  it('renders nothing while no source is selected', () => {
-    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+  it('renders nothing while no observable is selected', () => {
+    const fixture = TestBed.createComponent(ObservableArgPickerComponent);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[role="group"]')).toBeNull();
   });
 
-  it('renders nothing when the selected cell is a machine, not a source', () => {
+  it('renders nothing when the selected cell is a machine, not an observable', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
     engine.state().economy.cash = 500;
@@ -39,18 +42,18 @@ describe('SourceArgPickerComponent', () => {
     engine.place({ type: 'conveyor', direction: 'east' }, pos);
     engine.place({ type: 'machine', kind: 'map' }, pos);
     tools.selectCell(pos);
-    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    const fixture = TestBed.createComponent(ObservableArgPickerComponent);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[role="group"]')).toBeNull();
   });
 
-  it('renders no filled slots and the first slot price on a freshly-placed of source', () => {
+  it('renders no filled slots and the first slot price on a freshly-placed of observable', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
-    const pos = placeOfSource(engine);
+    const pos = placeOfObservable(engine);
     tools.selectCell(pos);
-    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    const fixture = TestBed.createComponent(ObservableArgPickerComponent);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelectorAll('[role="group"] > span')).toHaveLength(0);
@@ -63,9 +66,9 @@ describe('SourceArgPickerComponent', () => {
   it('renders a full-screen backdrop behind the panel while open', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
-    const pos = placeOfSource(engine);
+    const pos = placeOfObservable(engine);
     tools.selectCell(pos);
-    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    const fixture = TestBed.createComponent(ObservableArgPickerComponent);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('button.fixed.inset-0')).toBeTruthy();
@@ -74,10 +77,10 @@ describe('SourceArgPickerComponent', () => {
   it('clicking the backdrop closes the picker without touching the bought args', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
-    const pos = placeOfSource(engine);
-    engine.buySourceSlot(pos);
+    const pos = placeOfObservable(engine);
+    engine.buyObservableSlot(pos);
     tools.selectCell(pos);
-    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    const fixture = TestBed.createComponent(ObservableArgPickerComponent);
     fixture.detectChanges();
 
     const backdrop: HTMLButtonElement = fixture.nativeElement.querySelector('button.fixed.inset-0');
@@ -86,15 +89,15 @@ describe('SourceArgPickerComponent', () => {
 
     expect(tools.selectedCell()).toBeNull();
     expect(fixture.nativeElement.querySelector('[role="group"]')).toBeNull();
-    expect(Object.values(engine.state().sources)[0].sequence).toEqual(['sand']);
+    expect(Object.values(engine.state().observables)[0].sequence).toEqual(['sand']);
   });
 
   it('pressing Escape closes the picker', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
-    const pos = placeOfSource(engine);
+    const pos = placeOfObservable(engine);
     tools.selectCell(pos);
-    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    const fixture = TestBed.createComponent(ObservableArgPickerComponent);
     fixture.detectChanges();
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -106,9 +109,9 @@ describe('SourceArgPickerComponent', () => {
   it('buying a slot immediately charges the listed price and appends the resolved material', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
-    const pos = placeOfSource(engine);
+    const pos = placeOfObservable(engine);
     tools.selectCell(pos);
-    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    const fixture = TestBed.createComponent(ObservableArgPickerComponent);
     fixture.detectChanges();
     const cashBefore = engine.state().economy.cash;
 
@@ -118,8 +121,8 @@ describe('SourceArgPickerComponent', () => {
     buyButton.click();
     fixture.detectChanges();
 
-    const source = Object.values(engine.state().sources)[0];
-    expect(source.sequence).toEqual(['sand']);
+    const observable = Object.values(engine.state().observables)[0];
+    expect(observable.sequence).toEqual(['sand']);
     expect(engine.state().economy.cash).toBe(cashBefore - ofSlotCost(0));
     expect(fixture.nativeElement.querySelectorAll('[role="group"] > span')).toHaveLength(1);
     expect(buyButton.textContent).toContain(`Ƶ${ofSlotCost(1)}`);
@@ -128,10 +131,10 @@ describe('SourceArgPickerComponent', () => {
   it('disables the buy button once the next slot is unaffordable', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
-    const pos = placeOfSource(engine);
+    const pos = placeOfObservable(engine);
     engine.state().economy.cash = ofSlotCost(0) - 1;
     tools.selectCell(pos);
-    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    const fixture = TestBed.createComponent(ObservableArgPickerComponent);
     fixture.detectChanges();
 
     const buyButton = fixture.nativeElement.querySelector(
@@ -143,11 +146,11 @@ describe('SourceArgPickerComponent', () => {
   it('only ever shows a remove affordance on the most recently bought slot', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
-    const pos = placeOfSource(engine);
-    engine.buySourceSlot(pos);
-    engine.buySourceSlot(pos);
+    const pos = placeOfObservable(engine);
+    engine.buyObservableSlot(pos);
+    engine.buyObservableSlot(pos);
     tools.selectCell(pos);
-    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    const fixture = TestBed.createComponent(ObservableArgPickerComponent);
     fixture.detectChanges();
 
     const removeButtons = fixture.nativeElement.querySelectorAll(
@@ -162,11 +165,11 @@ describe('SourceArgPickerComponent', () => {
   it('removing the last slot refunds 70% of what it cost and shrinks the sequence', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
-    const pos = placeOfSource(engine);
-    engine.buySourceSlot(pos);
-    engine.buySourceSlot(pos);
+    const pos = placeOfObservable(engine);
+    engine.buyObservableSlot(pos);
+    engine.buyObservableSlot(pos);
     tools.selectCell(pos);
-    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    const fixture = TestBed.createComponent(ObservableArgPickerComponent);
     fixture.detectChanges();
     const cashBefore = engine.state().economy.cash;
 
@@ -176,8 +179,8 @@ describe('SourceArgPickerComponent', () => {
     removeButton.click();
     fixture.detectChanges();
 
-    const source = Object.values(engine.state().sources)[0];
-    expect(source.sequence).toEqual(['sand']);
+    const observable = Object.values(engine.state().observables)[0];
+    expect(observable.sequence).toEqual(['sand']);
     expect(engine.state().economy.cash).toBeCloseTo(cashBefore + ofSlotCost(1) * 0.7, 10);
   });
 
@@ -186,12 +189,12 @@ describe('SourceArgPickerComponent', () => {
     const tools = TestBed.inject(BuildToolService);
     const onboarding = TestBed.inject(OnboardingService);
     skipMilestonesBefore(onboarding, 'operator-hallmark');
-    const pos = placeOfSource(engine);
+    const pos = placeOfObservable(engine);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 5, y: 4 });
     engine.place({ type: 'machine', kind: 'map' }, { x: 5, y: 4 });
     tools.selectCell(pos);
     expect(onboarding.active()?.id).toBe('operator-hallmark');
-    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    const fixture = TestBed.createComponent(ObservableArgPickerComponent);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[role="group"]')).toBeNull();
@@ -202,15 +205,15 @@ describe('SourceArgPickerComponent', () => {
     expect(fixture.nativeElement.querySelector('[role="group"]')).not.toBeNull();
   });
 
-  it('positions itself just to the right of the source cell, once the viewport is ready', () => {
+  it('positions itself just to the right of the observable cell, once the viewport is ready', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
     const viewport = TestBed.inject(GameViewportService);
-    const pos = placeOfSource(engine);
+    const pos = placeOfObservable(engine);
     const rect = new DOMRect(100, 200, 40, 40);
     viewport.register({ gridCellRect: () => rect } as unknown as PixiGameApp);
     tools.selectCell(pos);
-    const fixture = TestBed.createComponent(SourceArgPickerComponent);
+    const fixture = TestBed.createComponent(ObservableArgPickerComponent);
     fixture.detectChanges();
 
     const panel: HTMLElement = fixture.nativeElement.querySelector('[role="group"]');

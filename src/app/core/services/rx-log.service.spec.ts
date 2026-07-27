@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { RxLogService } from './rx-log.service';
 import { SimEngineService } from './sim-engine.service';
-import { STAGE1_MINES } from '@sim/content/stage1-layout';
+import { STAGE1_SOURCES } from '@sim/content/stage1-layout';
 import { createPort } from '@sim/core/port';
 
 describe('RxLogService', () => {
@@ -10,39 +10,39 @@ describe('RxLogService', () => {
     localStorage.clear();
   });
 
-  it('invites building a source when the board is empty', () => {
+  it('invites building an observable when the board is empty', () => {
     const log = TestBed.inject(RxLogService);
 
     expect(log.code()).toContain('of');
   });
 
-  it('shows the fresh declaration for a placed source, with no activity yet', () => {
+  it('shows the fresh declaration for a placed observable, with no activity yet', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 1000;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     const log = TestBed.inject(RxLogService);
 
     expect(log.code()).toContain('const sand$ = from(');
     expect(log.code()).not.toContain('.subscribe(');
   });
 
-  it("declares an 'of' source with the of() operator, not from()", () => {
+  it("declares an 'of' observable with the of() operator, not from()", () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 1000;
-    const pos = STAGE1_MINES[0].position;
-    engine.place({ type: 'source', kind: 'of' }, pos);
-    engine.buySourceSlot(pos);
-    engine.buySourceSlot(pos);
+    const pos = STAGE1_SOURCES[0].position;
+    engine.place({ type: 'observable', kind: 'of' }, pos);
+    engine.buyObservableSlot(pos);
+    engine.buyObservableSlot(pos);
     const log = TestBed.inject(RxLogService);
 
     expect(log.code()).toContain('const sand$ = of(');
     expect(log.code()).not.toContain('from(');
   });
 
-  it('appends a `let sub = ...subscribe(...)` line the first time a source is switched on', () => {
+  it('appends a `let sub = ...subscribe(...)` line the first time an observable is switched on', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 1000;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     const log = TestBed.inject(RxLogService);
 
     engine.toggleSubscribe();
@@ -50,10 +50,10 @@ describe('RxLogService', () => {
     expect(log.code()).toContain('let sub = sand$.subscribe(');
   });
 
-  it('appends an unsubscribe() line when the source is switched back off', () => {
+  it('appends an unsubscribe() line when the observable is switched back off', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 1000;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     const log = TestBed.inject(RxLogService);
 
     engine.toggleSubscribe(); // on
@@ -62,15 +62,15 @@ describe('RxLogService', () => {
     expect(log.code()).toContain('sub.unsubscribe();');
   });
 
-  it('fans one shared subscribe/unsubscribe out to every source on the board', () => {
+  it('fans one shared subscribe/unsubscribe out to every observable on the board', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 1000;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     const log = TestBed.inject(RxLogService);
 
     const state = engine.state();
     const secondId = state.nextEntityId++;
-    state.sources[secondId] = {
+    state.observables[secondId] = {
       id: secondId,
       position: { x: 5, y: 5 },
       kind: 'from',
@@ -100,7 +100,7 @@ describe('RxLogService', () => {
   it('reassigns without `let` on a second subscription, keeping the first line intact too', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 1000;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     const log = TestBed.inject(RxLogService);
 
     engine.toggleSubscribe(); // on (let)
@@ -115,7 +115,7 @@ describe('RxLogService', () => {
   it('clears the activity log — but keeps the fresh declaration — once the layout changes', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 1000;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     const log = TestBed.inject(RxLogService);
     engine.toggleSubscribe();
     expect(log.code()).toContain('.subscribe(');
@@ -126,18 +126,18 @@ describe('RxLogService', () => {
     expect(log.code()).toContain('const sand$ = from(');
   });
 
-  it('resets the first-subscribe `let` behavior for a source built again after a layout change', () => {
+  it('resets the first-subscribe `let` behavior for an observable built again after a layout change', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 1000;
-    const minePos = STAGE1_MINES[0].position;
-    engine.place({ type: 'source', kind: 'from' }, minePos);
+    const sourcePos = STAGE1_SOURCES[0].position;
+    engine.place({ type: 'observable', kind: 'from' }, sourcePos);
     const log = TestBed.inject(RxLogService);
     engine.toggleSubscribe(); // on
-    engine.toggleSubscribe(); // off, before tearing the source down
+    engine.toggleSubscribe(); // off, before tearing the observable down
 
-    engine.erase(minePos);
-    engine.place({ type: 'source', kind: 'from' }, minePos);
-    engine.toggleSubscribe(); // on again, for the newly built source
+    engine.erase(sourcePos);
+    engine.place({ type: 'observable', kind: 'from' }, sourcePos);
+    engine.toggleSubscribe(); // on again, for the newly built observable
 
     expect(log.code()).toContain('let sub = sand$.subscribe(');
   });

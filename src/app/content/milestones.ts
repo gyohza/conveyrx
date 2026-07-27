@@ -1,8 +1,8 @@
 import { findBaseEntryConveyor } from '@sim/core/base';
 import { isGateSatisfied } from '@sim/core/gate-condition';
 import { findEntityAt } from '@sim/core/grid';
-import { isSourceConnectedToBase, machinePorts } from '@sim/core/routing';
-import { sourceCap } from '@sim/core/source';
+import { isObservableConnectedToBase, machinePorts } from '@sim/core/routing';
+import { observableCap } from '@sim/core/observable';
 import type { SimState } from '@sim/core/state';
 import { danglingConveyorTarget } from '@sim/core/subscriber';
 import type { GridPos, GridRect } from '@sim/core/types';
@@ -43,7 +43,7 @@ export interface MilestoneDef {
    * Only set this when `autoCompleteWhen` depends on ephemeral, non-persisted state (e.g. the
    * currently selected tool) that resets on reload — it lets `isMilestoneComplete` treat the step
    * as done once a *later* step in its group is already satisfied, since that later step could only
-   * have been reached by passing through this one. Steps gated on saved game state (a source
+   * have been reached by passing through this one. Steps gated on saved game state (an observable
    * exists, a pipe connects, a subscription is on) must NOT set this: their own condition being
    * false always means genuinely not done, even if some later, unrelated condition is already true
    * (e.g. subscribing before the pipe is actually wired up).
@@ -71,19 +71,22 @@ function domAnchor(selector: string): SingleMilestoneAnchor {
   return { kind: 'dom', selector };
 }
 
-function mineAnchor(): SingleMilestoneAnchor {
-  return { kind: 'grid', pos: ({ state }) => state.mines[0]?.position ?? null };
+function sourceAnchor(): SingleMilestoneAnchor {
+  return { kind: 'grid', pos: ({ state }) => state.sources[0]?.position ?? null };
 }
 
-function sourceAnchor(): SingleMilestoneAnchor {
-  return { kind: 'grid', pos: ({ state }) => Object.values(state.sources)[0]?.position ?? null };
+function observableAnchor(): SingleMilestoneAnchor {
+  return {
+    kind: 'grid',
+    pos: ({ state }) => Object.values(state.observables)[0]?.position ?? null,
+  };
 }
 
 /**
- * The straight run of cells from the source to the sink — the sink itself doesn't exist as an
+ * The straight run of cells from the observable to the sink — the sink itself doesn't exist as an
  * entity yet at this point in the setup arc (it's only created once the Subscriber is placed), so
- * this reads the sink's fixed map position directly rather than `state.sinks`, same as `mineAnchor`
- * already reads `state.mines` instead of a placed entity. Highlights the whole path as one strip
+ * this reads the sink's fixed map position directly rather than `state.sinks`, same as `sourceAnchor`
+ * already reads `state.sources` instead of a placed entity. Highlights the whole path as one strip
  * rather than just the endpoints, so the player sees exactly how far and which way to drag —
  * without needing to already know what a "Subscriber" is.
  */
@@ -91,17 +94,20 @@ function layPipePathAnchor(): SingleMilestoneAnchor {
   return {
     kind: 'gridRect',
     rect: ({ state }) => {
-      const source = Object.values(state.sources)[0];
-      if (!source) return null;
-      const minX = Math.min(source.position.x, STAGE1_SINK_POS.x);
-      const maxX = Math.max(source.position.x, STAGE1_SINK_POS.x);
-      return { min: { x: minX, y: source.position.y }, max: { x: maxX, y: source.position.y } };
+      const observable = Object.values(state.observables)[0];
+      if (!observable) return null;
+      const minX = Math.min(observable.position.x, STAGE1_SINK_POS.x);
+      const maxX = Math.max(observable.position.x, STAGE1_SINK_POS.x);
+      return {
+        min: { x: minX, y: observable.position.y },
+        max: { x: maxX, y: observable.position.y },
+      };
     },
   };
 }
 
 /**
- * The bounding rect of every cell the pipe path touches — source, conveyors, and any operators
+ * The bounding rect of every cell the pipe path touches — observable, conveyors, and any operators
  * between them — stopping *before* the subscriber entry conveyor so the spotlight never bleeds
  * into the subscriber itself.
  */
@@ -109,15 +115,15 @@ function pipePathAnchor(): SingleMilestoneAnchor {
   return {
     kind: 'gridRect',
     rect: ({ state }) => {
-      const source = Object.values(state.sources)[0];
-      if (!source) return null;
+      const observable = Object.values(state.observables)[0];
+      if (!observable) return null;
       const entry = findBaseEntryConveyor(state);
       if (!entry) return null;
-      const { outSide } = machinePorts(state, source.position);
+      const { outSide } = machinePorts(state, observable.position);
       if (!outSide) return null;
 
-      const positions: GridPos[] = [source.position];
-      let pos = source.position;
+      const positions: GridPos[] = [observable.position];
+      let pos = observable.position;
       let dir = outSide;
       const visited = new Set<string>();
       for (let guard = 0; guard < 1000; guard++) {
@@ -179,21 +185,23 @@ function entryConveyorAnchor(): MilestoneAnchor {
 
 const cashReadoutAnchor = domAnchor('[data-coachmark="cash-readout"]');
 
-export function isSourceConnectedToSubscriber(state: SimState): boolean {
-  const source = Object.values(state.sources)[0];
-  if (!source) return false;
-  return isSourceConnectedToBase(state, source);
+export function isObservableConnectedToSubscriber(state: SimState): boolean {
+  const observable = Object.values(state.observables)[0];
+  if (!observable) return false;
+  return isObservableConnectedToBase(state, observable);
 }
 
 /**
- * True only once a source has stopped producing AND every packet it already emitted has finished
- * its trip through the subscriber — not the instant the source runs dry, since packets still in
+ * True only once an observable has stopped producing AND every packet it already emitted has finished
+ * its trip through the subscriber — not the instant the observable runs dry, since packets still in
  * flight will keep landing sales right up until they arrive.
  */
-export function hasFullyDrainedSource(state: SimState): boolean {
+export function hasFullyDrainedObservable(state: SimState): boolean {
   return (
     state.subscribed &&
-    Object.values(state.sources).some((source) => source.cursor >= sourceCap(source)) &&
+    Object.values(state.observables).some(
+      (observable) => observable.cursor >= observableCap(observable),
+    ) &&
     Object.keys(state.packets).length === 0
   );
 }
@@ -208,28 +216,28 @@ export const MILESTONES: readonly MilestoneDef[] = [
     intensity: 'walkthrough',
   },
   {
-    id: 'place-source',
-    title: 'Place your source',
-    body: 'Drag `of()` from the Creation section onto the marked mine to build your source there.',
+    id: 'place-observable',
+    title: 'Place your observable',
+    body: 'Drag `of()` from the Creation section onto the marked source to build your observable there.',
     isTriggered: () => true,
-    anchor: multiAnchor(domAnchor('[data-coachmark="tool-of"]'), mineAnchor()),
-    autoCompleteWhen: ({ state }) => Object.keys(state.sources).length > 0,
+    anchor: multiAnchor(domAnchor('[data-coachmark="tool-of"]'), sourceAnchor()),
+    autoCompleteWhen: ({ state }) => Object.keys(state.observables).length > 0,
     intensity: 'walkthrough',
   },
   {
-    id: 'configure-source',
+    id: 'configure-observable',
     title: 'Buy its first slot',
-    body: 'Click the + next to your source to buy its first slot — each one costs more than the last.',
+    body: 'Click the + next to your observable to buy its first slot — each one costs more than the last.',
     isTriggered: () => true,
-    anchor: sourceAnchor(),
+    anchor: observableAnchor(),
     autoCompleteWhen: ({ state }) =>
-      Object.values(state.sources).some((source) => source.sequence.length > 0),
+      Object.values(state.observables).some((observable) => observable.sequence.length > 0),
     intensity: 'walkthrough',
   },
   {
     id: 'lay-pipe',
     title: 'Lay some pipe',
-    body: 'Drag from your source, one cell at a time, to lay pipe along the highlighted path.',
+    body: 'Drag from your observable, one cell at a time, to lay pipe along the highlighted path.',
     isTriggered: () => true,
     anchor: layPipePathAnchor(),
     autoCompleteWhen: ({ state }) => Object.keys(state.conveyors).length > 0,
@@ -238,7 +246,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'place-subscriber',
     title: 'Plug it in',
-    body: 'Lay a pipe out from your source, then click "set up subscription" at its far end.',
+    body: 'Lay a pipe out from your observable, then click "set up subscription" at its far end.',
     isTriggered: () => true,
     anchor: subscriptionCtaAnchor(),
     autoCompleteWhen: ({ state }) => state.base !== null,
@@ -257,17 +265,17 @@ export const MILESTONES: readonly MilestoneDef[] = [
     intensity: 'walkthrough',
   },
   {
-    id: 'connect-source-to-subscriber',
+    id: 'connect-observable-to-subscriber',
     title: 'Wire it up',
-    body: 'A full pipe path has to connect your source to the Subscriber before anything can flow.',
+    body: 'A full pipe path has to connect your observable to the Subscriber before anything can flow.',
     isTriggered: () => true,
-    anchor: sourceAnchor(),
-    autoCompleteWhen: ({ state }) => isSourceConnectedToSubscriber(state),
+    anchor: observableAnchor(),
+    autoCompleteWhen: ({ state }) => isObservableConnectedToSubscriber(state),
     spotlight: false,
     intensity: 'walkthrough',
   },
   {
-    id: 'source-subscribed',
+    id: 'observable-subscribed',
     title: 'Subscribe it',
     body: 'Click "sub" to `.subscribe()` — nothing flows until you do.',
     isTriggered: () => true,
@@ -278,9 +286,9 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'flowing',
     title: "It's working!",
-    body: 'Packets are moving now — watch a few make the trip from source to Subscriber.',
+    body: 'Packets are moving now — watch a few make the trip from observable to Subscriber.',
     isTriggered: () => true,
-    anchor: sourceAnchor(),
+    anchor: observableAnchor(),
     spotlight: false,
     intensity: 'walkthrough',
   },
@@ -293,10 +301,10 @@ export const MILESTONES: readonly MilestoneDef[] = [
     intensity: 'walkthrough',
   },
   {
-    id: 'source-exhausted',
+    id: 'observable-exhausted',
     title: 'Batch complete',
-    body: "Your source just emitted its last packet — but it's still subscribed, and upkeep never stops. Watch the balance.",
-    isTriggered: ({ state }) => hasFullyDrainedSource(state),
+    body: "Your observable just emitted its last packet — but it's still subscribed, and upkeep never stops. Watch the balance.",
+    isTriggered: ({ state }) => hasFullyDrainedObservable(state),
     anchor: cashReadoutAnchor,
     intensity: 'walkthrough',
   },
@@ -304,16 +312,16 @@ export const MILESTONES: readonly MilestoneDef[] = [
     id: 'force-unsubscribe',
     title: 'Unsubscribe it',
     body: 'Click "unsub" to unsubscribe and stop the drain.',
-    isTriggered: ({ state }) => hasFullyDrainedSource(state),
+    isTriggered: ({ state }) => hasFullyDrainedObservable(state),
     anchor: entryConveyorAnchor(),
     autoCompleteWhen: ({ state, hasLeakedBefore }) =>
-      hasLeakedBefore && !hasFullyDrainedSource(state),
+      hasLeakedBefore && !hasFullyDrainedObservable(state),
     intensity: 'walkthrough',
   },
   {
     id: 'unsubscribe-hallmark',
     title: 'Nicely done — you just unsubscribed',
-    body: 'Calling `unsubscribe()` tears down a subscription and frees whatever it was holding onto — skipping it is exactly how memory leaks happen in real apps. You can subscribe to the same source again any time; it replays the same sequence from the start.',
+    body: 'Calling `unsubscribe()` tears down a subscription and frees whatever it was holding onto — skipping it is exactly how memory leaks happen in real apps. You can subscribe to the same observable again any time; it replays the same sequence from the start.',
     isTriggered: ({ hasUnsubscribedOnce }) => hasUnsubscribedOnce,
     anchor: { kind: 'none' },
     link: { label: 'Why unsubscribing matters', url: 'https://rxjs.dev/guide/subscription' },
@@ -331,7 +339,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'operator-hallmark',
     title: 'Your first operator',
-    body: '`map()` is your first RxJS operator — code that sits between a source and a subscriber, transforming each packet as it passes through. Every operator you unlock works the same way: drop it onto a pipe, and it runs on every packet that flows past.',
+    body: '`map()` is your first RxJS operator — code that sits between an observable and a subscriber, transforming each packet as it passes through. Every operator you unlock works the same way: drop it onto a pipe, and it runs on every packet that flows past.',
     isTriggered: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'map'),
     anchor: { kind: 'none' },
     intensity: 'walkthrough',
@@ -364,7 +372,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'take-unlocked',
     title: 'Auto-complete',
-    body: '`take()` unsubscribes itself after N items — cleanup with no manual `.unsubscribe()`.',
+    body: '`take()` unsubscribes itself after N packets — cleanup with no manual `.unsubscribe()`.',
     isTriggered: ({ state }) => isGateSatisfied(state, unlockGateFor('take')),
     anchor: domAnchor('[data-coachmark="tool-take"]'),
     intensity: 'notice',
@@ -372,20 +380,20 @@ export const MILESTONES: readonly MilestoneDef[] = [
 ];
 
 /**
- * Scripted steps whose instructions only make sense in order (e.g. "land it on a source" is
- * meaningless if the source tool was never picked). None of a group's steps are persisted as seen
+ * Scripted steps whose instructions only make sense in order (e.g. "land it on an observable" is
+ * meaningless if the observable tool was never picked). None of a group's steps are persisted as seen
  * until its last id — the hallmark — completes, so a mid-group reload restarts the whole group
  * from its first step rather than stranding the player on a later step whose precondition (often
  * transient UI state, not saved game state) no longer holds.
  */
 export const SETUP_GROUP = [
-  'place-source',
-  'configure-source',
+  'place-observable',
+  'configure-observable',
   'lay-pipe',
   'place-subscriber',
   'add-sell-function',
-  'connect-source-to-subscriber',
-  'source-subscribed',
+  'connect-observable-to-subscriber',
+  'observable-subscribed',
 ] as const;
 
 /** The sim clock stays frozen (see `SimClockService`) until this milestone is fully complete. */

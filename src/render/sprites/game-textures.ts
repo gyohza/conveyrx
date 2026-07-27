@@ -1,6 +1,6 @@
 import type { Graphics, Renderer, Texture } from 'pixi.js';
 import type { MachineKind } from '@sim/core/entities';
-import type { SourceKind } from '@sim/content/source-kinds';
+import type { CreationKind } from '@sim/content/creation-kinds';
 import { bakeTexture } from './bake';
 import {
   drawCellHighlight,
@@ -13,13 +13,13 @@ import {
   drawConveyorStubTile,
   drawConveyorTile,
   drawMachineTile,
-  drawMineByproductTile,
-  drawMineTile,
+  drawSourceByproductTile,
+  drawSourceTile,
   drawOmnidirectionalGhost,
   drawPacketShape,
-  drawSourceTile,
+  drawObservableTile,
 } from './shapes';
-import { TILE_MACHINE_KINDS, TILE_SOURCE_KINDS } from './tile-registry';
+import { TILE_MACHINE_KINDS, TILE_CREATION_KINDS } from './tile-registry';
 
 export interface GameTextures {
   packet: Texture;
@@ -32,9 +32,9 @@ export interface GameTextures {
   conveyorCurveStub: Texture;
   conveyorPlug: Texture;
   conveyorPlugPlugged: Texture;
-  source: Record<SourceKind, Texture>;
-  mine: Texture;
-  mineByproduct: Texture;
+  observable: Record<CreationKind, Texture>;
+  source: Texture;
+  sourceByproduct: Texture;
   highlight: Texture;
   omnidirectionalGhost: Texture;
 }
@@ -48,9 +48,9 @@ export function warmGameTextures(renderer: Renderer): GameTextures {
   const machine = Object.fromEntries(
     TILE_MACHINE_KINDS.map((kind) => [kind, bake(() => drawMachineTile(kind))]),
   ) as Record<MachineKind, Texture>;
-  const source = Object.fromEntries(
-    TILE_SOURCE_KINDS.map((kind) => [kind, bake(() => drawSourceTile(kind))]),
-  ) as Record<SourceKind, Texture>;
+  const observable = Object.fromEntries(
+    TILE_CREATION_KINDS.map((kind) => [kind, bake(() => drawObservableTile(kind))]),
+  ) as Record<CreationKind, Texture>;
 
   return {
     packet: bake(drawPacketShape),
@@ -63,9 +63,9 @@ export function warmGameTextures(renderer: Renderer): GameTextures {
     conveyorCurveStub: bake(drawConveyorCurveStubTile),
     conveyorPlug: bake(drawConveyorPlugTile),
     conveyorPlugPlugged: bake(drawConveyorPlugPluggedTile),
-    source,
-    mine: bake(drawMineTile),
-    mineByproduct: bake(drawMineByproductTile),
+    observable,
+    source: bake(drawSourceTile),
+    sourceByproduct: bake(drawSourceByproductTile),
     highlight: bake(drawCellHighlight),
     omnidirectionalGhost: bake(drawOmnidirectionalGhost),
   };

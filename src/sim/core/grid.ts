@@ -1,10 +1,10 @@
-import type { MineSpec } from './entities';
+import type { SourceSpec } from './entities';
 import type { SimState } from './state';
 import { samePos } from './types';
 import type { EntityId, GridPos } from './types';
 
 export interface EntityRef {
-  kind: 'source' | 'sink' | 'machine' | 'conveyor';
+  kind: 'observable' | 'sink' | 'machine' | 'conveyor';
   id: EntityId;
 }
 
@@ -12,13 +12,13 @@ export function inBounds(state: SimState, pos: GridPos): boolean {
   return pos.x >= 0 && pos.y >= 0 && pos.x < state.grid.width && pos.y < state.grid.height;
 }
 
-export function findMine(state: SimState, pos: GridPos): MineSpec | undefined {
-  return state.mines.find((mine) => samePos(mine.position, pos));
+export function findSource(state: SimState, pos: GridPos): SourceSpec | undefined {
+  return state.sources.find((source) => samePos(source.position, pos));
 }
 
 export function findEntityAt(state: SimState, pos: GridPos): EntityRef | undefined {
-  for (const source of Object.values(state.sources)) {
-    if (samePos(source.position, pos)) return { kind: 'source', id: source.id };
+  for (const observable of Object.values(state.observables)) {
+    if (samePos(observable.position, pos)) return { kind: 'observable', id: observable.id };
   }
   for (const sink of Object.values(state.sinks)) {
     if (samePos(sink.position, pos)) return { kind: 'sink', id: sink.id };

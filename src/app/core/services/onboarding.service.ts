@@ -3,7 +3,7 @@ import {
   MILESTONES,
   SETUP_HALLMARK_ID,
   groupContaining,
-  hasFullyDrainedSource,
+  hasFullyDrainedObservable,
   isGroupHallmark,
   isMilestoneComplete,
 } from '@app/content/milestones';
@@ -13,7 +13,7 @@ import type {
   SingleMilestoneAnchor,
 } from '@app/content/milestones';
 import { isInsideBase } from '@sim/core/base';
-import { isSourceConnectedToBase } from '@sim/core/routing';
+import { isObservableConnectedToBase } from '@sim/core/routing';
 import type { GridPos } from '@sim/core/types';
 import { clearSeenIds, loadSeenIds, saveSeenIds } from './onboarding-save';
 import { SimEngineService } from './sim-engine.service';
@@ -59,7 +59,7 @@ export class OnboardingService {
   /**
    * True while a full-screen, unanchored walkthrough splash (`welcome`, `operator-hallmark`, …)
    * is up — the one variant of coach-mark that owns the whole viewport. Anchored walkthrough
-   * steps (e.g. `configure-source`) are meant to coexist with whatever they're pointing at, so
+   * steps (e.g. `configure-observable`) are meant to coexist with whatever they're pointing at, so
    * only the unanchored kind should ever pre-empt another overlay like an arg picker.
    */
   readonly isBlockingSplashActive = computed(() => {
@@ -82,9 +82,9 @@ export class OnboardingService {
 
   constructor() {
     effect(() => {
-      if (hasFullyDrainedSource(this.engine.state())) this.hasLeaked.set(true);
+      if (hasFullyDrainedObservable(this.engine.state())) this.hasLeaked.set(true);
     });
-    this.engine.sourceSubscriptionChanged.subscribe(({ subscribed }) => {
+    this.engine.subscriptionChanged.subscribe(({ subscribed }) => {
       if (!subscribed) this.hasUnsubscribedOnce.set(true);
     });
     this.engine.events.subscribe((events) => {
@@ -103,8 +103,8 @@ export class OnboardingService {
     });
   }
 
-  /** The source is fixed in place while the scripted setup arc is still in progress. */
-  canEraseSource(): boolean {
+  /** The observable is fixed in place while the scripted setup arc is still in progress. */
+  canEraseObservable(): boolean {
     return this.isSetupComplete();
   }
 
@@ -112,7 +112,9 @@ export class OnboardingService {
   canSubscribe(): boolean {
     if (this.isSetupComplete()) return true;
     const state = this.engine.state();
-    return Object.values(state.sources).some((source) => isSourceConnectedToBase(state, source));
+    return Object.values(state.observables).some((observable) =>
+      isObservableConnectedToBase(state, observable),
+    );
   }
 
   /**

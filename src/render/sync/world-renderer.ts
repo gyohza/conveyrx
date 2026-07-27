@@ -5,14 +5,14 @@ import type { MaterialId } from '@sim/content/materials';
 import { RECIPES } from '@sim/content/recipes';
 import { TICK_MS } from '@sim/content/timing';
 import { SUBSCRIBER_COST } from '@sim/content/economy';
-import type { SourceKind } from '@sim/content/source-kinds';
+import type { CreationKind } from '@sim/content/creation-kinds';
 import { findBaseEntryConveyor } from '@sim/core/base';
 import type {
   ConveyorEntity,
   MachineEntity,
   MachineKind,
-  MineYield,
-  SourceEntity,
+  SourceYield,
+  ObservableEntity,
 } from '@sim/core/entities';
 import type { SimEvent } from '@sim/core/events';
 import { findEntityAt } from '@sim/core/grid';
@@ -22,9 +22,9 @@ import {
   isBasePowered,
   machinePorts,
   poweredConveyors,
-  reachableFromSources,
+  reachableFromObservables,
 } from '@sim/core/routing';
-import { sourceCap } from '@sim/core/source';
+import { observableCap } from '@sim/core/observable';
 import type { SimState } from '@sim/core/state';
 import {
   SUBSCRIBER_COLUMNS,
@@ -52,7 +52,7 @@ export type Preview =
   | {
       kind: 'build';
       pos: GridPos;
-      tool: 'conveyor' | SourceKind | MachineKind;
+      tool: 'conveyor' | CreationKind | MachineKind;
       direction: Direction;
       omnidirectional?: boolean;
       valid: boolean;
@@ -288,8 +288,8 @@ export class WorldRenderer {
   private readonly highlight: Sprite;
   private readonly ghost: Sprite;
   private readonly selection: Sprite;
-  private readonly sourceSprites = new Map<number, Sprite>();
-  private readonly sourceCounters = new Map<EntityId, { label: Text; remaining: number }>();
+  private readonly observableSprites = new Map<number, Sprite>();
+  private readonly observableCounters = new Map<EntityId, { label: Text; remaining: number }>();
   private readonly conveyorGlowSprites = new Map<EntityId, Sprite>();
   private baseGlow: Graphics | null = null;
   private subscriptionCtaLabel: Text | null = null;
@@ -333,8 +333,8 @@ export class WorldRenderer {
     this.entityLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
     this.glowLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
     this.strandedLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
-    this.sourceSprites.clear();
-    this.sourceCounters.clear();
+    this.observableSprites.clear();
+    this.observableCounters.clear();
     this.conveyorGlowSprites.clear();
 
     this.gridLayer.addChild(this.drawGridBackground(state));
@@ -355,7 +355,7 @@ export class WorldRenderer {
     }
 
     const lanes = conveyorLanes(state);
-    const reachable = reachableFromSources(state);
+    const reachable = reachableFromObservables(state);
     for (const conveyor of Object.values(state.conveyors)) {
       const curve = pickConveyorCurve(conveyorInSide(state, conveyor.position), conveyor.direction);
       const isTerminal = terminalConveyor?.id === conveyor.id;
@@ -406,23 +406,26 @@ export class WorldRenderer {
     }
 
     this.drawSubscriptionCta(state);
-    for (const source of Object.values(state.sources)) {
-      const { outSide } = machinePorts(state, source.position);
+    for (const observable of Object.values(state.observables)) {
+      const { outSide } = machinePorts(state, observable.position);
       const sprite = this.addTile(
-        this.textures.source[source.kind],
-        source.position,
+        this.textures.observable[observable.kind],
+        observable.position,
         outSide ?? 'east',
       );
       sprite.tint = state.subscribed ? SUBSCRIBED_TINT : UNSUBSCRIBED_TINT;
-      this.sourceSprites.set(source.id, sprite);
-      this.addCaption(source.kind, source.position, 0xbfdbfe);
-      this.addSourceCounter(source);
+      this.observableSprites.set(observable.id, sprite);
+      this.addCaption(observable.kind, observable.position, 0xbfdbfe);
+      this.addObservableCounter(observable);
     }
-    for (const mine of state.mines) {
-      if (findEntityAt(state, mine.position)) continue;
-      const hasByproduct = mine.yields.length > 1;
-      this.addTile(hasByproduct ? this.textures.mineByproduct : this.textures.mine, mine.position);
-      this.addMineYieldBadge(mine.position, mine.yields);
+    for (const source of state.sources) {
+      if (findEntityAt(state, source.position)) continue;
+      const hasByproduct = source.yields.length > 1;
+      this.addTile(
+        hasByproduct ? this.textures.sourceByproduct : this.textures.source,
+        source.position,
+      );
+      this.addSourceYieldBadge(source.position, source.yields);
     }
     for (const machine of Object.values(state.machines)) {
       const { outSide } = machinePorts(state, machine.position);
@@ -468,10 +471,11 @@ export class WorldRenderer {
   setSubscribed(state: SimState, subscribed: boolean): void {
     if (subscribed) this.clearCompleting();
     else if (this.pendingUnsubscribePacketId !== null) return;
-    for (const [sourceId, sprite] of this.sourceSprites) {
+    for (const [observableId, sprite] of this.observableSprites) {
       sprite.tint = subscribed ? SUBSCRIBED_TINT : UNSUBSCRIBED_TINT;
-      const source = state.sources[sourceId];
-      if (source) this.updateSourceCounter(sourceId, sourceCap(source) - source.cursor);
+      const observable = state.observables[observableId];
+      if (observable)
+        this.updateObservableCounter(observableId, observableCap(observable) - observable.cursor);
     }
     this.updateGlowPower(state);
     this.updateSubscriptionCtaLabel(subscribed);
@@ -500,9 +504,9 @@ export class WorldRenderer {
         case 'packetSpawned': {
           this.spawn(event.packetId, event.material, event.position);
           const ref = findEntityAt(state, event.position);
-          if (ref?.kind === 'source') {
-            const source = state.sources[ref.id];
-            this.updateSourceCounter(ref.id, sourceCap(source) - source.cursor);
+          if (ref?.kind === 'observable') {
+            const observable = state.observables[ref.id];
+            this.updateObservableCounter(ref.id, observableCap(observable) - observable.cursor);
           }
           break;
         }
@@ -519,7 +523,7 @@ export class WorldRenderer {
           }
           this.despawn(event.packetId);
           break;
-        case 'sourceUnsubscribed':
+        case 'observableUnsubscribed':
           this.markCompleting(event.packetId);
           break;
       }
@@ -548,7 +552,7 @@ export class WorldRenderer {
 
     this.blinkClock += deltaMS;
     const blinkOn = Math.floor(this.blinkClock / COUNTER_BLINK_MS) % 2 === 0;
-    for (const counter of this.sourceCounters.values()) {
+    for (const counter of this.observableCounters.values()) {
       const depleted = counter.remaining <= 0;
       counter.label.tint = depleted ? COUNTER_EMPTY_COLOR : COUNTER_COLOR;
       counter.label.visible = !depleted || blinkOn;
@@ -741,9 +745,9 @@ export class WorldRenderer {
     this.gridLayer.addChild(socket);
   }
 
-  private ghostTexture(tool: 'conveyor' | SourceKind | MachineKind): GameTextures['conveyor'] {
+  private ghostTexture(tool: 'conveyor' | CreationKind | MachineKind): GameTextures['conveyor'] {
     if (tool === 'conveyor') return this.textures.conveyor;
-    if (tool === 'of' || tool === 'from') return this.textures.source[tool];
+    if (tool === 'of' || tool === 'from') return this.textures.observable[tool];
     return this.textures.machine[tool];
   }
 
@@ -757,7 +761,7 @@ export class WorldRenderer {
     return sprite;
   }
 
-  /** Discreet marker for a conveyor/machine with no physical path to a source — see {@link reachableFromSources}. */
+  /** Discreet marker for a conveyor/machine with no physical path to an observable — see {@link reachableFromObservables}. */
   private addStrandedMark(pos: GridPos): void {
     const center = cellCenter(pos);
     const cx = center.x + CELL_SIZE * 0.32;
@@ -779,18 +783,18 @@ export class WorldRenderer {
     this.entityLayer.addChild(caption);
   }
 
-  /** Sits in the gap between the tile's own bracket/paren glyphs (see shapes.ts's `drawSourceTile`), not floating above the tile. */
-  private addSourceCounter(source: SourceEntity): void {
-    const remaining = sourceCap(source) - source.cursor;
+  /** Sits in the gap between the tile's own bracket/paren glyphs (see shapes.ts's `drawObservableTile`), not floating above the tile. */
+  private addObservableCounter(observable: ObservableEntity): void {
+    const remaining = observableCap(observable) - observable.cursor;
     const label = makeLabel(String(remaining), 10, COUNTER_COLOR, true);
-    const center = cellCenter(source.position);
+    const center = cellCenter(observable.position);
     label.position.set(center.x, center.y);
     this.entityLayer.addChild(label);
-    this.sourceCounters.set(source.id, { label, remaining });
+    this.observableCounters.set(observable.id, { label, remaining });
   }
 
-  private updateSourceCounter(sourceId: EntityId, remaining: number): void {
-    const counter = this.sourceCounters.get(sourceId);
+  private updateObservableCounter(observableId: EntityId, remaining: number): void {
+    const counter = this.observableCounters.get(observableId);
     if (!counter) return;
     counter.remaining = remaining;
     counter.label.text = String(remaining);
@@ -944,7 +948,7 @@ export class WorldRenderer {
     this.gridLayer.addChild(label);
   }
 
-  private addMineYieldBadge(pos: GridPos, yields: MineYield[]): void {
+  private addSourceYieldBadge(pos: GridPos, yields: SourceYield[]): void {
     const center = cellCenter(pos);
     const total = yields.reduce((sum, y) => sum + y.weight, 0);
     const rowHeight = 12;

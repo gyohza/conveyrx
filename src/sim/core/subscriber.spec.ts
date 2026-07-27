@@ -16,7 +16,7 @@ import {
 } from './subscriber';
 import type { Direction } from './types';
 import { oppositeDirection, translate } from './types';
-import { addConveyor, addSource, emptyState } from '../testing/state-builder';
+import { addConveyor, addObservable, emptyState } from '../testing/state-builder';
 import { redirectConveyor } from './editing';
 
 describe('createSubscription', () => {
@@ -437,10 +437,10 @@ describe('danglingConveyorTarget', () => {
     expect(danglingConveyorTarget(state)).toBeNull();
   });
 
-  it('prefers the conveyor reachable from a source over an orphaned stub left by a redraw', () => {
+  it('prefers the conveyor reachable from an observable over an orphaned stub left by a redraw', () => {
     const state = emptyState(8, 4);
     state.base = null;
-    addSource(state, { x: 0, y: 0 });
+    addObservable(state, { x: 0, y: 0 });
     addConveyor(state, { x: 1, y: 0 }, 'south'); // B, will be redirected
     addConveyor(state, { x: 1, y: 1 }, 'south'); // C, becomes the orphaned stub at (1,2)
     redirectConveyor(state, { x: 1, y: 0 }, 'east');

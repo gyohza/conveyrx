@@ -1,19 +1,19 @@
 import type { MaterialId } from '../content/materials';
 import type { RecipeId } from '../content/recipes';
-import type { SourceKind } from '../content/source-kinds';
+import type { CreationKind } from '../content/creation-kinds';
 import type { Direction, EntityId, GridPos, PacketId } from './types';
 import type { Port } from './port';
 
 export type MachineKind = 'map' | 'filter' | 'take';
 
-export interface MineYield {
+export interface SourceYield {
   material: MaterialId;
   weight: number;
 }
 
-export interface MineSpec {
+export interface SourceSpec {
   position: GridPos;
-  yields: MineYield[];
+  yields: SourceYield[];
 }
 
 export interface MapConfig {
@@ -30,7 +30,7 @@ export interface TakeConfig {
 
 export interface TakeInternal {
   passed: number;
-  sourceWasSubscribed: boolean;
+  observableWasSubscribed: boolean;
 }
 
 interface MachineEntityBase {
@@ -69,19 +69,19 @@ export interface TakeMachineEntity extends Omit<MachineEntityBase, 'internal'> {
 export type MachineEntity = MapMachineEntity | FilterMachineEntity | TakeMachineEntity;
 
 /**
- * No `direction` field: like machines, a source's output side is derived from adjacent conveyor
+ * No `direction` field: like machines, an observable's output side is derived from adjacent conveyor
  * topology (see routing.ts's machinePorts), not player-chosen.
  *
  * `slotCosts` and `yields` are each populated for exactly one `kind`: `slotCosts` (refund basis)
  * only for `of`, `yields` (draw odds) only for `from` — always empty for the other kind.
  */
-export interface SourceEntity {
+export interface ObservableEntity {
   id: EntityId;
   position: GridPos;
-  kind: SourceKind;
+  kind: CreationKind;
   sequence: MaterialId[];
   slotCosts: number[];
-  yields: MineYield[];
+  yields: SourceYield[];
   cursor: number;
   ticksSinceLastSpawn: number;
   output: Port;

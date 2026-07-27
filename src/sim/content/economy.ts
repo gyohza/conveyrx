@@ -4,7 +4,7 @@ export const FILTER_COST = 110;
 export const SUBSCRIBER_COST = 5;
 export const START_CASH = 55;
 
-/** Charged every tick a source is subscribed, regardless of whether it's actively delivering. */
+/** Charged every tick an observable is subscribed, regardless of whether it's actively delivering. */
 export const SUBSCRIPTION_UPKEEP_PER_TICK = 0.01;
 
 /** Cost lives entirely in `of`'s argument slots, see {@link ofSlotCost}. */

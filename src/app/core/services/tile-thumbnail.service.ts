@@ -1,8 +1,8 @@
 import { Injectable, signal } from '@angular/core';
 import type { MachineKind } from '@sim/core/entities';
-import type { SourceKind } from '@sim/content/source-kinds';
+import type { CreationKind } from '@sim/content/creation-kinds';
 
-export type ThumbnailKey = MachineKind | SourceKind;
+export type ThumbnailKey = MachineKind | CreationKind;
 
 @Injectable({ providedIn: 'root' })
 export class TileThumbnailService {

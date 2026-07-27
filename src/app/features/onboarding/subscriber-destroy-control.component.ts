@@ -90,7 +90,7 @@ export class SubscriberDestroyControlComponent {
   private readonly visible = computed(() => {
     if (this.anchor() === null) return false;
     if (this.engine.state().subscribed) return false;
-    return this.onboarding.canEraseSource();
+    return this.onboarding.canEraseObservable();
   });
 
   protected readonly anchorPlacement = computed(() => {

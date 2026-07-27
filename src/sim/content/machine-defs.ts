@@ -23,7 +23,7 @@ export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
     label: 'map',
     description: 'transforms packets in a stream',
     expandedDescription:
-      "Applies a function to every packet as it passes through, producing a new one from each using the machine's chosen recipe. The source stream is untouched — map always produces a new one.",
+      "Applies a function to every packet as it passes through, producing a new one from each using the machine's chosen recipe. The observable stream is untouched — map always produces a new one.",
     docsUrl: 'https://rxjs.dev/api/index/function/map',
     availableRecipes: ['makeGlass', 'makeSilicon'],
   },

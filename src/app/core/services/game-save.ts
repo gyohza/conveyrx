@@ -2,11 +2,13 @@ import type { SimState } from '@sim/core/state';
 
 export const SAVE_KEY = 'conveyrx.save.v1';
 /**
- * Bumped for the `GateCondition` generalization: `SimState` gained `flags` and
- * `economy.materialSaleCounts`, both required fields an older save won't have, so it's discarded
- * rather than migrated, same precedent as every prior bump.
+ * Bumped for the terminology rename: what used to be `state.sources` (the placed `of`/`from`
+ * tiles) is now `state.observables`, and `state.mines` (the terrain they stand on) took the
+ * `sources` name over. An older save's `sources` key therefore means the opposite of what it says,
+ * which is worse than no save at all. Discarded rather than migrated, same precedent as every
+ * prior bump.
  */
-const SAVE_VERSION = 8;
+const SAVE_VERSION = 10;
 
 interface SavePayload {
   version: number;

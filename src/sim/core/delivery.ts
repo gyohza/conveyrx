@@ -51,7 +51,7 @@ export function tryDeliverTo(
       events.push({ type: 'packetMoved', packetId, position: sink.position });
       return true;
     }
-    case 'source':
+    case 'observable':
       return false;
   }
 }

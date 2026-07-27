@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
-import { SOURCE_KINDS } from '@sim/content/source-kinds';
-import type { SourceKind } from '@sim/content/source-kinds';
+import { CREATION_KINDS } from '@sim/content/creation-kinds';
+import type { CreationKind } from '@sim/content/creation-kinds';
 import { unlockGateFor } from '@sim/content/unlock-gates';
 import { buildCost } from '@sim/core/editing';
 import type { MachineKind } from '@sim/core/entities';
@@ -34,8 +34,8 @@ interface ToolButton {
   docsUrl?: string;
 }
 
-function isSourceKind(kind: SourceKind | MachineKind): kind is SourceKind {
-  return kind in SOURCE_KINDS;
+function isCreationKind(kind: CreationKind | MachineKind): kind is CreationKind {
+  return kind in CREATION_KINDS;
 }
 
 const SECTION_CLASSES =
@@ -106,7 +106,7 @@ export class ToolbarComponent {
   protected readonly DIVIDER_CLASSES = DIVIDER_CLASSES;
   protected readonly HEADER_CLASSES = HEADER_CLASSES;
   private dragStart: { x: number; y: number } | null = null;
-  private dragKind: SourceKind | MachineKind | 'erase' | null = null;
+  private dragKind: CreationKind | MachineKind | 'erase' | null = null;
 
   protected readonly toolButtons = computed<ToolButton[]>(() => [
     {
@@ -124,7 +124,7 @@ export class ToolbarComponent {
     const state = this.engine.state();
     return (['of', 'from'] as const)
       .map((kind) => {
-        const def = SOURCE_KINDS[kind];
+        const def = CREATION_KINDS[kind];
         return {
           id: kind,
           label: def.label,
@@ -180,9 +180,9 @@ export class ToolbarComponent {
     if (id === null) this.tools.deselect();
   }
 
-  protected dragLabel(kind: SourceKind | MachineKind | 'erase'): string {
+  protected dragLabel(kind: CreationKind | MachineKind | 'erase'): string {
     if (kind === 'erase') return 'Erase';
-    return isSourceKind(kind) ? SOURCE_KINDS[kind].label : MACHINE_DEFS[kind].label;
+    return isCreationKind(kind) ? CREATION_KINDS[kind].label : MACHINE_DEFS[kind].label;
   }
 
   protected onDragPointerDown(event: PointerEvent, button: ToolButton): void {
@@ -213,8 +213,8 @@ export class ToolbarComponent {
       if (this.canErase(pos)) this.engine.erase(pos);
       return;
     }
-    const request = isSourceKind(drag.kind)
-      ? ({ type: 'source', kind: drag.kind } as const)
+    const request = isCreationKind(drag.kind)
+      ? ({ type: 'observable', kind: drag.kind } as const)
       : ({ type: 'machine', kind: drag.kind } as const);
     const result = this.engine.place(request, pos);
     if (result.ok && drag.kind !== 'from') this.tools.selectCell(pos);

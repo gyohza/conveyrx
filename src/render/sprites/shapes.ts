@@ -1,6 +1,6 @@
 import { Graphics } from 'pixi.js';
 import type { MachineKind } from '@sim/core/entities';
-import type { SourceKind } from '@sim/content/source-kinds';
+import type { CreationKind } from '@sim/content/creation-kinds';
 
 export const CELL_SIZE = 48;
 
@@ -31,7 +31,7 @@ function drawArrow(g: Graphics, x: number, y: number, angle: number, color: numb
   return g.poly(points).fill({ color });
 }
 
-/** Matches the source (`of`/`from`) tiles' own body color, so an unpowered pipe reads as part of the same "observable" family rather than a distinct rail material. */
+/** Matches the observable (`of`/`from`) tiles' own body color, so an unpowered pipe reads as part of the same "observable" family rather than a distinct rail material. */
 const RAIL = { color: 0x334155, width: 4 };
 /** The arrow reads as part of the rail itself, not a separate decoration painted on top of it. */
 const ARROW_COLOR = RAIL.color;
@@ -177,7 +177,7 @@ export function drawConveyorPlugPluggedTile(): Graphics {
 }
 
 /**
- * Shared footprint for every squarish operator tile (machines, sources, mines, and the
+ * Shared footprint for every squarish operator tile (machines, observables, sources, and the
  * highlight/selection overlays that sit on top of them) — pulled from one place so none of them
  * can drift to a different size and stop reading as the same kind of block. Conveyors are the
  * only tiles exempt: they're rails, not squares.
@@ -233,9 +233,9 @@ export function drawMachineTile(kind: MachineKind): Graphics {
  * `of` draws parens `( )` (explicit, hand-picked values — no iterable involved); `from` draws
  * square brackets `[ ]` ("accepts an array/iterable", what `from` actually does). Both glyphs
  * share the same central gap, where the live remaining-packet counter sits (see world-renderer.ts's
- * `addSourceCounter`).
+ * `addObservableCounter`).
  */
-export function drawSourceTile(kind: SourceKind): Graphics {
+export function drawObservableTile(kind: CreationKind): Graphics {
   const g = new Graphics();
   drawBaseTile(g, 0x334155, 0x1e293b);
   drawOutputNotch(g, 0xcbd5f5);
@@ -256,7 +256,7 @@ function drawWashedGround(g: Graphics, wash: number): Graphics {
   return g;
 }
 
-export function drawMineTile(): Graphics {
+export function drawSourceTile(): Graphics {
   const g = new Graphics();
   drawWashedGround(g, 0x0d9488);
 
@@ -277,7 +277,7 @@ export function drawMineTile(): Graphics {
   return g;
 }
 
-export function drawMineByproductTile(): Graphics {
+export function drawSourceByproductTile(): Graphics {
   const g = new Graphics();
   drawWashedGround(g, 0x57534e);
 

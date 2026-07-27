@@ -13,14 +13,14 @@ import {
   craterField,
   slotLabelFontSize,
 } from './world-renderer';
-import { STAGE1_MINES, createStage1State } from '@sim/content/stage1-layout';
-import type { MineSpec } from '@sim/core/entities';
+import { STAGE1_SOURCES, createStage1State } from '@sim/content/stage1-layout';
+import type { SourceSpec } from '@sim/core/entities';
 import { MATERIALS } from '@sim/content/materials';
 import { SELL_METHOD_NAMES } from '@sim/content/market';
 import { place, reconfigureMachine, redirectConveyor } from '@sim/core/editing';
 import { createSubscription } from '@sim/core/subscriber';
 import { toggleSubscribe } from '@sim/core/subscription';
-import { addConveyor, addMachine, addSource, emptyState } from '@sim/testing/state-builder';
+import { addConveyor, addMachine, addObservable, emptyState } from '@sim/testing/state-builder';
 import { directionToRadians } from '@sim/core/types';
 import type { GridPos } from '@sim/core/types';
 
@@ -38,11 +38,11 @@ function buildTextures(): GameTextures {
     conveyorCurveGlow: distinctTexture(),
     conveyorStub: distinctTexture(),
     conveyorCurveStub: distinctTexture(),
-    source: { of: distinctTexture(), from: distinctTexture() },
+    observable: { of: distinctTexture(), from: distinctTexture() },
     conveyorPlug: distinctTexture(),
     conveyorPlugPlugged: distinctTexture(),
-    mine: distinctTexture(),
-    mineByproduct: distinctTexture(),
+    source: distinctTexture(),
+    sourceByproduct: distinctTexture(),
     highlight: distinctTexture(),
     omnidirectionalGhost: distinctTexture(),
   };
@@ -92,7 +92,7 @@ describe('WorldRenderer', () => {
       place(state, { type: 'machine', kind: 'map' }, { x: 5, y: 3 });
       reconfigureMachine(state, { x: 5, y: 3 }, { kind: 'map', recipeId: 'makeGlass' });
       place(state, { type: 'conveyor', direction: 'east' }, { x: 2, y: 3 });
-      place(state, { type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+      place(state, { type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
       place(state, { type: 'conveyor', direction: 'east' }, { x: 6, y: 3 });
       place(state, { type: 'subscriber' }, { x: 7, y: 3 });
 
@@ -111,7 +111,7 @@ describe('WorldRenderer', () => {
     it('labels an unconfigured machine "set args" in light red, distinct from a configured one', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      addSource(state, { x: 0, y: 0 });
+      addObservable(state, { x: 0, y: 0 });
       addConveyor(state, { x: 1, y: 0 }, 'east');
       addMachine(state, 'map', { x: 2, y: 0 }, null);
 
@@ -237,17 +237,17 @@ describe('WorldRenderer', () => {
       expect(textAt(renderer.gridLayer, '+').position).toMatchObject(cellCenter({ x: 2, y: 1 }));
     });
 
-    it('shows a lettered packet icon and odds percentage for each material a byproduct mine yields', () => {
+    it('shows a lettered packet icon and odds percentage for each material a byproduct source yields', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      const mine: MineSpec = {
+      const source: SourceSpec = {
         position: { x: 2, y: 2 },
         yields: [
           { material: 'iron', weight: 3 },
           { material: 'slag', weight: 2 },
         ],
       };
-      state.mines.push(mine);
+      state.sources.push(source);
 
       renderer.buildStatic(state);
 
@@ -258,14 +258,14 @@ describe('WorldRenderer', () => {
       expect(labels).toContain(MATERIALS.slag.shortLabel);
     });
 
-    it('shows the material name with no percentage for a pure mine', () => {
+    it('shows the material name with no percentage for a pure source', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      const mine: MineSpec = {
+      const source: SourceSpec = {
         position: { x: 2, y: 2 },
         yields: [{ material: 'sand', weight: 1 }],
       };
-      state.mines.push(mine);
+      state.sources.push(source);
 
       renderer.buildStatic(state);
 
@@ -274,39 +274,39 @@ describe('WorldRenderer', () => {
       expect(labels.some((l) => /%$/.test(l))).toBe(false);
     });
 
-    it('stacks a mine yield into one row per distinct material', () => {
+    it('stacks a source yield into one row per distinct material', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      const mine: MineSpec = {
+      const source: SourceSpec = {
         position: { x: 2, y: 2 },
         yields: [
           { material: 'iron', weight: 3 },
           { material: 'slag', weight: 2 },
         ],
       };
-      state.mines.push(mine);
+      state.sources.push(source);
 
       renderer.buildStatic(state);
 
-      const mineCenter = cellCenter(mine.position);
+      const sourceCenter = cellCenter(source.position);
       const badgeYs = renderer.entityLayer.children
         .filter(
           (c): c is Text =>
             c instanceof Text &&
             /^\d+%$/.test(c.text) &&
-            Math.abs(c.position.x - mineCenter.x) < CELL_SIZE / 2 &&
-            Math.abs(c.position.y - mineCenter.y) < CELL_SIZE / 2,
+            Math.abs(c.position.x - sourceCenter.x) < CELL_SIZE / 2 &&
+            Math.abs(c.position.y - sourceCenter.y) < CELL_SIZE / 2,
         )
         .map((c) => c.position.y);
 
-      expect(new Set(badgeYs).size).toBe(mine.yields.length);
+      expect(new Set(badgeYs).size).toBe(source.yields.length);
     });
 
-    it('tints the source tile green when subscribed and gray when not', () => {
+    it('tints the observable tile green when subscribed and gray when not', () => {
       const { renderer } = buildRenderer();
       const state = createStage1State();
       state.economy.cash = 1000;
-      place(state, { type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+      place(state, { type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
 
       state.subscribed = false;
       renderer.buildStatic(state); // starts unsubscribed
@@ -320,10 +320,10 @@ describe('WorldRenderer', () => {
       expect(subscribedSprite.tint).not.toBe(grayTint);
     });
 
-    it('shows the remaining packet count for a source, reflecting an in-progress cursor', () => {
+    it('shows the remaining packet count for an observable, reflecting an in-progress cursor', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      addSource(
+      addObservable(
         state,
         { x: 0, y: 0 },
         { kind: 'of', sequence: ['carbon', 'carbon', 'carbon'] },
@@ -616,10 +616,10 @@ describe('WorldRenderer', () => {
       expect(tintOf(a)).not.toBe(tintOf(c));
     });
 
-    it('lights every conveyor reachable from a subscribed source, statically, and nothing else', () => {
+    it('lights every conveyor reachable from a subscribed observable, statically, and nothing else', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      addSource(state, { x: 0, y: 3 });
+      addObservable(state, { x: 0, y: 3 });
       const fed = addConveyor(state, { x: 1, y: 3 }, 'east');
       const stray = addConveyor(state, { x: 6, y: 6 }, 'east');
 
@@ -631,11 +631,11 @@ describe('WorldRenderer', () => {
       expect(glowOf(stray).alpha).toBe(0);
     });
 
-    it('does not light a chain fed by an unsubscribed source', () => {
+    it('does not light a chain fed by an unsubscribed observable', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
       state.subscribed = false;
-      addSource(state, { x: 0, y: 3 });
+      addObservable(state, { x: 0, y: 3 });
       const fed = addConveyor(state, { x: 1, y: 3 }, 'east');
 
       renderer.buildStatic(state);
@@ -647,9 +647,9 @@ describe('WorldRenderer', () => {
       const { renderer } = buildRenderer();
       const state = createStage1State();
       state.subscribed = false;
-      const minePos = STAGE1_MINES[0].position;
-      addSource(state, minePos);
-      const fed = addConveyor(state, { x: minePos.x + 1, y: minePos.y }, 'east');
+      const sourcePos = STAGE1_SOURCES[0].position;
+      addObservable(state, sourcePos);
+      const fed = addConveyor(state, { x: sourcePos.x + 1, y: sourcePos.y }, 'east');
       renderer.buildStatic(state); // still unsubscribed
       const glow = spriteAt(renderer, fed.position, renderer.glowLayer) as Sprite;
       expect(glow.alpha).toBe(0);
@@ -664,13 +664,13 @@ describe('WorldRenderer', () => {
       const { renderer } = buildRenderer();
       const state = createStage1State();
       state.base = {
-        min: { x: 4, y: STAGE1_MINES[0].position.y - 1 },
-        max: { x: 6, y: STAGE1_MINES[0].position.y + 1 },
+        min: { x: 4, y: STAGE1_SOURCES[0].position.y - 1 },
+        max: { x: 6, y: STAGE1_SOURCES[0].position.y + 1 },
       };
       state.subscriber = createSubscription();
       state.subscribed = false;
-      const entryPos = { x: state.base.min.x - 1, y: STAGE1_MINES[0].position.y };
-      addSource(state, { x: entryPos.x - 1, y: entryPos.y });
+      const entryPos = { x: state.base.min.x - 1, y: STAGE1_SOURCES[0].position.y };
+      addObservable(state, { x: entryPos.x - 1, y: entryPos.y });
       addConveyor(state, entryPos, 'east');
 
       renderer.buildStatic(state);
@@ -686,7 +686,7 @@ describe('WorldRenderer', () => {
   });
 
   describe('stranded entities', () => {
-    it('renders a lone conveyor with no source at reduced alpha with a stranded mark', () => {
+    it('renders a lone conveyor with no observable at reduced alpha with a stranded mark', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
       state.base = null;
@@ -698,12 +698,12 @@ describe('WorldRenderer', () => {
       expect(renderer.strandedLayer.children.length).toBe(1);
     });
 
-    it('does not mark a conveyor reachable from a source, even before subscription', () => {
+    it('does not mark a conveyor reachable from an observable, even before subscription', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
       state.base = null;
       state.subscribed = false;
-      const fed = addSource(state, { x: 0, y: 3 });
+      const fed = addObservable(state, { x: 0, y: 3 });
       const conveyor = addConveyor(state, { x: 1, y: 3 }, 'east');
 
       renderer.buildStatic(state);
@@ -717,7 +717,7 @@ describe('WorldRenderer', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
       state.base = null;
-      addSource(state, { x: 0, y: 0 });
+      addObservable(state, { x: 0, y: 0 });
       addConveyor(state, { x: 1, y: 0 }, 'south'); // B, will be redirected
       const orphan = addConveyor(state, { x: 1, y: 1 }, 'south'); // C, becomes orphaned
       redirectConveyor(state, { x: 1, y: 0 }, 'east');
@@ -744,7 +744,7 @@ describe('WorldRenderer', () => {
     it('marks an unconfigured machine as invalid even when it is fully connected', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      addSource(state, { x: 0, y: 0 });
+      addObservable(state, { x: 0, y: 0 });
       addConveyor(state, { x: 1, y: 0 }, 'east');
       const machine = addMachine(state, 'map', { x: 2, y: 0 }, null);
 
@@ -757,7 +757,7 @@ describe('WorldRenderer', () => {
     it('does not mark a configured, connected machine as invalid', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      addSource(state, { x: 0, y: 0 });
+      addObservable(state, { x: 0, y: 0 });
       addConveyor(state, { x: 1, y: 0 }, 'east');
       const machine = addMachine(state, 'map', { x: 2, y: 0 }, 'makeGlass');
 
@@ -775,7 +775,7 @@ describe('WorldRenderer', () => {
       renderer.buildStatic(state);
       expect(renderer.strandedLayer.children.length).toBe(1);
 
-      addSource(state, { x: 5, y: 6 });
+      addObservable(state, { x: 5, y: 6 });
       renderer.buildStatic(state);
 
       expect(spriteAt(renderer, stray.position).alpha).toBe(1);
@@ -784,11 +784,11 @@ describe('WorldRenderer', () => {
   });
 
   describe('setSubscribed', () => {
-    it('re-tints an existing source sprite without a full rebuild', () => {
+    it('re-tints an existing observable sprite without a full rebuild', () => {
       const { renderer } = buildRenderer();
       const state = createStage1State();
       state.subscribed = false;
-      addSource(state, STAGE1_MINES[0].position);
+      addObservable(state, STAGE1_SOURCES[0].position);
       renderer.buildStatic(state);
       const sprite = renderer.entityLayer.children[0];
       const offTint = sprite.tint;
@@ -801,22 +801,22 @@ describe('WorldRenderer', () => {
       expect(sprite.tint).toBe(offTint);
     });
 
-    it('does nothing when no source sprite exists', () => {
+    it('does nothing when no observable sprite exists', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
 
       expect(() => renderer.setSubscribed(state, true)).not.toThrow();
     });
 
-    it('recomputes the source counter back to full once the source is unsubscribed', () => {
+    it('recomputes the observable counter back to full once the observable is unsubscribed', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      const source = addSource(
+      const observable = addObservable(
         state,
         { x: 0, y: 0 },
         { kind: 'of', sequence: ['carbon', 'carbon', 'carbon'] },
       );
-      source.cursor = 2;
+      observable.cursor = 2;
       renderer.buildStatic(state);
 
       toggleSubscribe(state);
@@ -826,20 +826,20 @@ describe('WorldRenderer', () => {
     });
   });
 
-  describe('source counter', () => {
-    it('recomputes the remaining count when a packet spawns from the source', () => {
+  describe('observable counter', () => {
+    it('recomputes the remaining count when a packet spawns from the observable', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      const source = addSource(
+      const observable = addObservable(
         state,
         { x: 0, y: 0 },
         { kind: 'of', sequence: ['carbon', 'carbon', 'carbon'] },
       );
       renderer.buildStatic(state);
-      source.cursor = 2;
+      observable.cursor = 2;
 
       renderer.applyEvents(state, [
-        { type: 'packetSpawned', packetId: 1, material: 'carbon', position: source.position },
+        { type: 'packetSpawned', packetId: 1, material: 'carbon', position: observable.position },
       ]);
 
       expect(labelsIn(renderer.entityLayer)).toContain('1');
@@ -848,8 +848,8 @@ describe('WorldRenderer', () => {
     it('blinks the counter red once depleted, and shows it steady otherwise', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      const source = addSource(state, { x: 0, y: 0 }, { kind: 'of', sequence: ['carbon'] });
-      source.cursor = 1;
+      const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', sequence: ['carbon'] });
+      observable.cursor = 1;
       renderer.buildStatic(state);
 
       const label = textAt(renderer.entityLayer, '0');
@@ -865,7 +865,7 @@ describe('WorldRenderer', () => {
     it('leaves a non-empty counter fully visible across updates', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      addSource(state, { x: 0, y: 0 }, { kind: 'of', sequence: ['carbon', 'carbon'] });
+      addObservable(state, { x: 0, y: 0 }, { kind: 'of', sequence: ['carbon', 'carbon'] });
       renderer.buildStatic(state);
 
       renderer.update(500);
@@ -956,22 +956,22 @@ describe('WorldRenderer', () => {
     it('grows a neon outline on the packet that completes a take(), and holds the "unsubscribed" tint until it despawns', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      addSource(state, { x: 0, y: 3 });
+      addObservable(state, { x: 0, y: 3 });
       renderer.buildStatic(state); // starts subscribed
-      const sourceSprite = renderer.entityLayer.children[0];
-      const subscribedTint = sourceSprite.tint;
+      const observableSprite = renderer.entityLayer.children[0];
+      const subscribedTint = observableSprite.tint;
 
       renderer.applyEvents(state, [SPAWN]);
       expect(outlineOf(renderer).visible).toBe(false);
 
       renderer.applyEvents(state, [
-        { type: 'sourceUnsubscribed', sourceId: 1, packetId: SPAWN.packetId },
+        { type: 'observableUnsubscribed', observableId: 1, packetId: SPAWN.packetId },
       ]);
       expect(outlineOf(renderer).visible).toBe(true);
-      expect(sourceSprite.tint).toBe(subscribedTint);
+      expect(observableSprite.tint).toBe(subscribedTint);
 
       renderer.applyEvents(state, [{ type: 'packetDespawned', packetId: SPAWN.packetId }]);
-      expect(sourceSprite.tint).not.toBe(subscribedTint);
+      expect(observableSprite.tint).not.toBe(subscribedTint);
     });
 
     it('drops the completion outline instead of showing it on the next spawn reusing the same view', () => {
@@ -980,7 +980,7 @@ describe('WorldRenderer', () => {
 
       renderer.applyEvents(state, [SPAWN]);
       renderer.applyEvents(state, [
-        { type: 'sourceUnsubscribed', sourceId: 1, packetId: SPAWN.packetId },
+        { type: 'observableUnsubscribed', observableId: 1, packetId: SPAWN.packetId },
       ]);
       renderer.applyEvents(state, [{ type: 'packetDespawned', packetId: SPAWN.packetId }]);
       renderer.update(5000);
@@ -992,14 +992,14 @@ describe('WorldRenderer', () => {
     it('cancels a pending completion cue if the pipeline resubscribes before the marked packet arrives', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      addSource(state, { x: 0, y: 3 });
+      addObservable(state, { x: 0, y: 3 });
       renderer.buildStatic(state);
-      const sourceSprite = renderer.entityLayer.children[0];
-      const subscribedTint = sourceSprite.tint;
+      const observableSprite = renderer.entityLayer.children[0];
+      const subscribedTint = observableSprite.tint;
 
       renderer.applyEvents(state, [SPAWN]);
       renderer.applyEvents(state, [
-        { type: 'sourceUnsubscribed', sourceId: 1, packetId: SPAWN.packetId },
+        { type: 'observableUnsubscribed', observableId: 1, packetId: SPAWN.packetId },
       ]);
       expect(outlineOf(renderer).visible).toBe(true);
 
@@ -1007,7 +1007,7 @@ describe('WorldRenderer', () => {
       expect(outlineOf(renderer).visible).toBe(false);
 
       renderer.applyEvents(state, [{ type: 'packetDespawned', packetId: SPAWN.packetId }]);
-      expect(sourceSprite.tint).toBe(subscribedTint);
+      expect(observableSprite.tint).toBe(subscribedTint);
     });
   });
 

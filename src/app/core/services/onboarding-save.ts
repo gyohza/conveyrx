@@ -1,5 +1,10 @@
 export const ONBOARDING_KEY = 'conveyrx.onboarding.v1';
-const ONBOARDING_VERSION = 1;
+/**
+ * Bumped when the terminology rename renamed the milestone ids themselves (`place-source` ->
+ * `place-observable`, and the rest of the setup arc with it). A stored id that no longer matches
+ * any milestone would silently un-dismiss that step, so the whole set is discarded instead.
+ */
+const ONBOARDING_VERSION = 2;
 
 interface OnboardingPayload {
   version: number;

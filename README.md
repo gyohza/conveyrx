@@ -10,22 +10,25 @@
 [![PixiJS](https://img.shields.io/github/package-json/dependency-version/gyohza/conveyrx/pixi.js)](https://pixijs.com)
 
 A browser game about running an automated mineral-extraction rig on a carbon-rich asteroid, that teaches
-[RxJS](https://rxjs.dev) by turning its operators into buildable machines. You place conveyors and
-operator-machines on a grid to wire **sources** (mine extractors) to a **Subscriber** (sell block);
-packets (events) flow through the network exactly the way values flow through an Observable pipeline —
-including backpressure (a literal clogged belt when a downstream machine can't keep up) and subscription
-lifecycle (nothing is extracted, and nothing costs anything, until you press the source's power button
-to `.subscribe()`).
+[RxJS](https://rxjs.dev) by turning its operators into buildable machines. You build **Observables**
+(`of()`, `from()`) onto **sources** — the terrain tiles that yield material — then lay conveyors and
+operator-machines to wire them to a **Subscriber** (sell block); packets (events) flow through the network
+exactly the way values flow through an Observable pipeline — including backpressure (a literal clogged belt
+when a downstream machine can't keep up) and subscription lifecycle (nothing is extracted, and nothing costs
+anything, until you `.subscribe()`).
+
+Terminology is deliberate and load-bearing here — see [GLOSSARY.md](./GLOSSARY.md) for which words are
+canonical RxJS and which are the game's own.
 
 Rendering is [PixiJS](https://pixijs.com) (procedurally-drawn sprites, no external art tools); application UI
 (top bar, build toolbar, welcome/help dialog) is Angular. The two are kept strictly decoupled from the simulation
 core — see [Project structure](#project-structure).
 
-This repository implements **Stage 1**: a buildable map with 1 mine, 11 materials in a dependency graph,
-3 operator types (`map`, `filter`, `take`), 2 source kinds (`of`, `from`), a placed Subscriber, drag-to-place
-conveyors, a cost economy, and milestone-driven onboarding — enough to prove the tick engine, the
-editing/backpressure model, the Pixi rendering pipeline, and the Angular integration all work end-to-end
-before more RxJS operators are layered on. See [ROADMAP.md](./ROADMAP.md) for the full operator/source
+This repository implements **Stage 1**: a buildable map that starts with 1 source and grows, 11 materials in
+a dependency graph, 3 operator types (`map`, `filter`, `take`), 2 creation operators (`of`, `from`), a placed
+Subscriber, drag-to-place conveyors, a cost economy, and milestone-driven onboarding — enough to prove the tick
+engine, the editing/backpressure model, the Pixi rendering pipeline, and the Angular integration all work
+end-to-end before more RxJS operators are layered on. See [ROADMAP.md](./ROADMAP.md) for the full operator
 progression and material graph design.
 
 ## Running the project
@@ -51,15 +54,15 @@ Other scripts (see `package.json`): `yarn test:ci` (non-watch, with coverage —
 
 ## How the game works (player's perspective)
 
-The map has one fixed **mine** tile (Sand Dune) and a **Subscriber** block the player places. Nothing happens until _you_ wire a source to the Subscriber
-and subscribe: pick a tool from the toolbar (or press its shortcut letter, shown on the button),
-click/drag to build, then click the source itself to switch it on. **Cursor** (or
-`Esc`) drops you back to a plain pointer — click a placed block to select it, then `Delete`/`Backspace` erases it,
-same refund as the Erase tool.
+The map opens on one **source** tile (Sand Dune) and a **Subscriber** block the player places. Nothing happens
+until _you_ build an Observable on that source, wire it to the Subscriber, and subscribe: pick a tool from the
+toolbar (or press its shortcut letter, shown on the button), click/drag to build, then plug in the Subscriber
+to switch it on. **Cursor** (or `Esc`) drops you back to a plain pointer — click a placed block to select it,
+then `Delete`/`Backspace` erases it, same refund as the Erase tool.
 
 ```mermaid
 flowchart LR
-    S(["of source<br/>on Sand Dune<br/>⏻ .subscribe()"]) -- "conveyor ($1)" --> M["map machine<br/>Sand → Glass ($80)"]
+    S(["of() observable<br/>on the Sand Dune source<br/>⏻ .subscribe()"]) -- "conveyor ($1)" --> M["map machine<br/>Sand → Glass ($80)"]
     M -- "conveyor ($1)" --> K(["Subscriber<br/>pays material price"])
     K --> Cash["Cash"]
     Cash -. "funds more building" .-> S
@@ -69,19 +72,19 @@ Three RxJS lessons are baked into the core loop:
 
 - **Backpressure**: every conveyor cell holds at most one packet, and a machine won't accept a new packet until
   it has produced its output — so if anything downstream is slow, unbuilt, or full, the jam propagates backward
-  and the source stops producing until room opens up.
-- **Subscription lifecycle**: the `of` source emits a small _fixed_ batch of packets, then **completes** — it
-  just sits there, still subscribed, still costing a tiny upkeep, producing nothing. That's a real memory leak:
-  forgetting to unsubscribe from a finished/idle Observable still costs you. Toggling the source off then on
-  again is what actually restarts it, exactly like calling `.subscribe()` a second time on a cold Observable.
-- **Filtering**: once multi-element sources (springs) introduce mixed output, `filter` drops unwanted
-  materials — teaching that a downstream subscriber only sees what passes the allow-list.
+  and the Observable stops producing until room opens up.
+- **Subscription lifecycle**: an `of()` Observable emits a small _fixed_ batch of packets, then **completes** —
+  it just sits there, still subscribed, still costing a tiny upkeep, producing nothing. That's a real memory leak:
+  forgetting to unsubscribe from a finished/idle Observable still costs you. Unsubscribing and subscribing again
+  is what actually restarts it, exactly like calling `.subscribe()` a second time on a cold Observable.
+- **Filtering**: once a multi-yield source introduces mixed output, `filter` drops unwanted materials —
+  teaching that a downstream subscriber only sees what passes the allow-list.
 
 `map` is deliberately _not_ an arbitrary math operator — it transforms a material using a recipe chosen at
-build time (Sand → Glass or Sand → Silicon). A first playthrough is normally: lay a plain conveyor from
-source to Subscriber and subscribe to get cash flowing, then place `map` once you can afford it to sell
+build time (Sand → Glass or Sand → Silicon). A first playthrough is normally: lay a plain conveyor from your
+Observable to the Subscriber and subscribe to get cash flowing, then place `map` once you can afford it to sell
 refined materials. Later stages introduce more operators (`scan`, `debounceTime`, `combineLatest`,
-`switchMap`, …) and `interval` as a third source kind, each mirroring the real operator's semantics — see
+`switchMap`, …) and `interval` as a third creation operator, each mirroring the real operator's semantics — see
 [ROADMAP.md](./ROADMAP.md) for the full progression.
 
 ## Project structure (developer's perspective)
@@ -92,9 +95,9 @@ imports from rendering or the app layer, and rendering never imports from the ap
 ```mermaid
 flowchart TD
     subgraph sim["src/sim/ — pure TypeScript, framework-agnostic, deterministic"]
-        core["core/<br/>grid, delivery (backpressure),<br/>conveyor/source/sink, subscription (⏻/leak upkeep),<br/>editing (place/erase), eval-order, tick(), state"]
+        core["core/<br/>grid, delivery (backpressure),<br/>conveyor/observable/sink, subscription (⏻/leak upkeep),<br/>editing (place/erase), eval-order, tick(), state"]
         handlers["handlers/<br/>per-machine-kind strategy<br/>(registry.ts, map.ts, filter.ts, take.ts)"]
-        content["content/<br/>materials.ts (11 materials), recipes.ts,<br/>source-kinds.ts, stage1-layout.ts,<br/>machine-defs.ts, economy.ts"]
+        content["content/<br/>materials.ts (11 materials), recipes.ts,<br/>creation-kinds.ts, stage1-layout.ts,<br/>machine-defs.ts, economy.ts"]
         core --> handlers
         content --> core
     end
@@ -129,7 +132,7 @@ tens of thousands of ticks), then publishes a fresh top-level object to an Angul
 sees it. One consequence: **never hold a `SimState` reference across a `tick()` call** — always re-read
 `engine.state()`. `PixiAppFactory` exists purely as an injectable seam so `GameCanvasComponent` can be unit-tested
 via Angular's `TestBed` provider overrides instead of mocking WebGL. `OnboardingService` drives milestone-triggered
-coach-marks based on actual play progress (source placed, first subscription, first sale, etc.).
+coach-marks based on actual play progress (Observable placed, first subscription, first sale, etc.).
 
 ## Testing
 
@@ -170,7 +173,8 @@ Angular/TypeScript/testing/commit conventions this repo follows.
 
 ## Additional resources
 
-- [ROADMAP.md](./ROADMAP.md) — full operator/source progression, planned features, and material
+- [GLOSSARY.md](./GLOSSARY.md) — canonical terminology, and which half of it is RxJS vs the game
+- [ROADMAP.md](./ROADMAP.md) — full operator progression, planned features, and material
   graph design
 - [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli)
 - [PixiJS v8 docs](https://pixijs.com/8.x/guides)

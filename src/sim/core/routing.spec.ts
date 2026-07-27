@@ -6,16 +6,22 @@ import {
   feederDirection,
   inferConveyorDirection,
   isBasePowered,
-  isSourceConnectedToBase,
+  isObservableConnectedToBase,
   machinePorts,
   poweredConveyors,
-  reachableFromSources,
+  reachableFromObservables,
   traceReachableMaterials,
-  traceSourceChain,
-  traceUpstreamSource,
+  traceObservableChain,
+  traceUpstreamObservable,
 } from './routing';
 import { redirectConveyor } from './editing';
-import { addConveyor, addMachine, addSink, addSource, emptyState } from '../testing/state-builder';
+import {
+  addConveyor,
+  addMachine,
+  addSink,
+  addObservable,
+  emptyState,
+} from '../testing/state-builder';
 
 const POS = { x: 3, y: 3 };
 
@@ -80,9 +86,9 @@ describe('machinePorts', () => {
     });
   });
 
-  it('ignores non-conveyor neighbors, such as a source sitting directly next to the position', () => {
+  it('ignores non-conveyor neighbors, such as an observable sitting directly next to the position', () => {
     const state = emptyState();
-    addSource(state, { x: 2, y: 3 });
+    addObservable(state, { x: 2, y: 3 });
 
     expect(machinePorts(state, POS)).toEqual({
       inSide: null,
@@ -186,10 +192,10 @@ describe('conveyorInSide', () => {
     expect(machinePorts(state, POS).inSide).toBeNull(); // machinePorts ignores the machine neighbor
   });
 
-  it('resolves the incoming side from a source whose output feeds an existing exit conveyor', () => {
+  it('resolves the incoming side from an observable whose output feeds an existing exit conveyor', () => {
     const state = emptyState();
-    addSource(state, { x: 2, y: 3 }); // west of the position
-    addConveyor(state, POS, 'east'); // the exit conveyor, fed by the source
+    addObservable(state, { x: 2, y: 3 }); // west of the position
+    addConveyor(state, POS, 'east'); // the exit conveyor, fed by the observable
 
     expect(conveyorInSide(state, POS)).toBe('west');
   });
@@ -209,9 +215,9 @@ describe('inferConveyorDirection', () => {
     expect(inferConveyorDirection(state, POS)).toBe('south');
   });
 
-  it('falls back to the default next to a bare source, which has no direction of its own', () => {
+  it('falls back to the default next to a bare observable, which has no direction of its own', () => {
     const state = emptyState();
-    addSource(state, { x: 2, y: 3 }); // west of POS, but a source never hints a direction
+    addObservable(state, { x: 2, y: 3 }); // west of POS, but an observable never hints a direction
 
     expect(inferConveyorDirection(state, POS)).toBe('east');
   });
@@ -343,9 +349,9 @@ describe('poweredConveyors', () => {
     expect(poweredConveyors(state)).toEqual(new Set());
   });
 
-  it('powers every conveyor in a chain fed by a subscribed source', () => {
+  it('powers every conveyor in a chain fed by a subscribed observable', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 });
+    addObservable(state, { x: 0, y: 3 });
     const a = addConveyor(state, { x: 1, y: 3 }, 'east');
     const b = addConveyor(state, { x: 2, y: 3 }, 'east');
     const c = addConveyor(state, { x: 3, y: 3 }, 'east');
@@ -355,10 +361,10 @@ describe('poweredConveyors', () => {
     expect(powered).toEqual(new Set([a.id, b.id, c.id]));
   });
 
-  it('powers nothing when the feeding source is unsubscribed', () => {
+  it('powers nothing when the feeding observable is unsubscribed', () => {
     const state = emptyState();
     state.subscribed = false;
-    addSource(state, { x: 0, y: 3 });
+    addObservable(state, { x: 0, y: 3 });
     addConveyor(state, { x: 1, y: 3 }, 'east');
 
     expect(poweredConveyors(state)).toEqual(new Set());
@@ -366,7 +372,7 @@ describe('poweredConveyors', () => {
 
   it('leaves an unrelated, disconnected chain unpowered', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 });
+    addObservable(state, { x: 0, y: 3 });
     addConveyor(state, { x: 1, y: 3 }, 'east');
     const stray = addConveyor(state, { x: 6, y: 6 }, 'east');
 
@@ -375,7 +381,7 @@ describe('poweredConveyors', () => {
 
   it('powers both sides of a chain split by a machine, following through its output', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 });
+    addObservable(state, { x: 0, y: 3 });
     const before = addConveyor(state, { x: 1, y: 3 }, 'east'); // feeds the machine
     addMachine(state, 'map', { x: 2, y: 3 });
     const after = addConveyor(state, { x: 3, y: 3 }, 'east'); // fed by the machine's output
@@ -388,7 +394,7 @@ describe('poweredConveyors', () => {
 
   it('powers straight through two machines built directly next to each other, with no conveyor between', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 });
+    addObservable(state, { x: 0, y: 3 });
     const before = addConveyor(state, { x: 1, y: 3 }, 'east'); // feeds the first machine
     addMachine(state, 'map', { x: 2, y: 3 }, undefined, 'east');
     addMachine(state, 'map', { x: 3, y: 3 }, undefined, 'east'); // directly adjacent, no bridge conveyor
@@ -402,7 +408,7 @@ describe('poweredConveyors', () => {
 
   it('does not power a chain feeding into a machine with no further output', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 });
+    addObservable(state, { x: 0, y: 3 });
     const before = addConveyor(state, { x: 1, y: 3 }, 'east'); // feeds the machine, dead-ends there
     addMachine(state, 'map', { x: 2, y: 3 });
 
@@ -411,7 +417,7 @@ describe('poweredConveyors', () => {
 
   it('stops cleanly at a sink without erroring', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 });
+    addObservable(state, { x: 0, y: 3 });
     const a = addConveyor(state, { x: 1, y: 3 }, 'east');
     addSink(state, { x: 2, y: 3 });
 
@@ -428,10 +434,10 @@ describe('isBasePowered', () => {
     expect(isBasePowered(state)).toBe(false);
   });
 
-  it('is true when the entry conveyor is reachable from a subscribed source', () => {
+  it('is true when the entry conveyor is reachable from a subscribed observable', () => {
     const state = emptyState();
     state.base = { min: { x: 4, y: 4 }, max: { x: 6, y: 6 } };
-    addSource(state, { x: 0, y: 4 });
+    addObservable(state, { x: 0, y: 4 });
     addConveyor(state, { x: 1, y: 4 }, 'east');
     addConveyor(state, { x: 2, y: 4 }, 'east');
     addConveyor(state, { x: 3, y: 4 }, 'east'); // points into the base at (4,4)
@@ -448,148 +454,148 @@ describe('isBasePowered', () => {
   });
 });
 
-describe('isSourceConnectedToBase', () => {
+describe('isObservableConnectedToBase', () => {
   it('returns false when no base entry conveyor exists', () => {
     const state = emptyState();
-    const source = addSource(state, { x: 0, y: 3 });
+    const observable = addObservable(state, { x: 0, y: 3 });
     addConveyor(state, { x: 1, y: 3 }, 'east');
 
-    expect(isSourceConnectedToBase(state, source)).toBe(false);
+    expect(isObservableConnectedToBase(state, observable)).toBe(false);
   });
 
-  it('returns false when source has no outgoing conveyor', () => {
+  it('returns false when observable has no outgoing conveyor', () => {
     const state = emptyState();
     state.base = { min: { x: 4, y: 3 }, max: { x: 6, y: 5 } };
-    const source = addSource(state, { x: 0, y: 3 });
+    const observable = addObservable(state, { x: 0, y: 3 });
     addConveyor(state, { x: 3, y: 3 }, 'east');
 
-    expect(isSourceConnectedToBase(state, source)).toBe(false);
+    expect(isObservableConnectedToBase(state, observable)).toBe(false);
   });
 
-  it('returns true when a valid conveyor path connects source to base entry conveyor', () => {
+  it('returns true when a valid conveyor path connects observable to base entry conveyor', () => {
     const state = emptyState();
     state.base = { min: { x: 4, y: 3 }, max: { x: 6, y: 5 } };
-    const source = addSource(state, { x: 0, y: 3 });
+    const observable = addObservable(state, { x: 0, y: 3 });
     addConveyor(state, { x: 1, y: 3 }, 'east');
     addConveyor(state, { x: 2, y: 3 }, 'east');
     addConveyor(state, { x: 3, y: 3 }, 'east');
 
-    expect(isSourceConnectedToBase(state, source)).toBe(true);
+    expect(isObservableConnectedToBase(state, observable)).toBe(true);
   });
 
   it('returns false when conveyor path dead-ends before reaching entry conveyor', () => {
     const state = emptyState();
     state.base = { min: { x: 4, y: 3 }, max: { x: 6, y: 5 } };
-    const source = addSource(state, { x: 0, y: 3 });
+    const observable = addObservable(state, { x: 0, y: 3 });
     addConveyor(state, { x: 1, y: 3 }, 'east');
     addConveyor(state, { x: 2, y: 3 }, 'east');
 
-    expect(isSourceConnectedToBase(state, source)).toBe(false);
+    expect(isObservableConnectedToBase(state, observable)).toBe(false);
   });
 
   it('returns false when path contains a cycle and never reaches entry conveyor', () => {
     const state = emptyState();
     state.base = { min: { x: 6, y: 3 }, max: { x: 8, y: 5 } };
-    const source = addSource(state, { x: 0, y: 3 });
+    const observable = addObservable(state, { x: 0, y: 3 });
     addConveyor(state, { x: 1, y: 3 }, 'east');
     addConveyor(state, { x: 2, y: 3 }, 'south');
     addConveyor(state, { x: 2, y: 4 }, 'west');
     addConveyor(state, { x: 1, y: 4 }, 'north');
 
-    expect(isSourceConnectedToBase(state, source)).toBe(false);
+    expect(isObservableConnectedToBase(state, observable)).toBe(false);
   });
 
   it('returns true when path goes through a machine before reaching entry conveyor', () => {
     const state = emptyState();
     state.base = { min: { x: 5, y: 3 }, max: { x: 7, y: 5 } };
-    const source = addSource(state, { x: 0, y: 3 });
+    const observable = addObservable(state, { x: 0, y: 3 });
     addConveyor(state, { x: 1, y: 3 }, 'east');
     addMachine(state, 'map', { x: 2, y: 3 });
     addConveyor(state, { x: 3, y: 3 }, 'east');
     addConveyor(state, { x: 4, y: 3 }, 'east');
 
-    expect(isSourceConnectedToBase(state, source)).toBe(true);
+    expect(isObservableConnectedToBase(state, observable)).toBe(true);
   });
 
   it('returns false when machine has no outgoing conveyor', () => {
     const state = emptyState();
     state.base = { min: { x: 4, y: 3 }, max: { x: 6, y: 5 } };
-    const source = addSource(state, { x: 0, y: 3 });
+    const observable = addObservable(state, { x: 0, y: 3 });
     addConveyor(state, { x: 1, y: 3 }, 'east');
     addMachine(state, 'map', { x: 2, y: 3 });
 
-    expect(isSourceConnectedToBase(state, source)).toBe(false);
+    expect(isObservableConnectedToBase(state, observable)).toBe(false);
   });
 });
 
-describe('traceSourceChain', () => {
-  it('reports no machines and no sink for a source with nothing built yet', () => {
+describe('traceObservableChain', () => {
+  it('reports no machines and no sink for an observable with nothing built yet', () => {
     const state = emptyState();
-    const source = addSource(state, { x: 0, y: 3 });
+    const observable = addObservable(state, { x: 0, y: 3 });
 
-    expect(traceSourceChain(state, source)).toEqual({ machines: [], sink: null });
+    expect(traceObservableChain(state, observable)).toEqual({ machines: [], sink: null });
   });
 
   it('finds the sink directly, with no machines, over a plain conveyor run', () => {
     const state = emptyState();
-    const source = addSource(state, { x: 0, y: 3 });
+    const observable = addObservable(state, { x: 0, y: 3 });
     addConveyor(state, { x: 1, y: 3 }, 'east');
     const sink = addSink(state, { x: 2, y: 3 });
 
-    expect(traceSourceChain(state, source)).toEqual({ machines: [], sink });
+    expect(traceObservableChain(state, observable)).toEqual({ machines: [], sink });
   });
 
   it('collects a machine encountered along the way, then the sink', () => {
     const state = emptyState();
-    const source = addSource(state, { x: 0, y: 3 });
+    const observable = addObservable(state, { x: 0, y: 3 });
     addConveyor(state, { x: 1, y: 3 }, 'east');
     const machine = addMachine(state, 'map', { x: 2, y: 3 });
     addConveyor(state, { x: 3, y: 3 }, 'east');
     const sink = addSink(state, { x: 4, y: 3 });
 
-    expect(traceSourceChain(state, source)).toEqual({ machines: [machine], sink });
+    expect(traceObservableChain(state, observable)).toEqual({ machines: [machine], sink });
   });
 
   it('reports the machine but no sink when the chain dead-ends after it', () => {
     const state = emptyState();
-    const source = addSource(state, { x: 0, y: 3 });
+    const observable = addObservable(state, { x: 0, y: 3 });
     addConveyor(state, { x: 1, y: 3 }, 'east');
     const machine = addMachine(state, 'map', { x: 2, y: 3 });
 
-    expect(traceSourceChain(state, source)).toEqual({ machines: [machine], sink: null });
+    expect(traceObservableChain(state, observable)).toEqual({ machines: [machine], sink: null });
   });
 });
 
-describe('traceUpstreamSource', () => {
+describe('traceUpstreamObservable', () => {
   it('returns undefined when nothing feeds the position', () => {
     const state = emptyState();
 
-    expect(traceUpstreamSource(state, { x: 3, y: 3 })).toBeUndefined();
+    expect(traceUpstreamObservable(state, { x: 3, y: 3 })).toBeUndefined();
   });
 
-  it('finds the source directly feeding a position over a plain conveyor run', () => {
+  it('finds the observable directly feeding a position over a plain conveyor run', () => {
     const state = emptyState();
-    const source = addSource(state, { x: 0, y: 3 });
+    const observable = addObservable(state, { x: 0, y: 3 });
     addConveyor(state, { x: 1, y: 3 }, 'east');
 
-    expect(traceUpstreamSource(state, { x: 2, y: 3 })).toBe(source);
+    expect(traceUpstreamObservable(state, { x: 2, y: 3 })).toBe(observable);
   });
 
-  it('hops backward over an interposed machine to reach the source', () => {
+  it('hops backward over an interposed machine to reach the observable', () => {
     const state = emptyState();
-    const source = addSource(state, { x: 0, y: 3 });
+    const observable = addObservable(state, { x: 0, y: 3 });
     addConveyor(state, { x: 1, y: 3 }, 'east');
     addMachine(state, 'map', { x: 2, y: 3 });
     addConveyor(state, { x: 3, y: 3 }, 'east');
 
-    expect(traceUpstreamSource(state, { x: 4, y: 3 })).toBe(source);
+    expect(traceUpstreamObservable(state, { x: 4, y: 3 })).toBe(observable);
   });
 
-  it('returns undefined when the chain dead-ends without a source', () => {
+  it('returns undefined when the chain dead-ends without an observable', () => {
     const state = emptyState();
     addConveyor(state, { x: 1, y: 3 }, 'east');
 
-    expect(traceUpstreamSource(state, { x: 2, y: 3 })).toBeUndefined();
+    expect(traceUpstreamObservable(state, { x: 2, y: 3 })).toBeUndefined();
   });
 });
 
@@ -600,9 +606,9 @@ describe('traceReachableMaterials', () => {
     expect(traceReachableMaterials(state, { x: 3, y: 3 })).toEqual(new Set());
   });
 
-  it("is the source's own sequence, deduplicated, with no machines in between", () => {
+  it("is the observable's own sequence, deduplicated, with no machines in between", () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 }, { sequence: ['carbon', 'iron', 'carbon'] });
+    addObservable(state, { x: 0, y: 3 }, { sequence: ['carbon', 'iron', 'carbon'] });
     addConveyor(state, { x: 1, y: 3 }, 'east');
 
     expect(traceReachableMaterials(state, { x: 2, y: 3 })).toEqual(new Set(['carbon', 'iron']));
@@ -610,7 +616,7 @@ describe('traceReachableMaterials', () => {
 
   it('narrows to only the recipe output once a matching map sits upstream', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 }, { sequence: ['sand', 'iron'] });
+    addObservable(state, { x: 0, y: 3 }, { sequence: ['sand', 'iron'] });
     addConveyor(state, { x: 1, y: 3 }, 'east');
     addMachine(state, 'map', { x: 2, y: 3 }, 'makeGlass'); // sand -> glass
     addConveyor(state, { x: 3, y: 3 }, 'east');
@@ -620,7 +626,7 @@ describe('traceReachableMaterials', () => {
 
   it("is empty once a map sits upstream whose recipe input can't ever arrive", () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 }, { sequence: ['iron'] });
+    addObservable(state, { x: 0, y: 3 }, { sequence: ['iron'] });
     addConveyor(state, { x: 1, y: 3 }, 'east');
     addMachine(state, 'map', { x: 2, y: 3 }, 'makeGlass'); // only accepts sand
     addConveyor(state, { x: 3, y: 3 }, 'east');
@@ -630,7 +636,7 @@ describe('traceReachableMaterials', () => {
 
   it('narrows to the allow-list once a filter sits upstream', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 }, { sequence: ['carbon', 'iron', 'slag'] });
+    addObservable(state, { x: 0, y: 3 }, { sequence: ['carbon', 'iron', 'slag'] });
     addConveyor(state, { x: 1, y: 3 }, 'east');
     addMachine(state, 'filter', { x: 2, y: 3 }, ['carbon', 'iron']);
     addConveyor(state, { x: 3, y: 3 }, 'east');
@@ -640,7 +646,7 @@ describe('traceReachableMaterials', () => {
 
   it("passes materials through a 'take' unchanged", () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 }, { sequence: ['carbon', 'iron'] });
+    addObservable(state, { x: 0, y: 3 }, { sequence: ['carbon', 'iron'] });
     addConveyor(state, { x: 1, y: 3 }, 'east');
     addMachine(state, 'take', { x: 2, y: 3 }, 3);
     addConveyor(state, { x: 3, y: 3 }, 'east');
@@ -650,7 +656,7 @@ describe('traceReachableMaterials', () => {
 
   it('is empty once an unconfigured map sits upstream, since it blocks every packet', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 }, { sequence: ['sand', 'iron'] });
+    addObservable(state, { x: 0, y: 3 }, { sequence: ['sand', 'iron'] });
     addConveyor(state, { x: 1, y: 3 }, 'east');
     addMachine(state, 'map', { x: 2, y: 3 }, null);
     addConveyor(state, { x: 3, y: 3 }, 'east');
@@ -660,7 +666,7 @@ describe('traceReachableMaterials', () => {
 
   it('is empty once an unconfigured filter sits upstream, since it blocks every packet', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 }, { sequence: ['carbon', 'iron'] });
+    addObservable(state, { x: 0, y: 3 }, { sequence: ['carbon', 'iron'] });
     addConveyor(state, { x: 1, y: 3 }, 'east');
     addMachine(state, 'filter', { x: 2, y: 3 }, null);
     addConveyor(state, { x: 3, y: 3 }, 'east');
@@ -668,9 +674,9 @@ describe('traceReachableMaterials', () => {
     expect(traceReachableMaterials(state, { x: 4, y: 3 })).toEqual(new Set());
   });
 
-  it('composes multiple machines in source-to-position flow order', () => {
+  it('composes multiple machines in observable-to-position flow order', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 3 }, { sequence: ['sand', 'iron', 'slag'] });
+    addObservable(state, { x: 0, y: 3 }, { sequence: ['sand', 'iron', 'slag'] });
     addConveyor(state, { x: 1, y: 3 }, 'east');
     addMachine(state, 'filter', { x: 2, y: 3 }, ['sand', 'slag']);
     addConveyor(state, { x: 3, y: 3 }, 'east');
@@ -686,16 +692,16 @@ describe('activeEntityIds', () => {
   it('returns empty set when not subscribed', () => {
     const state = emptyState();
     state.subscribed = false;
-    addSource(state, { x: 0, y: 1 });
+    addObservable(state, { x: 0, y: 1 });
     addConveyor(state, { x: 1, y: 1 }, 'east');
 
     expect(activeEntityIds(state).size).toBe(0);
   });
 
-  it('includes source, conveyors, and machines on active paths when subscribed', () => {
+  it('includes observable, conveyors, and machines on active paths when subscribed', () => {
     const state = emptyState();
     state.subscribed = true;
-    const src = addSource(state, { x: 0, y: 1 });
+    const src = addObservable(state, { x: 0, y: 1 });
     const c1 = addConveyor(state, { x: 1, y: 1 }, 'east');
     const m = addMachine(state, 'map', { x: 2, y: 1 });
     const c2 = addConveyor(state, { x: 3, y: 1 }, 'east');
@@ -708,10 +714,10 @@ describe('activeEntityIds', () => {
     expect(active.has(c2.id)).toBe(true);
   });
 
-  it('excludes entities not connected to any source', () => {
+  it('excludes entities not connected to any observable', () => {
     const state = emptyState();
     state.subscribed = true;
-    addSource(state, { x: 0, y: 1 });
+    addObservable(state, { x: 0, y: 1 });
     addConveyor(state, { x: 1, y: 1 }, 'east');
     const orphan = addConveyor(state, { x: 6, y: 3 }, 'east');
 
@@ -721,15 +727,15 @@ describe('activeEntityIds', () => {
   });
 });
 
-describe('reachableFromSources', () => {
-  it('includes a source→conveyor→machine chain even when not subscribed', () => {
+describe('reachableFromObservables', () => {
+  it('includes an observable→conveyor→machine chain even when not subscribed', () => {
     const state = emptyState();
     state.subscribed = false;
-    const src = addSource(state, { x: 0, y: 1 });
+    const src = addObservable(state, { x: 0, y: 1 });
     const c1 = addConveyor(state, { x: 1, y: 1 }, 'east');
     const m = addMachine(state, 'map', { x: 2, y: 1 });
 
-    const reachable = reachableFromSources(state);
+    const reachable = reachableFromObservables(state);
 
     expect(reachable.has(src.id)).toBe(true);
     expect(reachable.has(c1.id)).toBe(true);
@@ -739,13 +745,13 @@ describe('reachableFromSources', () => {
   it('excludes a conveyor orphaned by a mid-chain redirect, regardless of subscription', () => {
     const state = emptyState();
     state.subscribed = false;
-    addSource(state, { x: 0, y: 0 });
+    addObservable(state, { x: 0, y: 0 });
     addConveyor(state, { x: 1, y: 0 }, 'south'); // B, will be redirected
     const orphan = addConveyor(state, { x: 1, y: 1 }, 'south'); // C, becomes orphaned
     redirectConveyor(state, { x: 1, y: 0 }, 'east');
     const terminal = addConveyor(state, { x: 2, y: 0 }, 'east'); // D, the real new terminal
 
-    const reachable = reachableFromSources(state);
+    const reachable = reachableFromObservables(state);
 
     expect(reachable.has(orphan.id)).toBe(false);
     expect(reachable.has(terminal.id)).toBe(true);
@@ -754,10 +760,10 @@ describe('reachableFromSources', () => {
   it('is not gated on state.subscribed, unlike activeEntityIds', () => {
     const state = emptyState();
     state.subscribed = false;
-    addSource(state, { x: 0, y: 1 });
+    addObservable(state, { x: 0, y: 1 });
     addConveyor(state, { x: 1, y: 1 }, 'east');
 
-    expect(reachableFromSources(state).size).toBeGreaterThan(0);
+    expect(reachableFromObservables(state).size).toBeGreaterThan(0);
     expect(activeEntityIds(state).size).toBe(0);
   });
 });

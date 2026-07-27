@@ -1,4 +1,4 @@
-import { findEntityAt, findMine, inBounds } from './grid';
+import { findEntityAt, findSource, inBounds } from './grid';
 import type { ConveyorEntity } from './entities';
 import type { SimState } from './state';
 import { oppositeDirection, samePos, translate } from './types';
@@ -9,7 +9,7 @@ export function isInsideBase(rect: GridRect | null, pos: GridPos): boolean {
   return pos.x >= rect.min.x && pos.x <= rect.max.x && pos.y >= rect.min.y && pos.y <= rect.max.y;
 }
 
-/** The ring of cells exactly one cell outside the base rect — pipes only, no machines or sources. */
+/** The ring of cells exactly one cell outside the base rect — pipes only, no machines or observables. */
 export function isInBaseBuffer(rect: GridRect | null, pos: GridPos): boolean {
   if (!rect || isInsideBase(rect, pos)) return false;
   return (
@@ -80,7 +80,7 @@ function stripCells(rect: GridRect, edge: Direction, coord: number): GridPos[] {
 
 function stripIsClear(state: SimState, rect: GridRect, edge: Direction, coord: number): boolean {
   return stripCells(rect, edge, coord).every(
-    (pos) => inBounds(state, pos) && !findEntityAt(state, pos) && !findMine(state, pos),
+    (pos) => inBounds(state, pos) && !findEntityAt(state, pos) && !findSource(state, pos),
   );
 }
 
@@ -98,7 +98,7 @@ function stripContainsSink(
 
 /**
  * Moves one edge of the base by exactly one cell. Expansion is blocked by the grid boundary, an
- * occupied cell, or a marked mine along the new strip; shrinking is blocked if the strip being
+ * occupied cell, or a marked source along the new strip; shrinking is blocked if the strip being
  * removed contains the sink, or if it would invert the rect. Single-step so a drag gesture can
  * call it once per grid-line crossed and get a natural, obstacle-respecting creep.
  */

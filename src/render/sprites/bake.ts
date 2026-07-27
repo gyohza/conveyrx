@@ -11,8 +11,8 @@ export function bakeTexture<TSource extends Destroyable, TTexture>(
   draw: () => TSource,
   resolution: number,
 ): TTexture {
-  const source = draw();
-  const texture = renderer.generateTexture({ target: source, resolution });
-  source.destroy();
+  const graphic = draw();
+  const texture = renderer.generateTexture({ target: graphic, resolution });
+  graphic.destroy();
   return texture;
 }

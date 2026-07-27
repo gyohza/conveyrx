@@ -13,8 +13,8 @@ import { SETUP_HALLMARK_ID } from '@app/content/milestones';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
 import { OF_PLACEMENT_COST } from '@sim/content/economy';
 import { RECIPES } from '@sim/content/recipes';
-import { SOURCE_KINDS } from '@sim/content/source-kinds';
-import { STAGE1_MINES } from '@sim/content/stage1-layout';
+import { CREATION_KINDS } from '@sim/content/creation-kinds';
+import { STAGE1_SOURCES } from '@sim/content/stage1-layout';
 import { FILTER_UNLOCK_SLAG_SALE_COUNT } from '@sim/content/unlock-gates';
 
 function pressKey(key: string): void {
@@ -53,7 +53,7 @@ describe('ToolbarComponent', () => {
     const text = element.textContent ?? '';
     expect(text).toContain('Cursor');
     expect(text).toContain('Erase');
-    expect(text).toContain(SOURCE_KINDS.of.label);
+    expect(text).toContain(CREATION_KINDS.of.label);
     expect(text).toContain(`Ƶ${OF_PLACEMENT_COST}`);
     expect(text).toContain('map');
     expect(text).toContain(`Ƶ${RECIPES.makeGlass.cost}`);
@@ -62,12 +62,12 @@ describe('ToolbarComponent', () => {
     expect(headings).toEqual(['Tools', 'Creation', 'Operators']);
   });
 
-  it('explains the "source" RxJS terminology via a tooltip instead of the category name', () => {
+  it('explains the "observable" RxJS terminology via a tooltip instead of the category name', () => {
     const fixture = TestBed.createComponent(ToolbarComponent);
     fixture.detectChanges();
 
-    const sourceButton = findButton(fixture, SOURCE_KINDS.of.label);
-    expect(sourceButton.title.toLowerCase()).toContain('source');
+    const observableButton = findButton(fixture, CREATION_KINDS.of.label);
+    expect(observableButton.title.toLowerCase()).toContain('observable');
   });
 
   it('does not render a rotate control', () => {
@@ -89,7 +89,7 @@ describe('ToolbarComponent', () => {
     const fixture = TestBed.createComponent(ToolbarComponent);
     fixture.detectChanges();
 
-    const ofButton = findButton(fixture, SOURCE_KINDS.of.label);
+    const ofButton = findButton(fixture, CREATION_KINDS.of.label);
     ofButton.click();
     fixture.detectChanges();
 
@@ -138,7 +138,7 @@ describe('ToolbarComponent', () => {
     const fixture = TestBed.createComponent(ToolbarComponent);
     fixture.detectChanges();
 
-    const ofHost = findToolButtonHost(fixture, SOURCE_KINDS.of.label);
+    const ofHost = findToolButtonHost(fixture, CREATION_KINDS.of.label);
     expect(ofHost.querySelector('[aria-hidden="true"]')).toBeNull();
   });
 
@@ -201,7 +201,7 @@ describe('ToolbarComponent', () => {
     it('leaves the selected cell untouched for every build-tool hotkey — all tools are drag-only', () => {
       const tools = TestBed.inject(BuildToolService);
       const engine = TestBed.inject(SimEngineService);
-      engine.state().economy.cash = 1000; // enough to afford every tool, including source
+      engine.state().economy.cash = 1000; // enough to afford every tool, including observable
       engine.state().economy.peakCash = 100;
       engine.place({ type: 'conveyor', direction: 'east' }, { x: 2, y: 2 });
       tools.selectCell({ x: 2, y: 2 });
@@ -233,34 +233,34 @@ describe('ToolbarComponent', () => {
       expect(tools.selectedCell()).toBeNull();
     });
 
-    it('refuses to erase the source with Delete/Backspace while onboarding setup is still in progress', () => {
+    it('refuses to erase the observable with Delete/Backspace while onboarding setup is still in progress', () => {
       const tools = TestBed.inject(BuildToolService);
       const engine = TestBed.inject(SimEngineService);
       engine.state().economy.cash = 1000;
-      engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
-      tools.selectCell(STAGE1_MINES[0].position);
+      engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
+      tools.selectCell(STAGE1_SOURCES[0].position);
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
 
       pressKey('Delete');
 
-      expect(Object.values(engine.state().sources)).toHaveLength(1);
-      expect(tools.selectedCell()).toEqual(STAGE1_MINES[0].position);
+      expect(Object.values(engine.state().observables)).toHaveLength(1);
+      expect(tools.selectedCell()).toEqual(STAGE1_SOURCES[0].position);
     });
 
-    it('erases the source with Delete/Backspace once onboarding setup has completed', () => {
+    it('erases the observable with Delete/Backspace once onboarding setup has completed', () => {
       const tools = TestBed.inject(BuildToolService);
       const engine = TestBed.inject(SimEngineService);
       engine.state().economy.cash = 1000;
-      engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+      engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
       TestBed.inject(OnboardingService).dismiss(SETUP_HALLMARK_ID);
-      tools.selectCell(STAGE1_MINES[0].position);
+      tools.selectCell(STAGE1_SOURCES[0].position);
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
 
       pressKey('Delete');
 
-      expect(Object.values(engine.state().sources)).toHaveLength(0);
+      expect(Object.values(engine.state().observables)).toHaveLength(0);
       expect(tools.selectedCell()).toBeNull();
     });
 
@@ -306,7 +306,7 @@ describe('ToolbarComponent', () => {
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
 
-      startDrag(fixture, SOURCE_KINDS.of.label);
+      startDrag(fixture, CREATION_KINDS.of.label);
 
       expect(ui.toolbarDrag()?.kind).toBe('of');
       const ghost = (fixture.nativeElement as HTMLElement).querySelector(
@@ -320,7 +320,7 @@ describe('ToolbarComponent', () => {
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
 
-      findButton(fixture, SOURCE_KINDS.of.label).dispatchEvent(
+      findButton(fixture, CREATION_KINDS.of.label).dispatchEvent(
         new PointerEvent('pointerdown', { clientX: 10, clientY: 10, bubbles: true }),
       );
       document.dispatchEvent(new PointerEvent('pointermove', { clientX: 12, clientY: 12 }));
@@ -329,44 +329,44 @@ describe('ToolbarComponent', () => {
       expect(ui.toolbarDrag()).toBeNull();
     });
 
-    it('dropping on the mine builds the source there', () => {
+    it('dropping on the source builds the observable there', () => {
       const engine = TestBed.inject(SimEngineService);
-      registerViewport(STAGE1_MINES[0].position);
+      registerViewport(STAGE1_SOURCES[0].position);
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
 
-      startDrag(fixture, SOURCE_KINDS.of.label);
+      startDrag(fixture, CREATION_KINDS.of.label);
       document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
 
-      const sources = Object.values(engine.state().sources);
-      expect(sources).toHaveLength(1);
-      expect(sources[0].kind).toBe('of');
+      const observables = Object.values(engine.state().observables);
+      expect(observables).toHaveLength(1);
+      expect(observables[0].kind).toBe('of');
     });
 
     it('dropping of opens its arg picker on the freshly-placed cell', () => {
       const tools = TestBed.inject(BuildToolService);
-      registerViewport(STAGE1_MINES[0].position);
+      registerViewport(STAGE1_SOURCES[0].position);
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
 
-      startDrag(fixture, SOURCE_KINDS.of.label);
+      startDrag(fixture, CREATION_KINDS.of.label);
       document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
 
-      expect(tools.selectedCell()).toEqual(STAGE1_MINES[0].position);
+      expect(tools.selectedCell()).toEqual(STAGE1_SOURCES[0].position);
     });
 
-    it('dropping on a cell with no mine builds nothing and clears the drag', () => {
+    it('dropping on a cell with no source builds nothing and clears the drag', () => {
       const engine = TestBed.inject(SimEngineService);
       const ui = TestBed.inject(UiStateService);
       registerViewport({ x: 4, y: 2 });
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
 
-      startDrag(fixture, SOURCE_KINDS.of.label);
+      startDrag(fixture, CREATION_KINDS.of.label);
       document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
       fixture.detectChanges();
 
-      expect(Object.values(engine.state().sources)).toHaveLength(0);
+      expect(Object.values(engine.state().observables)).toHaveLength(0);
       expect(ui.toolbarDrag()).toBeNull();
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('.pointer-events-none.fixed'),
@@ -380,10 +380,10 @@ describe('ToolbarComponent', () => {
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
 
-      startDrag(fixture, SOURCE_KINDS.of.label);
+      startDrag(fixture, CREATION_KINDS.of.label);
       document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
 
-      expect(Object.values(engine.state().sources)).toHaveLength(0);
+      expect(Object.values(engine.state().observables)).toHaveLength(0);
       expect(ui.toolbarDrag()).toBeNull();
     });
 
@@ -392,7 +392,7 @@ describe('ToolbarComponent', () => {
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
 
-      startDrag(fixture, SOURCE_KINDS.of.label);
+      startDrag(fixture, CREATION_KINDS.of.label);
       document.dispatchEvent(new PointerEvent('pointermove', { clientX: 300, clientY: 250 }));
 
       expect(ui.toolbarDrag()).toEqual({ kind: 'of', x: 300, y: 250 });
@@ -400,7 +400,7 @@ describe('ToolbarComponent', () => {
   });
 
   describe('dragging an operator onto the grid', () => {
-    const PIPE_POS = { x: STAGE1_MINES[0].position.x + 1, y: STAGE1_MINES[0].position.y };
+    const PIPE_POS = { x: STAGE1_SOURCES[0].position.x + 1, y: STAGE1_SOURCES[0].position.y };
 
     function registerViewport(cell: GridPos | null): void {
       TestBed.inject(GameViewportService).register({
@@ -561,21 +561,21 @@ describe('ToolbarComponent', () => {
 
       expect(Object.values(engine.state().conveyors)).toHaveLength(0);
       expect(Object.values(engine.state().machines)).toHaveLength(0);
-      expect(Object.values(engine.state().sources)).toHaveLength(0);
+      expect(Object.values(engine.state().observables)).toHaveLength(0);
     });
 
-    it('refuses to erase the source during onboarding setup', () => {
+    it('refuses to erase the observable during onboarding setup', () => {
       const engine = TestBed.inject(SimEngineService);
       engine.state().economy.cash = 1000;
-      engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
-      registerViewport(STAGE1_MINES[0].position);
+      engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
+      registerViewport(STAGE1_SOURCES[0].position);
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
 
       startDrag(fixture);
       document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
 
-      expect(Object.values(engine.state().sources)).toHaveLength(1);
+      expect(Object.values(engine.state().observables)).toHaveLength(1);
     });
   });
 });

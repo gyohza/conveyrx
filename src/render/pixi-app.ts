@@ -1,14 +1,14 @@
 import { Application, Container, Graphics } from 'pixi.js';
 import type { FederatedPointerEvent } from 'pixi.js';
 import type { MachineKind } from '@sim/core/entities';
-import type { SourceKind } from '@sim/content/source-kinds';
+import type { CreationKind } from '@sim/content/creation-kinds';
 import type { Direction, EntityId, GridRect } from '@sim/core/types';
 import type { SimEvent } from '@sim/core/events';
 import type { SimState } from '@sim/core/state';
 import type { GridPos } from '@sim/core/types';
 import { warmGameTextures } from './sprites/game-textures';
-import { drawConveyorTile, drawMachineTile, drawSourceTile } from './sprites/shapes';
-import { TILE_MACHINE_KINDS, TILE_SOURCE_KINDS } from './sprites/tile-registry';
+import { drawConveyorTile, drawMachineTile, drawObservableTile } from './sprites/shapes';
+import { TILE_MACHINE_KINDS, TILE_CREATION_KINDS } from './sprites/tile-registry';
 import { CELL_SIZE, WorldRenderer } from './sync/world-renderer';
 import type { Preview } from './sync/world-renderer';
 import { edgeAxis } from '@sim/core/base';
@@ -31,7 +31,7 @@ export interface InteractionHandlers {
   onPaintEnd(): void;
   /**
    * Whether a press starting on `pos` may grow into a pipe-laying drag instead of resolving as a
-   * plain click (see {@link onPipeDragStart}) — true for a placed source or an existing conveyor
+   * plain click (see {@link onPipeDragStart}) — true for a placed observable or an existing conveyor
    * cell, but only while no tool is armed (armed tools keep today's click-first behavior).
    */
   canStartPipeDrag(pos: GridPos): boolean;
@@ -39,7 +39,7 @@ export interface InteractionHandlers {
    * Fires once, synchronously at `pointerdown`, whenever a press arms a possible pipe-lay drag
    * (see {@link canStartPipeDrag}) — before it's known whether the gesture will resolve into an
    * actual drag or just a plain click. Its job is to close any open DOM overlay anchored to this
-   * cell (e.g. an `of` source's config picker) that could otherwise sit on top of the canvas and
+   * cell (e.g. an `of` observable's config picker) that could otherwise sit on top of the canvas and
    * swallow the pointer mid-drag, well before the pointer has moved anywhere near it.
    */
   onPipeDragArmed(): void;
@@ -49,15 +49,15 @@ export interface InteractionHandlers {
    * Fired immediately before the `onPaint` call for that same cell.
    */
   onPipeDragStart(): void;
-  /** Fires instead of `onPaint` when the press lands on a source tile, so dragging across it can't toggle it. */
-  onSourceClick(sourceId: EntityId): void;
+  /** Fires instead of `onPaint` when the press lands on an observable tile, so dragging across it can't toggle it. */
+  onObservableClick(observableId: EntityId): void;
   /** Fires instead of `onPaint` for any press inside {@link isSubscriberRegion} — the placed Subscriber's box, or either subscription CTA. */
   onSubscriberClick(pos: GridPos): void;
   /** Fires once per grid-line the pointer crosses while dragging one of the box's walls, instead of `onPaint`. */
   onSubscriberEdgeDrag(edge: Direction, direction: 1 | -1): void;
   /** Whether `edge` may currently grow — false shows a `not-allowed` cursor instead of the resize cursor when hovering that wall. */
   canGrowSubscriberEdge(edge: Direction): boolean;
-  /** Whether `pos` belongs to the Subscriber (box cell or either CTA), so it skips the normal build/paint flow the same way a source tile does. */
+  /** Whether `pos` belongs to the Subscriber (box cell or either CTA), so it skips the normal build/paint flow the same way an observable tile does. */
   isSubscriberRegion(pos: GridPos): boolean;
   isClickable(pos: GridPos): boolean;
   /**
@@ -75,12 +75,12 @@ const WALL_HIT_TOLERANCE = 8;
 export class PixiGameApp {
   private handlers?: InteractionHandlers;
   private gridSize = { width: 0, height: 0 };
-  private sourcePositions = new Map<string, EntityId>();
+  private observablePositions = new Map<string, EntityId>();
   private baseRect: GridRect | null = null;
   private baseScale = 1;
   private painting = false;
   private lastPaintedCell: GridPos | null = null;
-  private pendingPipeStart: { pos: GridPos; sourceId?: EntityId } | null = null;
+  private pendingPipeStart: { pos: GridPos; observableId?: EntityId } | null = null;
   private lastHoveredCell: GridPos | null = null;
   private resizingEdge: Direction | null = null;
   private readonly backdrop = new Graphics();
@@ -127,8 +127,8 @@ export class PixiGameApp {
 
   rebuildStatic(state: SimState): void {
     this.gridSize = { ...state.grid };
-    this.sourcePositions = new Map(
-      Object.values(state.sources).map((s) => [cellKey(s.position), s.id]),
+    this.observablePositions = new Map(
+      Object.values(state.observables).map((s) => [cellKey(s.position), s.id]),
     );
     this.baseRect = state.base;
     this.renderer.buildStatic(state);
@@ -191,7 +191,7 @@ export class PixiGameApp {
     this.updateCursor(this.lastHoveredCell, null);
   }
 
-  async extractThumbnails(): Promise<Record<MachineKind | 'conveyor' | SourceKind, string>> {
+  async extractThumbnails(): Promise<Record<MachineKind | 'conveyor' | CreationKind, string>> {
     const extract = async (draw: () => Graphics, clearColor?: string) => {
       const g = draw();
       const dataUrl = await this.app.renderer.extract.base64(
@@ -200,7 +200,7 @@ export class PixiGameApp {
       g.destroy();
       return dataUrl;
     };
-    const [conveyor, machineEntries, sourceEntries] = await Promise.all([
+    const [conveyor, machineEntries, observableEntries] = await Promise.all([
       extract(drawConveyorTile, '#76767c'),
       Promise.all(
         TILE_MACHINE_KINDS.map(
@@ -208,16 +208,16 @@ export class PixiGameApp {
         ),
       ),
       Promise.all(
-        TILE_SOURCE_KINDS.map(
-          async (kind) => [kind, await extract(() => drawSourceTile(kind))] as const,
+        TILE_CREATION_KINDS.map(
+          async (kind) => [kind, await extract(() => drawObservableTile(kind))] as const,
         ),
       ),
     ]);
     return {
       conveyor,
       ...Object.fromEntries(machineEntries),
-      ...Object.fromEntries(sourceEntries),
-    } as Record<MachineKind | 'conveyor' | SourceKind, string>;
+      ...Object.fromEntries(observableEntries),
+    } as Record<MachineKind | 'conveyor' | CreationKind, string>;
   }
 
   destroy(): void {
@@ -362,7 +362,7 @@ export class PixiGameApp {
       const rawPos = this.toGrid(event);
       const pos = rawPos && (this.handlers?.isInteractionAllowed(rawPos) ?? true) ? rawPos : null;
       if (pos) {
-        const sourceId = this.sourcePositions.get(cellKey(pos));
+        const observableId = this.observablePositions.get(cellKey(pos));
         if (this.handlers?.canStartPipeDrag(pos)) {
           // Ambiguous until the first cell-crossing: a plain release-in-place resolves as a click
           // (see `stopPainting`), a move to a new cell resolves as a pipe-lay drag (see the
@@ -370,12 +370,12 @@ export class PixiGameApp {
           this.handlers.onPipeDragArmed();
           this.painting = true;
           this.lastPaintedCell = pos;
-          this.pendingPipeStart = { pos, sourceId };
+          this.pendingPipeStart = { pos, observableId };
           this.updateCursor(pos, null);
           return;
         }
-        if (sourceId !== undefined) {
-          this.handlers?.onSourceClick(sourceId);
+        if (observableId !== undefined) {
+          this.handlers?.onObservableClick(observableId);
           return; // never enters the paint-drag flow, so dragging over it can't toggle it
         }
         if (this.handlers?.isSubscriberRegion(pos)) {
@@ -398,9 +398,9 @@ export class PixiGameApp {
     const stopPainting = () => {
       if (this.pendingPipeStart) {
         // The press never crossed into a new cell — resolve it as the plain click it turned out to be.
-        const { pos, sourceId } = this.pendingPipeStart;
+        const { pos, observableId } = this.pendingPipeStart;
         this.pendingPipeStart = null;
-        if (sourceId !== undefined) this.handlers?.onSourceClick(sourceId);
+        if (observableId !== undefined) this.handlers?.onObservableClick(observableId);
         else this.handlers?.onPaint(pos, null, null);
       }
       this.painting = false;
@@ -444,7 +444,7 @@ export class PixiGameApp {
     }
     const clickable =
       pos !== null &&
-      (this.sourcePositions.has(cellKey(pos)) ||
+      (this.observablePositions.has(cellKey(pos)) ||
         (this.handlers?.isSubscriberRegion(pos) ?? false) ||
         (this.handlers?.isClickable(pos) ?? false));
     this.app.canvas.style.cursor = clickable ? 'pointer' : 'default';

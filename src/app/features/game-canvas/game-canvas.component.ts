@@ -101,8 +101,8 @@ export class GameCanvasComponent {
         this.layingPipe = true;
         this.pipeDragPath.clear();
       },
-      onSourceClick: (sourceId) => {
-        const position = this.engine.state().sources[sourceId]?.position;
+      onObservableClick: (observableId) => {
+        const position = this.engine.state().observables[observableId]?.position;
         if (!position) return;
         this.tools.selectCell(position);
       },
@@ -137,7 +137,7 @@ export class GameCanvasComponent {
         app.rebuildStatic(this.engine.state());
         app.refreshCursor();
       }),
-      this.engine.sourceSubscriptionChanged.subscribe(({ subscribed }) =>
+      this.engine.subscriptionChanged.subscribe(({ subscribed }) =>
         app.setSubscribed(this.engine.state(), subscribed),
       ),
       this.engine.historyRestored.subscribe(() => app.clearPackets()),
@@ -195,7 +195,7 @@ export class GameCanvasComponent {
     // subscription — it must never be claimed as a drag-start cell, or that click can never land.
     if (this.engine.isSubscriberRegion(pos)) return false;
     const kind = findEntityAt(this.engine.state(), pos)?.kind;
-    return kind === 'source' || kind === 'conveyor' || kind === 'machine';
+    return kind === 'observable' || kind === 'conveyor' || kind === 'machine';
   }
 
   /** Dissolves the current layout away, resets underneath it, then brings the fresh grid back in. */

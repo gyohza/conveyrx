@@ -10,7 +10,7 @@ import { TileThumbnailService } from '@app/core/services/tile-thumbnail.service'
 import { UiStateService } from '@app/core/services/ui-state.service';
 import type { InteractionHandlers } from '@render/pixi-app';
 import { SETUP_HALLMARK_ID } from '@app/content/milestones';
-import { STAGE1_MINES } from '@sim/content/stage1-layout';
+import { STAGE1_SOURCES } from '@sim/content/stage1-layout';
 
 /** Fast-forwards past the scripted onboarding arc, as if the player had already completed it. */
 function completeOnboardingSetup(): void {
@@ -203,7 +203,7 @@ describe('GameCanvasComponent', () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
     engine.addSubscriberFunction('next', 'sellSand');
@@ -214,13 +214,13 @@ describe('GameCanvasComponent', () => {
     expect(engine.state().subscribed).toBe(true);
   });
 
-  it('refuses to subscribe when a filled slot is clicked before it is wired to the source, during onboarding', async () => {
+  it('refuses to subscribe when a filled slot is clicked before it is wired to the observable, during onboarding', async () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
-    engine.place({ type: 'subscriber' }, { x: 5, y: 2 }); // placed, but disconnected from the source
+    engine.place({ type: 'subscriber' }, { x: 5, y: 2 }); // placed, but disconnected from the observable
     engine.addSubscriberFunction('next', 'sellSand');
 
     handlers.current!.onSubscriberClick({ x: 5, y: 2 });
@@ -233,7 +233,7 @@ describe('GameCanvasComponent', () => {
     const engine = TestBed.inject(SimEngineService);
     const ui = TestBed.inject(UiStateService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
 
@@ -246,7 +246,7 @@ describe('GameCanvasComponent', () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
 
@@ -259,7 +259,7 @@ describe('GameCanvasComponent', () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
     handlers.current!.onSubscriberEdgeDrag('east', 1); // reveal 'error', commit east
@@ -274,7 +274,7 @@ describe('GameCanvasComponent', () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
     const startMaxY = engine.state().base!.max.y;
@@ -289,7 +289,7 @@ describe('GameCanvasComponent', () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
     const startMinY = engine.state().base!.min.y;
@@ -300,7 +300,7 @@ describe('GameCanvasComponent', () => {
     expect(engine.state().subscriber?.committedDirection).toBe('north');
   });
 
-  it("closes any open cell selection (e.g. an of source's config picker) the instant a press arms a pipe-lay drag", async () => {
+  it("closes any open cell selection (e.g. an of observable's config picker) the instant a press arms a pipe-lay drag", async () => {
     const { handlers } = await mount();
     const tools = TestBed.inject(BuildToolService);
     tools.selectCell({ x: 1, y: 2 });
@@ -314,7 +314,7 @@ describe('GameCanvasComponent', () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
     engine.addSubscriberFunction('next', 'sellSand');
@@ -336,19 +336,19 @@ describe('GameCanvasComponent', () => {
     expect(Object.values(engine.state().conveyors)).toHaveLength(1);
   });
 
-  it('selects the source cell when clicked with no tool active, so its config can be edited', async () => {
+  it('selects the observable cell when clicked with no tool active, so its config can be edited', async () => {
     const { handlers } = await mount();
     const tools = TestBed.inject(BuildToolService);
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source', kind: 'of' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'of' }, STAGE1_SOURCES[0].position);
     completeOnboardingSetup();
-    const sourceId = Number(Object.keys(engine.state().sources)[0]);
-    const sourcePos = engine.state().sources[sourceId].position;
+    const observableId = Number(Object.keys(engine.state().observables)[0]);
+    const observablePos = engine.state().observables[observableId].position;
 
-    handlers.current!.onSourceClick(sourceId);
+    handlers.current!.onObservableClick(observableId);
 
-    expect(tools.selectedCell()).toEqual(sourcePos);
+    expect(tools.selectedCell()).toEqual(observablePos);
   });
 
   it('places a conveyor facing the drag direction when one is given, ignoring adjacency', async () => {
@@ -452,7 +452,7 @@ describe('GameCanvasComponent', () => {
     expect(app.setPreview).toHaveBeenLastCalledWith({ kind: 'hover', pos: { x: 5, y: 4 } });
   });
 
-  it('publishes the hovered cell to UiStateService, for DOM UI (e.g. the mine status strip) to react to', async () => {
+  it('publishes the hovered cell to UiStateService, for DOM UI (e.g. the source status strip) to react to', async () => {
     const { handlers } = await mount();
     const ui = TestBed.inject(UiStateService);
 
@@ -483,8 +483,8 @@ describe('GameCanvasComponent', () => {
     const { handlers } = await mount();
     const onboarding = TestBed.inject(OnboardingService);
 
-    expect(handlers.current!.isInteractionAllowed(STAGE1_MINES[0].position)).toBe(
-      onboarding.isMapInteractionAllowed(STAGE1_MINES[0].position),
+    expect(handlers.current!.isInteractionAllowed(STAGE1_SOURCES[0].position)).toBe(
+      onboarding.isMapInteractionAllowed(STAGE1_SOURCES[0].position),
     );
     expect(handlers.current!.isInteractionAllowed({ x: 9, y: 9 })).toBe(
       onboarding.isMapInteractionAllowed({ x: 9, y: 9 }),
@@ -495,7 +495,7 @@ describe('GameCanvasComponent', () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
-    engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
 

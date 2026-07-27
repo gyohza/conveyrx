@@ -1,4 +1,10 @@
-import type { ConveyorEntity, MachineEntity, MineSpec, SinkEntity, SourceEntity } from './entities';
+import type {
+  ConveyorEntity,
+  MachineEntity,
+  SourceSpec,
+  SinkEntity,
+  ObservableEntity,
+} from './entities';
 import type { MaterialId } from '../content/materials';
 import type { EntityId, GridRect, PacketId } from './types';
 import type { Packet } from './packet';
@@ -28,9 +34,9 @@ export interface GridSize {
   height: number;
 }
 
-/** Sinks-to-sources tick order, so capacity freed by a consumer is visible upstream same-tick. Recomputed on every grid edit (see editing.ts / eval-order.ts). */
+/** Sinks-to-observables tick order, so capacity freed by a consumer is visible upstream same-tick. Recomputed on every grid edit (see editing.ts / eval-order.ts). */
 export type EvalStep =
-  | { kind: 'source'; id: EntityId }
+  | { kind: 'observable'; id: EntityId }
   | { kind: 'machine'; id: EntityId }
   | { kind: 'sink'; id: EntityId }
   | { kind: 'conveyor'; id: EntityId };
@@ -42,10 +48,10 @@ export interface SimState {
   grid: GridSize;
   machines: Record<EntityId, MachineEntity>;
   conveyors: Record<EntityId, ConveyorEntity>;
-  sources: Record<EntityId, SourceEntity>;
+  observables: Record<EntityId, ObservableEntity>;
   sinks: Record<EntityId, SinkEntity>;
   packets: Record<PacketId, Packet>;
-  mines: MineSpec[];
+  sources: SourceSpec[];
   economy: Economy;
   flags: GateFlags;
   evalOrder: EvalStep[];

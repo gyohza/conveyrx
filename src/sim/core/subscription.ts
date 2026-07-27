@@ -2,9 +2,9 @@ import type { SimEvent } from './events';
 import type { SimState } from './state';
 import type { PacketId } from './types';
 
-export function resetSequence(source: { cursor: number; ticksSinceLastSpawn: number }): void {
-  source.cursor = 0;
-  source.ticksSinceLastSpawn = 0;
+export function resetSequence(observable: { cursor: number; ticksSinceLastSpawn: number }): void {
+  observable.cursor = 0;
+  observable.ticksSinceLastSpawn = 0;
 }
 
 /** Unsubscribing tears down the whole pipeline — nothing already in flight gets to finish its trip. */
@@ -20,7 +20,9 @@ function discardAllPackets(state: SimState): SimEvent[] {
       conveyor.slot = null;
     }
   });
-  Object.values(state.sources).forEach((source) => source.output.queue.splice(0).forEach(despawn));
+  Object.values(state.observables).forEach((observable) =>
+    observable.output.queue.splice(0).forEach(despawn),
+  );
   Object.values(state.machines).forEach((machine) =>
     [...machine.inputs, ...machine.outputs].forEach((port) =>
       port.queue.splice(0).forEach(despawn),
@@ -30,14 +32,14 @@ function discardAllPackets(state: SimState): SimEvent[] {
   return events;
 }
 
-/** Every source replays from scratch on its next subscription, matching RxJS's per-subscription semantics. */
+/** Every observable replays from scratch on its next subscription, matching RxJS's per-subscription semantics. */
 export function unsubscribeAll(state: SimState): void {
   state.subscribed = false;
-  Object.values(state.sources).forEach(resetSequence);
+  Object.values(state.observables).forEach(resetSequence);
 }
 
 /**
- * One shared switch stands in for a single downstream `.subscribe()` call across every source.
+ * One shared switch stands in for a single downstream `.subscribe()` call across every observable.
  * Unsubscribing tears down the whole pipeline immediately, so anything still in flight is
  * discarded rather than left to finish its trip — unlike `unsubscribeAll` on its own, which
  * `take` also calls internally on the packet that completes its count, and which must keep

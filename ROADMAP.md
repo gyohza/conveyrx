@@ -1,16 +1,16 @@
 # ConveyRx roadmap
 
-The committed, durable record of where the game is headed — operators and sources, and every other
-planned feature. `BACKLOG.md` is a separate, git-ignored, local-only file for internal process
+The committed, durable record of where the game is headed — operators, Observables, and every other
+planned feature. Terminology throughout follows [GLOSSARY.md](./GLOSSARY.md). `BACKLOG.md` is a separate, git-ignored, local-only file for internal process
 notes, not feature planning — once an idea is real enough to plan, it lives here instead.
 
 ## Shipped
 
-- **Sources**: `of` (argument-slot source — player fills empty circular slots with specific
-  material types) and `from` (mine-yield source — emits the mine's full sequence). Both are
-  subscribe-gated and drain a flat upkeep while subscribed-but-idle (the "memory leak" lesson).
+- **Creation operators**: `of` (argument-slot Observable — player fills empty circular slots with
+  specific material types) and `from` (source-yield Observable — draws live from the source's odds).
+  Both are subscribe-gated and drain a flat upkeep while subscribed-but-idle (the "memory leak" lesson).
 - **Machines**: `map` (recipe-based transform), `filter` (material allow-list, drops non-matching
-  packets), `take` (count-based, auto-unsubscribes the upstream source after N items, resets per
+  packets), `take` (count-based, auto-unsubscribes the upstream Observable after N items, resets per
   fresh subscription).
 - **Milestone-driven onboarding**: contextual coach-marks triggered by actual play progress, plus a
   Tutorials log of everything triggered so far.
@@ -21,10 +21,10 @@ notes, not feature planning — once an idea is real enough to plan, it lives he
   `state.subscribed` switch (`toggleSubscribe`) stands in for a single downstream `.subscribe()`
   call. Phases 2 (success/error/complete columns + function palette) and 3 (movable/multiple
   instances) remain, scoped below.
-- **Resource system**: the 11-material graph below (materials, mines, calibrated economy,
-  slag-driven filtering) replaced the original carbon/diamond/slag/ice set. Stage 1 ships with one
-  mine (Sand Dune, pure sand); Iron/Coal/Copper mines are designed but deferred to Stage 2. `of`
-  slots are bought one at a time at an escalating cost, resolved against a mine's odds; `from`
+- **Resource system**: the 11-material graph below (materials, sources, calibrated economy,
+  slag-driven filtering) replaced the original carbon/diamond/slag/ice set. Stage 1 ships with a
+  Sand Dune and an Iron Ridge; Coal Seam and Copper Mine are designed but deferred to Stage 2. `of`
+  slots are bought one at a time at an escalating cost, resolved against the source's odds; `from`
   emits a fixed-length sample of the same odds.
 - **MarketService — per-material sell dispatch**: `MarketService` (`src/sim/content/market.ts`)
   has one static method per material (`sellSand`, `sellIron`, ... `sellRover`), each throwing if
@@ -38,7 +38,9 @@ notes, not feature planning — once an idea is real enough to plan, it lives he
 
 The production economy. Materials, sources, and recipes — the data that flows through operators.
 Exact current values live in the source files (`materials.ts`, `economy.ts`, `stage1-layout.ts`);
-this section stays the stable design-intent reference.
+this section stays the stable design-intent reference. Terminology follows
+[GLOSSARY.md](./GLOSSARY.md): a **source** is the terrain tile, an **Observable** is what you build
+on it.
 
 ### Materials
 
@@ -61,7 +63,7 @@ this section stays the stable design-intent reference.
 ```mermaid
 flowchart LR
   SD["Sand Dune"] --> Sand
-  IM["Iron Mine"] --> Iron
+  IM["Iron Ridge"] --> Iron
   CM["Coal Seam"] --> Carbon
   CP["Copper Mine"] --> Copper
 
@@ -87,32 +89,35 @@ Dashed lines = deferred until `combineLatest` (Tier 4) provides multi-input mach
 
 ### `of` argument-slot mechanic
 
-`of` is the first source the player encounters. Instead of extracting from the mine's yield, the
-player fills argument slots — empty circles in the source's configuration UI:
+`of` is the first creation operator the player encounters. Instead of drawing from the source's
+yield, the player fills argument slots — empty circles in the Observable's configuration UI:
 
-- **Single-element argument** (initial): one circle, one color. The source emits that material
+- **Single-element argument** (initial): one circle, one color. The Observable emits that material
   repeatedly. Predictable, no filtering needed.
 - **Multi-element argument** (later): one circle split into two or more colors, emitted in
   sequence. Introduces the need for `filter`.
 
-The mine tile is a placement constraint (you must build a source on a mine), not the source of
-values — separating "where you build" from "what gets produced."
+The source tile is a placement constraint (you must build an Observable on a source), not the origin
+of values — separating "where you build" from "what gets produced."
 
 **Pedagogical sequence:** `of` single-element → `of` multi-element (needs filtering) → `filter` →
-`from` (mine's full yield, needs filter already learned).
+`from` (the source's full yield, needs filter already learned).
 
-### Mines — shipped
+### Sources — shipped
 
-Stage 1 has exactly **one** mine tile: Sand Dune, feeding the "lay pipe" tutorial's straight run to
-the sink. Iron Mine, Coal Seam, and Copper Mine — and their recipes — are deferred to the Stage 2
-layout (see BACKLOG.md's Stage 2 prerequisite entry).
+Stage 1 has two source tiles: Sand Dune, feeding the "lay pipe" tutorial's straight run to the
+sink, and Iron Ridge, whose slag byproduct is what makes `filter` worth unlocking. Coal Seam and
+Copper Mine — and their recipes — are deferred to the Stage 2 layout (see BACKLOG.md's Stage 2
+prerequisite entry). "Mine" is a proper name here, never the category: see
+[GLOSSARY.md](./GLOSSARY.md).
 
-| Mine      | Position (stage 1, x,y) | Produces                                 |
-| --------- | ----------------------- | ---------------------------------------- |
-| Sand Dune | (1, 2)                  | Sand — `mines[0]`, the tutorial's target |
-| Sink      | (5, 2)                  | —                                        |
+| Source     | Position (x,y) | Produces                                   |
+| ---------- | -------------- | ------------------------------------------ |
+| Sand Dune  | (1, 2)         | Sand — `sources[0]`, the tutorial's target |
+| Iron Ridge | (7, 4)         | Iron 80% / Slag 20%                        |
+| Sink       | (5, 2)         | —                                          |
 
-## Operator & source progression
+## Operator progression
 
 Sequenced by engine architecture cost, not RxJS popularity — each tier introduces exactly one new
 engine capability over the last. Every machine today is a fixed 1×1 grid tile with exactly one
@@ -128,8 +133,8 @@ multi-input and multi-cell machines are currently disallowed by a placement chec
   arbitrary number, so the accumulator needs a game-native framing (e.g. a small selectable set of
   "accumulator recipes" mirroring `map`'s `RECIPES` pattern, such as a streak counter that upgrades
   every Nth matching item) — resolve in that stage's own plan-mode session.
-- **`interval` source** — third source kind, never completes on its own. Low risk: the
-  `SourceKind` union and `SOURCE_KINDS` map already have the extension point. Implementation
+- **`interval`** — third creation operator, never completes on its own. Low risk: the
+  `CreationKind` union and `CREATION_KINDS` map already have the extension point. Implementation
   details in BACKLOG.md. Pairs naturally with `take` (the only way to stop it) and sets up Tier 3.
 
 **Tier 3 — time-windowed, still single-cell**. Don't start before `interval` ships — it's what

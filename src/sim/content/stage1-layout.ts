@@ -4,7 +4,7 @@ import { START_CASH } from './economy';
 
 export const STAGE1_GRID = { width: 9, height: 5 };
 export const STAGE1_SINK_POS = { x: 5, y: 2 };
-export const STAGE1_MINES = [
+export const STAGE1_SOURCES = [
   {
     position: { x: 1, y: 2 },
     yields: [{ material: 'sand' as const, weight: 5 }],
@@ -24,14 +24,14 @@ export function createStage1State(): SimState {
     nextPacketId: 1,
     nextEntityId: 1,
     grid: { ...STAGE1_GRID },
-    sources: {},
+    observables: {},
     sinks: {},
     machines: {},
     conveyors: {},
     packets: {},
-    mines: STAGE1_MINES.map((mine) => ({
-      position: { ...mine.position },
-      yields: mine.yields.map((y) => ({ ...y })),
+    sources: STAGE1_SOURCES.map((source) => ({
+      position: { ...source.position },
+      yields: source.yields.map((y) => ({ ...y })),
     })),
     economy: {
       cash: START_CASH,

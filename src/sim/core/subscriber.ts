@@ -9,7 +9,7 @@ import {
 import type { SellMethodName } from '../content/market';
 import type { ConveyorEntity } from './entities';
 import { findEntityAt, inBounds } from './grid';
-import { reachableFromSources } from './routing';
+import { reachableFromObservables } from './routing';
 import type { SimState } from './state';
 import { oppositeDirection, samePos, translate } from './types';
 import type { Direction, GridPos, GridRect } from './types';
@@ -163,15 +163,15 @@ export function subscriberDestroyCorner(state: SimState): SubscriberDestroyAncho
 
 /**
  * The conveyor with an open end, pre-placement — the "pipe terminal" that renders as a plug.
- * Prefers a candidate still reachable from a source, so a stale stub left behind by a redraw
+ * Prefers a candidate still reachable from an observable, so a stale stub left behind by a redraw
  * (its old direction rewritten mid-chain, orphaning whatever used to sit downstream) never wins
  * over the pipe's real, currently-live terminal. Falls back to the first open-ended conveyor when
- * no candidate is source-reachable — e.g. a pipe left behind after its source was erased — since
+ * no candidate is observable-reachable — e.g. a pipe left behind after its observable was erased — since
  * that's still a legitimate target for the "connect the Subscriber" CTA.
  */
 export function danglingConveyor(state: SimState): ConveyorEntity | null {
   if (state.base) return null;
-  const reachable = reachableFromSources(state);
+  const reachable = reachableFromObservables(state);
   let fallback: ConveyorEntity | null = null;
   for (const conveyor of Object.values(state.conveyors)) {
     const target = translate(conveyor.position, conveyor.direction);

@@ -1,9 +1,9 @@
 import { MATERIALS } from '@sim/content/materials';
 import type { MaterialId } from '@sim/content/materials';
 import { RECIPES } from '@sim/content/recipes';
-import type { MachineEntity, MineYield, SinkEntity, SourceEntity } from '@sim/core/entities';
-import { traceSourceChain } from '@sim/core/routing';
-import { sourceCap } from '@sim/core/source';
+import type { MachineEntity, SourceYield, SinkEntity, ObservableEntity } from '@sim/core/entities';
+import { traceObservableChain } from '@sim/core/routing';
+import { observableCap } from '@sim/core/observable';
 import type { SimState } from '@sim/core/state';
 
 const LINE_WIDTH = 40;
@@ -55,32 +55,34 @@ function sinkConsumer(sink: SinkEntity): string {
 }
 
 /** `from`'s `sequence` is empty until it starts emitting, so naming reads `yields` instead. */
-function sourceMaterials(source: SourceEntity): MaterialId[] {
-  return source.kind === 'from' ? source.yields.map((y) => y.material) : source.sequence;
+function observableMaterials(observable: ObservableEntity): MaterialId[] {
+  return observable.kind === 'from'
+    ? observable.yields.map((y) => y.material)
+    : observable.sequence;
 }
 
-function sourceVarBase(materials: MaterialId[]): string {
+function observableVarBase(materials: MaterialId[]): string {
   const distinct = new Set(materials);
   return distinct.size === 1 ? MATERIALS[materials[0]].label.toLowerCase() : 'ore';
 }
 
-function sourceSuffix(state: SimState, source: SourceEntity): string {
-  const sources = Object.values(state.sources);
-  const index = sources.findIndex((s) => s.id === source.id);
-  return sources.length > 1 ? `${index + 1}` : '';
+function observableSuffix(state: SimState, observable: ObservableEntity): string {
+  const observables = Object.values(state.observables);
+  const index = observables.findIndex((s) => s.id === observable.id);
+  return observables.length > 1 ? `${index + 1}` : '';
 }
 
-/** Stable `X$` variable name for a source, numbered only when more than one source exists. */
-export function sourceVarName(state: SimState, source: SourceEntity): string {
-  return `${sourceVarBase(sourceMaterials(source))}${sourceSuffix(state, source)}$`;
+/** Stable `X$` variable name for an observable, numbered only when more than one observable exists. */
+export function observableVarName(state: SimState, observable: ObservableEntity): string {
+  return `${observableVarBase(observableMaterials(observable))}${observableSuffix(state, observable)}$`;
 }
 
-/** `sub`, numbered only when more than one source exists — paired 1:1 with {@link sourceVarName}. */
-export function subVarName(state: SimState, source: SourceEntity): string {
-  return `sub${sourceSuffix(state, source)}`;
+/** `sub`, numbered only when more than one observable exists — paired 1:1 with {@link observableVarName}. */
+export function subVarName(state: SimState, observable: ObservableEntity): string {
+  return `sub${observableSuffix(state, observable)}`;
 }
 
-function oddsSummary(yields: MineYield[]): string {
+function oddsSummary(yields: SourceYield[]): string {
   const total = yields.reduce((sum, y) => sum + y.weight, 0);
   return yields
     .map((y) => `${Math.round((y.weight / total) * 100)}% ${MATERIALS[y.material].label}`)
@@ -88,26 +90,26 @@ function oddsSummary(yields: MineYield[]): string {
 }
 
 /**
- * Every material a source has produced was resolved by `sourceService` — whichever mine, market,
- * or other origin sits under the source tile, picking each value by odds the player never sees
- * (see `editing.ts`'s placement check for what a source can sit on). So generated code never
- * invents a material value inline for `of` or `from`; it always looks the source up first, reads
+ * Every material an observable has produced was resolved by `sourceService` — whichever source, market,
+ * or other origin sits under the observable tile, picking each value by odds the player never sees
+ * (see `editing.ts`'s placement check for what an observable can sit on). So generated code never
+ * invents a material value inline for `of` or `from`; it always looks the observable up first, reads
  * its resolved materials into a local, then reads each slot off *that* — the player bought or
  * drew the slot, they didn't build the lookup themselves, but they can still see it was fetched
  * from somewhere real. `sourceService` and the object it returns are never declared anywhere in
  * the generated code, same idiom as `subscriber.sell(value)` in `sinkConsumer()`.
  *
- * The lookup key is the source's grid position, not its (material-derived, display-only)
- * variable name — two different physical sources that happen to produce the same material must
+ * The lookup key is the observable's grid position, not its (material-derived, display-only)
+ * variable name — two different physical observables that happen to produce the same material must
  * never resolve to the same key, and a stream's display name/numbering can shift independently
- * of where its source actually sits.
+ * of where its observable actually sits.
  */
-function sourceKey(source: SourceEntity): string {
-  return `${source.position.x},${source.position.y}`;
+function observableKey(observable: ObservableEntity): string {
+  return `${observable.position.x},${observable.position.y}`;
 }
 
-function materialsLookup(source: SourceEntity, materialsVar: string): string {
-  return `const ${materialsVar} = sourceService.get('${sourceKey(source)}').getMaterials();`;
+function materialsLookup(observable: ObservableEntity, materialsVar: string): string {
+  return `const ${materialsVar} = sourceService.get('${observableKey(observable)}').getMaterials();`;
 }
 
 function slotValues(materialsVar: string, count: number): string[] {
@@ -115,39 +117,48 @@ function slotValues(materialsVar: string, count: number): string[] {
 }
 
 /**
- * The always-current shape of a source's stream — its emitted items and any operators between it
+ * The always-current shape of an observable's stream — its emitted items and any operators between it
  * and wherever the chain currently ends — with no `.subscribe()`. Pure function of topology, so
  * it's safe to regenerate on every layout edit without touching the separate activity log.
  */
-export function declareSource(state: SimState, source: SourceEntity, varName: string): string {
-  const { machines } = traceSourceChain(state, source);
+export function declareObservable(
+  state: SimState,
+  observable: ObservableEntity,
+  varName: string,
+): string {
+  const { machines } = traceObservableChain(state, observable);
   const pipe = (emission: string): string =>
     machines.length === 0
       ? `const ${varName} = ${emission};`
       : `const ${varName} = ${emission}.pipe(\n${machines.map((machine) => `    ${operatorFor(machine)}`).join(',\n')}\n);`;
 
   const materialsVar = `${varName.replace('$', '')}Materials`;
-  const values = slotValues(materialsVar, source.sequence.length);
-  const emission = source.kind === 'of' ? wrapCallArgs('of', values) : `from(${wrapArray(values)})`;
+  const values = slotValues(materialsVar, observable.sequence.length);
+  const emission =
+    observable.kind === 'of' ? wrapCallArgs('of', values) : `from(${wrapArray(values)})`;
   const declaration = pipe(emission);
   const statement =
-    source.sequence.length === 0
+    observable.sequence.length === 0
       ? declaration
-      : `${materialsLookup(source, materialsVar)}\n${declaration}`;
+      : `${materialsLookup(observable, materialsVar)}\n${declaration}`;
 
   const showsOdds =
-    source.kind === 'from' && source.yields.length > 1 && source.cursor < sourceCap(source);
-  return showsOdds ? `${statement} // + weighted draws: ${oddsSummary(source.yields)}` : statement;
+    observable.kind === 'from' &&
+    observable.yields.length > 1 &&
+    observable.cursor < observableCap(observable);
+  return showsOdds
+    ? `${statement} // + weighted draws: ${oddsSummary(observable.yields)}`
+    : statement;
 }
 
 export function subscribeStatement(
   state: SimState,
-  source: SourceEntity,
+  observable: ObservableEntity,
   varName: string,
   subName: string,
   first: boolean,
 ): string {
-  const { sink } = traceSourceChain(state, source);
+  const { sink } = traceObservableChain(state, observable);
   const arg = sink ? `value => ${sinkConsumer(sink)}` : '';
   const keyword = first ? 'let ' : '';
   return `${keyword}${subName} = ${varName}.subscribe(${arg});`;
@@ -157,10 +168,10 @@ export function unsubscribeStatement(subName: string): string {
   return `${subName}.unsubscribe();`;
 }
 
-export function declareAllSources(state: SimState): string {
-  const sources = Object.values(state.sources);
-  if (sources.length === 0) return '// build an `of` source onto a mine to get started';
-  return sources
-    .map((source) => declareSource(state, source, sourceVarName(state, source)))
+export function declareAllObservables(state: SimState): string {
+  const observables = Object.values(state.observables);
+  if (observables.length === 0) return '// build an `of` observable onto a source to get started';
+  return observables
+    .map((observable) => declareObservable(state, observable, observableVarName(state, observable)))
     .join('\n\n');
 }

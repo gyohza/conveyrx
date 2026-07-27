@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
 import { MATERIALS } from '@sim/content/materials';
-import type { MachineEntity, MineSpec } from '@sim/core/entities';
+import type { MachineEntity, SourceSpec } from '@sim/core/entities';
 import { findEntityAt } from '@sim/core/grid';
 import { BuildToolService } from '@app/core/services/build-tool.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
@@ -23,22 +23,22 @@ import { MaterialIconComponent } from '@app/shared/material-icon.component';
             >configure it on the map to start the flow</span
           >
         }
-      } @else if (hoveredMine(); as mine) {
+      } @else if (hoveredSource(); as source) {
         <span
           class="font-semibold"
-          [class.text-teal-300]="!hasByproduct(mine)"
-          [class.text-purple-300]="hasByproduct(mine)"
+          [class.text-teal-300]="!hasByproduct(source)"
+          [class.text-purple-300]="hasByproduct(source)"
         >
-          Mine
+          Source
         </span>
-        <span>{{ summary(mine) }}</span>
+        <span>{{ summary(source) }}</span>
         <span class="flex gap-1">
-          @for (yield of mine.yields; track yield.material) {
+          @for (yield of source.yields; track yield.material) {
             <app-material-icon [material]="yield.material" [size]="18" />
           }
         </span>
       } @else {
-        <span>Hover a mine to preview its yield, or select a built operator to configure it</span>
+        <span>Hover a source to preview its yield, or select a built operator to configure it</span>
       }
     </div>
   `,
@@ -58,25 +58,26 @@ export class StatusStripComponent {
     return this.engine.state().machines[entity.id];
   });
 
-  protected readonly hoveredMine = computed(() => {
+  protected readonly hoveredSource = computed(() => {
     const pos = this.ui.hoveredPos();
     if (!pos) return null;
     return (
       this.engine
         .state()
-        .mines.find((mine) => mine.position.x === pos.x && mine.position.y === pos.y) ?? null
+        .sources.find((source) => source.position.x === pos.x && source.position.y === pos.y) ??
+      null
     );
   });
 
-  protected hasByproduct(mine: MineSpec): boolean {
-    return mine.yields.length > 1;
+  protected hasByproduct(source: SourceSpec): boolean {
+    return source.yields.length > 1;
   }
 
-  protected summary(mine: MineSpec): string {
-    const total = mine.yields.reduce((sum, y) => sum + y.weight, 0);
-    return mine.yields
+  protected summary(source: SourceSpec): string {
+    const total = source.yields.reduce((sum, y) => sum + y.weight, 0);
+    return source.yields
       .map((y) =>
-        this.hasByproduct(mine)
+        this.hasByproduct(source)
           ? `${Math.round((y.weight / total) * 100)}% ${MATERIALS[y.material].label}`
           : MATERIALS[y.material].label,
       )

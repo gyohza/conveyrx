@@ -4,7 +4,7 @@ import { CoachMarkComponent } from './coach-mark.component';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { OnboardingService } from '@app/core/services/onboarding.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
-import { STAGE1_MINES, STAGE1_SINK_POS } from '@sim/content/stage1-layout';
+import { STAGE1_SOURCES, STAGE1_SINK_POS } from '@sim/content/stage1-layout';
 import type { PixiGameApp } from '@render/pixi-app';
 
 describe('CoachMarkComponent', () => {
@@ -44,23 +44,23 @@ describe('CoachMarkComponent', () => {
     button.click();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Place your source');
+    expect(fixture.nativeElement.textContent).toContain('Place your observable');
   });
 
-  it("positions itself and cuts a spotlight hole against the starting mine's on-screen rect", () => {
+  it("positions itself and cuts a spotlight hole against the starting source's on-screen rect", () => {
     const onboarding = TestBed.inject(OnboardingService);
     const viewport = TestBed.inject(GameViewportService);
     const rect = new DOMRect(200, 300, 40, 40);
     viewport.register({ gridCellRect: () => rect } as unknown as PixiGameApp);
     onboarding.dismiss('welcome');
-    expect(onboarding.active()?.id).toBe('place-source');
+    expect(onboarding.active()?.id).toBe('place-observable');
     const fixture = TestBed.createComponent(CoachMarkComponent);
 
     fixture.detectChanges();
 
     const bubble: HTMLElement = fixture.nativeElement.querySelector('[role="status"]');
     expect(parseFloat(bubble.style.top)).toBeGreaterThan(rect.bottom - 1);
-    // The toolbar button isn't mounted in this isolated test, so only the mine's hole resolves.
+    // The toolbar button isn't mounted in this isolated test, so only the source's hole resolves.
     expect(fixture.nativeElement.querySelectorAll('.ring-sky-400').length).toBe(1);
     expect(fixture.nativeElement.querySelector('svg path')).toBeTruthy();
     // The mask svg is purely visual — it spans the full viewport, so without this it would swallow
@@ -73,7 +73,7 @@ describe('CoachMarkComponent', () => {
   it('renders nothing yet for a grid-anchored milestone until the Pixi viewport is ready', () => {
     const onboarding = TestBed.inject(OnboardingService);
     onboarding.dismiss('welcome');
-    expect(onboarding.active()?.id).toBe('place-source');
+    expect(onboarding.active()?.id).toBe('place-observable');
     const fixture = TestBed.createComponent(CoachMarkComponent);
 
     fixture.detectChanges();
@@ -95,18 +95,18 @@ describe('CoachMarkComponent', () => {
     function reachUnsubscribeHallmark(): void {
       const onboarding = TestBed.inject(OnboardingService);
       const engine = TestBed.inject(SimEngineService);
-      const sourcePos = STAGE1_MINES[0].position;
+      const observablePos = STAGE1_SOURCES[0].position;
       engine.state().economy.cash = 40;
       onboarding.dismiss('welcome');
-      engine.place({ type: 'source', kind: 'of' }, sourcePos);
-      engine.buySourceSlot(sourcePos);
-      engine.buySourceSlot(sourcePos);
+      engine.place({ type: 'observable', kind: 'of' }, observablePos);
+      engine.buyObservableSlot(observablePos);
+      engine.buyObservableSlot(observablePos);
       TestBed.flushEffects();
-      for (let x = sourcePos.x + 1; x < STAGE1_SINK_POS.x; x++) {
-        engine.place({ type: 'conveyor', direction: 'east' }, { x, y: sourcePos.y });
+      for (let x = observablePos.x + 1; x < STAGE1_SINK_POS.x; x++) {
+        engine.place({ type: 'conveyor', direction: 'east' }, { x, y: observablePos.y });
       }
       TestBed.flushEffects();
-      engine.place({ type: 'subscriber' }, { x: STAGE1_SINK_POS.x, y: sourcePos.y });
+      engine.place({ type: 'subscriber' }, { x: STAGE1_SINK_POS.x, y: observablePos.y });
       TestBed.flushEffects();
       engine.addSubscriberFunction('next', 'sellSand');
       TestBed.flushEffects();
@@ -149,9 +149,9 @@ describe('CoachMarkComponent', () => {
     const fixture = TestBed.createComponent(CoachMarkComponent);
 
     expect(() => fixture.detectChanges()).not.toThrow();
-    expect(onboarding.active()?.id).toBe('place-source');
+    expect(onboarding.active()?.id).toBe('place-observable');
     // The toolbar button isn't mounted in this isolated test, so its half of the anchor never
-    // resolves — only the mine's hole should render, not a broken/empty second one.
+    // resolves — only the source's hole should render, not a broken/empty second one.
     expect(fixture.nativeElement.querySelectorAll('.ring-sky-400').length).toBe(1);
     expect(fixture.nativeElement.querySelector('[role="status"]')).toBeTruthy();
   });
@@ -174,20 +174,23 @@ describe('CoachMarkComponent', () => {
 
     fixture.detectChanges();
 
-    expect(onboarding.active()?.id).toBe('place-source');
+    expect(onboarding.active()?.id).toBe('place-observable');
     expect(fixture.nativeElement.querySelector('button')).toBeNull();
   });
 
   it('does not block the grid for "place-subscriber" — the player must click the grid to place it', () => {
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
-    const sourcePos = STAGE1_MINES[0].position;
+    const observablePos = STAGE1_SOURCES[0].position;
     onboarding.dismiss('welcome');
-    engine.place({ type: 'source', kind: 'of' }, sourcePos);
-    engine.buySourceSlot(sourcePos);
-    engine.buySourceSlot(sourcePos);
+    engine.place({ type: 'observable', kind: 'of' }, observablePos);
+    engine.buyObservableSlot(observablePos);
+    engine.buyObservableSlot(observablePos);
     TestBed.flushEffects();
-    engine.place({ type: 'conveyor', direction: 'east' }, { x: sourcePos.x + 1, y: sourcePos.y });
+    engine.place(
+      { type: 'conveyor', direction: 'east' },
+      { x: observablePos.x + 1, y: observablePos.y },
+    );
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('place-subscriber');
 
@@ -205,7 +208,7 @@ describe('CoachMarkComponent', () => {
       gridCellRect: () => new DOMRect(200, 300, 40, 40),
     } as unknown as PixiGameApp);
     onboarding.dismiss('welcome');
-    expect(onboarding.active()?.id).toBe('place-source');
+    expect(onboarding.active()?.id).toBe('place-observable');
     const fixture = TestBed.createComponent(CoachMarkComponent);
     fixture.detectChanges();
     const bubbleBefore: HTMLElement = fixture.nativeElement.querySelector('[role="status"]');
@@ -227,19 +230,19 @@ describe('CoachMarkComponent', () => {
     function reachFilterPlaced(): void {
       const onboarding = TestBed.inject(OnboardingService);
       const engine = TestBed.inject(SimEngineService);
-      const sourcePos = STAGE1_MINES[0].position;
+      const observablePos = STAGE1_SOURCES[0].position;
       engine.state().economy.cash = 500;
       engine.state().economy.peakCash = 500;
       onboarding.dismiss('welcome');
-      engine.place({ type: 'source', kind: 'of' }, sourcePos);
-      engine.buySourceSlot(sourcePos);
-      engine.buySourceSlot(sourcePos);
+      engine.place({ type: 'observable', kind: 'of' }, observablePos);
+      engine.buyObservableSlot(observablePos);
+      engine.buyObservableSlot(observablePos);
       TestBed.flushEffects();
-      for (let x = sourcePos.x + 1; x < STAGE1_SINK_POS.x; x++) {
-        engine.place({ type: 'conveyor', direction: 'east' }, { x, y: sourcePos.y });
+      for (let x = observablePos.x + 1; x < STAGE1_SINK_POS.x; x++) {
+        engine.place({ type: 'conveyor', direction: 'east' }, { x, y: observablePos.y });
       }
       TestBed.flushEffects();
-      engine.place({ type: 'subscriber' }, { x: STAGE1_SINK_POS.x, y: sourcePos.y });
+      engine.place({ type: 'subscriber' }, { x: STAGE1_SINK_POS.x, y: observablePos.y });
       TestBed.flushEffects();
       engine.addSubscriberFunction('next', 'sellSand');
       TestBed.flushEffects();
@@ -247,10 +250,16 @@ describe('CoachMarkComponent', () => {
       TestBed.flushEffects();
       onboarding.dismiss('flowing');
       onboarding.dismiss('unsubscribe-hallmark');
-      engine.place({ type: 'machine', kind: 'map' }, { x: sourcePos.x + 1, y: sourcePos.y });
+      engine.place(
+        { type: 'machine', kind: 'map' },
+        { x: observablePos.x + 1, y: observablePos.y },
+      );
       TestBed.flushEffects();
       onboarding.dismiss('operator-hallmark');
-      engine.place({ type: 'machine', kind: 'filter' }, { x: sourcePos.x + 2, y: sourcePos.y });
+      engine.place(
+        { type: 'machine', kind: 'filter' },
+        { x: observablePos.x + 2, y: observablePos.y },
+      );
       TestBed.flushEffects();
       expect(onboarding.active()?.id).toBe('filter-placed');
       expect(onboarding.active()?.intensity).toBe('notice');
@@ -294,12 +303,12 @@ describe('CoachMarkComponent', () => {
     } as unknown as PixiGameApp);
     engine.state().economy.cash = 40;
     onboarding.dismiss('welcome');
-    engine.place({ type: 'source', kind: 'of' }, STAGE1_MINES[0].position);
-    engine.buySourceSlot(STAGE1_MINES[0].position);
-    engine.buySourceSlot(STAGE1_MINES[0].position);
+    engine.place({ type: 'observable', kind: 'of' }, STAGE1_SOURCES[0].position);
+    engine.buyObservableSlot(STAGE1_SOURCES[0].position);
+    engine.buyObservableSlot(STAGE1_SOURCES[0].position);
     TestBed.flushEffects();
     // A disconnected pipe stub, with the Subscriber dropped onto the empty cell it points into —
-    // far from the source (not merely diagonal to it, which `machinePorts` would still treat as
+    // far from the observable (not merely diagonal to it, which `machinePorts` would still treat as
     // adjacent) so it's genuinely unreachable, and "wire it up" lingers instead of auto-completing.
     const strayPos = { x: 6, y: 0 };
     engine.place({ type: 'conveyor', direction: 'east' }, { x: strayPos.x - 1, y: strayPos.y });
@@ -308,7 +317,7 @@ describe('CoachMarkComponent', () => {
     TestBed.flushEffects();
     engine.addSubscriberFunction('next', 'sellSand');
     TestBed.flushEffects();
-    expect(onboarding.active()?.id).toBe('connect-source-to-subscriber');
+    expect(onboarding.active()?.id).toBe('connect-observable-to-subscriber');
 
     const fixture = TestBed.createComponent(CoachMarkComponent);
     fixture.detectChanges();

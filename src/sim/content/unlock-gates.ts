@@ -1,6 +1,6 @@
 import { buildCost } from '../core/editing';
 import type { GateCondition } from '../core/gate-condition';
-import { SOURCE_KINDS } from './source-kinds';
+import { CREATION_KINDS } from './creation-kinds';
 
 /** Chosen so the "slag costs money" lesson (`slag-reaches-subscriber`) lands more than once before
  * `filter` arrives to fix it — one bad sale could be a fluke, two is a pattern. */
@@ -16,7 +16,7 @@ export type UnlockableToolKind = 'of' | 'from' | 'map' | 'filter' | 'take';
 export function unlockGateFor(toolKind: UnlockableToolKind): GateCondition {
   switch (toolKind) {
     case 'of':
-      return { kind: 'cash', threshold: SOURCE_KINDS.of.cost };
+      return { kind: 'cash', threshold: CREATION_KINDS.of.cost };
     case 'from':
       return { kind: 'flag', flag: 'everPlacedFilter' };
     case 'map':

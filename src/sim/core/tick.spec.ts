@@ -9,21 +9,21 @@ import {
   SUBSCRIPTION_UPKEEP_PER_TICK,
 } from '../content/economy';
 import { MATERIALS } from '../content/materials';
-import { SOURCE_KINDS } from '../content/source-kinds';
-import { STAGE1_MINES, STAGE1_SINK_POS, createStage1State } from '../content/stage1-layout';
+import { CREATION_KINDS } from '../content/creation-kinds';
+import { STAGE1_SOURCES, STAGE1_SINK_POS, createStage1State } from '../content/stage1-layout';
 import type { SimState } from './state';
 
-// Wires the stage 1 anchors together: a source built on the first mine → conveyors → map
+// Wires the stage 1 anchors together: an observable built on the first source → conveyors → map
 // machine → a placed Subscriber, then subscribes (nothing runs until that happens).
 function buildWorkingLine(): SimState {
   const state = createStage1State();
   state.economy.cash = 1000;
-  const minePos = STAGE1_MINES[0].position;
-  place(state, { type: 'source', kind: 'from' }, minePos);
-  const y = minePos.y;
+  const sourcePos = STAGE1_SOURCES[0].position;
+  place(state, { type: 'observable', kind: 'from' }, sourcePos);
+  const y = sourcePos.y;
   const endX = STAGE1_SINK_POS.x;
-  const machineX = minePos.x + 2;
-  for (let x = minePos.x + 1; x < endX; x++) {
+  const machineX = sourcePos.x + 2;
+  for (let x = sourcePos.x + 1; x < endX; x++) {
     place(state, { type: 'conveyor', direction: 'east' }, { x, y });
     if (x === machineX) {
       place(state, { type: 'machine', kind: 'map' }, { x, y });
@@ -37,22 +37,22 @@ function buildWorkingLine(): SimState {
 }
 
 describe('tick / stepN — full player-built pipeline', () => {
-  it('does nothing at all while the source is unsubscribed', () => {
+  it('does nothing at all while the observable is unsubscribed', () => {
     const state = createStage1State(); // starts unsubscribed
     const cashBefore = state.economy.cash;
 
-    stepN(state, SOURCE_KINDS.from.rateTicks * 2, { collectEvents: false });
+    stepN(state, CREATION_KINDS.from.rateTicks * 2, { collectEvents: false });
 
     expect(state.economy.cash).toBe(cashBefore);
     expect(Object.keys(state.packets)).toHaveLength(0);
   });
 
-  it('carries packets from source through the map machine to the sink, converting sand to glass', () => {
+  it('carries packets from observable through the map machine to the sink, converting sand to glass', () => {
     const state = buildWorkingLine();
     const cashBefore = state.economy.cash;
 
-    // The from source's full emission count plus enough ticks for the last one to transit.
-    stepN(state, SOURCE_KINDS.from.rateTicks * SOURCE_KINDS.from.sequenceLength! + 40, {
+    // The from observable's full emission count plus enough ticks for the last one to transit.
+    stepN(state, CREATION_KINDS.from.rateTicks * CREATION_KINDS.from.sequenceLength! + 40, {
       collectEvents: false,
     });
     // Each sale is worth the glass price; the tiny upkeep drain is far smaller than the
@@ -62,30 +62,30 @@ describe('tick / stepN — full player-built pipeline', () => {
     expect(Object.values(state.conveyors).every((c) => c.slot === null)).toBe(true);
   });
 
-  it('emits a packetSpawned event exactly when the source produces its first packet', () => {
+  it('emits a packetSpawned event exactly when the observable produces its first packet', () => {
     const state = buildWorkingLine();
 
-    const { events } = stepN(state, SOURCE_KINDS.from.rateTicks);
+    const { events } = stepN(state, CREATION_KINDS.from.rateTicks);
 
     expect(events.filter((e) => e.type === 'packetSpawned')).toHaveLength(1);
   });
 
-  it('stalls all the way back to the source when the line is disconnected mid-way, and still leaks upkeep', () => {
+  it('stalls all the way back to the observable when the line is disconnected mid-way, and still leaks upkeep', () => {
     const state = createStage1State();
     state.economy.cash = 1000;
-    const minePos = STAGE1_MINES[0].position;
-    place(state, { type: 'source', kind: 'from' }, minePos);
-    // A dead-end conveyor: source drains onto it, then everything jams.
-    place(state, { type: 'conveyor', direction: 'east' }, { x: minePos.x + 1, y: minePos.y });
+    const sourcePos = STAGE1_SOURCES[0].position;
+    place(state, { type: 'observable', kind: 'from' }, sourcePos);
+    // A dead-end conveyor: observable drains onto it, then everything jams.
+    place(state, { type: 'conveyor', direction: 'east' }, { x: sourcePos.x + 1, y: sourcePos.y });
     toggleSubscribe(state);
     const cashAfterBuilding = state.economy.cash;
 
-    // Past the second spawn (which jams in the source's own output, since the dead-end
+    // Past the second spawn (which jams in the observable's own output, since the dead-end
     // conveyor is already occupied by the first), well before a third would be attempted.
-    const ticks = SOURCE_KINDS.from.rateTicks * 2 + 5;
+    const ticks = CREATION_KINDS.from.rateTicks * 2 + 5;
     stepN(state, ticks, { collectEvents: false });
 
-    // One packet stuck on the belt, one waiting in the source output — no more spawns fit.
+    // One packet stuck on the belt, one waiting in the observable output — no more spawns fit.
     expect(Object.keys(state.packets)).toHaveLength(2);
     // A disconnected line earns nothing, so the only change is `ticks` worth of upkeep.
     expect(state.economy.cash).toBeCloseTo(

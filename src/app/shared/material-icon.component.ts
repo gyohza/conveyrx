@@ -5,7 +5,7 @@ import type { MaterialId } from '@sim/content/materials';
 /**
  * The one visual identity for a material app-wide: a circular badge, colored by the material and
  * labeled with its short code. Used everywhere a material shows up outside the Pixi canvas itself
- * (which draws the same color/short-label pairing directly onto packets and mine-yield badges).
+ * (which draws the same color/short-label pairing directly onto packets and source-yield badges).
  */
 @Component({
   selector: 'app-material-icon',

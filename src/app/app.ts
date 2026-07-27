@@ -3,7 +3,7 @@ import { GameCanvasComponent } from './features/game-canvas/game-canvas.componen
 import { CoachMarkComponent } from './features/onboarding/coach-mark.component';
 import { FunctionPickerComponent } from './features/onboarding/function-picker.component';
 import { MachineArgPickerComponent } from './features/onboarding/machine-arg-picker.component';
-import { SourceArgPickerComponent } from './features/onboarding/source-arg-picker.component';
+import { ObservableArgPickerComponent } from './features/onboarding/observable-arg-picker.component';
 import { SubscriberDestroyControlComponent } from './features/onboarding/subscriber-destroy-control.component';
 import { TutorialLogComponent } from './features/onboarding/tutorial-log.component';
 import { FooterComponent } from './features/hud/footer.component';
@@ -23,7 +23,7 @@ import { UiStateService } from './core/services/ui-state.service';
     FunctionPickerComponent,
     GameCanvasComponent,
     MachineArgPickerComponent,
-    SourceArgPickerComponent,
+    ObservableArgPickerComponent,
     StatusStripComponent,
     RxSidebarComponent,
     SubscriberDestroyControlComponent,

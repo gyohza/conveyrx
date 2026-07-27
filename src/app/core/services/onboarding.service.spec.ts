@@ -2,17 +2,20 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { OnboardingService } from './onboarding.service';
 import { SimEngineService } from './sim-engine.service';
-import { STAGE1_GRID, STAGE1_MINES, STAGE1_SINK_POS } from '@sim/content/stage1-layout';
+import { STAGE1_GRID, STAGE1_SOURCES, STAGE1_SINK_POS } from '@sim/content/stage1-layout';
 import { loadSeenIds } from './onboarding-save';
 
-const SOURCE_POS = STAGE1_MINES[0].position;
-/** Where the Subscriber gets dropped once its pipe run reaches this far — same row as the source. */
+const SOURCE_POS = STAGE1_SOURCES[0].position;
+/** Where the Subscriber gets dropped once its pipe run reaches this far — same row as the observable. */
 const SUBSCRIBER_POS = { x: STAGE1_SINK_POS.x, y: SOURCE_POS.y };
 /** Further along the same row — reachable by extending the same straight pipe run. */
-const STRAY_SUBSCRIBER_POS = { x: SUBSCRIBER_POS.x + 2, y: SOURCE_POS.y };
+const STRAY_SUBSCRIBER_POS = { x: SUBSCRIBER_POS.x + 1, y: SOURCE_POS.y };
 
-/** Lays a straight run of pipes from the mine up to (default: one cell short of the Subscriber's target, leaving it empty and fed by the last segment). */
-function connectSourceToSink(engine: SimEngineService, endX: number = SUBSCRIBER_POS.x - 1): void {
+/** Lays a straight run of pipes from the source up to (default: one cell short of the Subscriber's target, leaving it empty and fed by the last segment). */
+function connectObservableToSink(
+  engine: SimEngineService,
+  endX: number = SUBSCRIBER_POS.x - 1,
+): void {
   for (let x = SOURCE_POS.x + 1; x <= endX; x++) {
     engine.place({ type: 'conveyor', direction: 'east' }, { x, y: SOURCE_POS.y });
   }
@@ -27,18 +30,18 @@ function placeSubscriber(engine: SimEngineService): void {
 }
 
 /**
- * Places a source, lays a stray pipe stub that never actually reaches the source, then drops the
+ * Places an observable, lays a stray pipe stub that never actually reaches the observable, then drops the
  * Subscriber onto the empty cell it points into — placed, but not yet wired up, so "wire it up"
- * lingers instead of auto-completing. Connectable afterward by calling `connectSourceToSink(engine,
+ * lingers instead of auto-completing. Connectable afterward by calling `connectObservableToSink(engine,
  * STRAY_SUBSCRIBER_POS.x)`.
  */
 function placeDisconnectedSubscriber(engine: SimEngineService): void {
   const onboarding = TestBed.inject(OnboardingService);
   engine.state().economy.cash = 90;
   onboarding.dismiss('welcome');
-  engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
-  engine.buySourceSlot(SOURCE_POS);
-  engine.buySourceSlot(SOURCE_POS);
+  engine.place({ type: 'observable', kind: 'of' }, SOURCE_POS);
+  engine.buyObservableSlot(SOURCE_POS);
+  engine.buyObservableSlot(SOURCE_POS);
   TestBed.flushEffects();
   engine.place(
     { type: 'conveyor', direction: 'east' },
@@ -57,16 +60,16 @@ function runUpToSubscribing(): void {
   const engine = TestBed.inject(SimEngineService);
   engine.state().economy.cash = 40;
   onboarding.dismiss('welcome');
-  engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
-  engine.buySourceSlot(SOURCE_POS);
-  engine.buySourceSlot(SOURCE_POS);
+  engine.place({ type: 'observable', kind: 'of' }, SOURCE_POS);
+  engine.buyObservableSlot(SOURCE_POS);
+  engine.buyObservableSlot(SOURCE_POS);
   TestBed.flushEffects();
-  connectSourceToSink(engine);
+  connectObservableToSink(engine);
   TestBed.flushEffects();
   placeSubscriber(engine);
 }
 
-function subscribeSource(): void {
+function subscribeObservable(): void {
   const engine = TestBed.inject(SimEngineService);
   engine.toggleSubscribe();
   TestBed.flushEffects();
@@ -89,15 +92,15 @@ describe('OnboardingService', () => {
     engine.state().economy.cash = 40;
 
     onboarding.dismiss('welcome');
-    expect(onboarding.active()?.id).toBe('place-source');
+    expect(onboarding.active()?.id).toBe('place-observable');
 
-    engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
-    engine.buySourceSlot(SOURCE_POS);
-    engine.buySourceSlot(SOURCE_POS);
+    engine.place({ type: 'observable', kind: 'of' }, SOURCE_POS);
+    engine.buyObservableSlot(SOURCE_POS);
+    engine.buyObservableSlot(SOURCE_POS);
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('lay-pipe');
 
-    connectSourceToSink(engine);
+    connectObservableToSink(engine);
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('place-subscriber'); // laying pipe alone doesn't advance it
 
@@ -107,10 +110,10 @@ describe('OnboardingService', () => {
 
     engine.addSubscriberFunction('next', 'sellSand');
     TestBed.flushEffects();
-    expect(onboarding.active()?.id).toBe('source-subscribed');
+    expect(onboarding.active()?.id).toBe('observable-subscribed');
 
     expect(onboarding.isSetupComplete()).toBe(false);
-    subscribeSource();
+    subscribeObservable();
     expect(onboarding.active()?.id).toBe('flowing');
     expect(onboarding.isSetupComplete()).toBe(true);
   });
@@ -126,13 +129,13 @@ describe('OnboardingService', () => {
     expect(onboarding.isBlockingSplashActive()).toBe(true);
 
     onboarding.dismiss('welcome');
-    expect(onboarding.active()?.id).toBe('place-source');
+    expect(onboarding.active()?.id).toBe('place-observable');
     expect(onboarding.isBlockingSplashActive()).toBe(false);
   });
 
   it('unpauses the sim once no milestone is active, post-setup', () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
     onboarding.dismiss('flowing');
 
@@ -142,7 +145,7 @@ describe('OnboardingService', () => {
 
   it('pauses the sim for a default, read-and-dismiss milestone even after setup', () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
@@ -154,9 +157,9 @@ describe('OnboardingService', () => {
     expect(onboarding.shouldPauseSim()).toBe(true);
   });
 
-  it('pauses the sim for "flowing", "source-exhausted", and "force-unsubscribe" too', () => {
+  it('pauses the sim for "flowing", "observable-exhausted", and "force-unsubscribe" too', () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
 
@@ -164,21 +167,22 @@ describe('OnboardingService', () => {
     expect(onboarding.shouldPauseSim()).toBe(true);
 
     onboarding.dismiss('flowing');
-    const sourceId = Object.values(engine.state().sources)[0].id;
-    engine.state().sources[sourceId].cursor = engine.state().sources[sourceId].sequence.length;
+    const observableId = Object.values(engine.state().observables)[0].id;
+    engine.state().observables[observableId].cursor =
+      engine.state().observables[observableId].sequence.length;
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 0, y: 1 });
     TestBed.flushEffects();
-    expect(onboarding.active()?.id).toBe('source-exhausted');
+    expect(onboarding.active()?.id).toBe('observable-exhausted');
     expect(onboarding.shouldPauseSim()).toBe(true);
 
-    onboarding.dismiss('source-exhausted');
+    onboarding.dismiss('observable-exhausted');
     expect(onboarding.active()?.id).toBe('force-unsubscribe');
     expect(onboarding.shouldPauseSim()).toBe(true);
   });
 
   it('does not darken the path so the player can actually watch packets flow', () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
     expect(onboarding.active()?.id).toBe('flowing');
 
@@ -186,9 +190,9 @@ describe('OnboardingService', () => {
     expect(onboarding.isMapInteractionAllowed(STAGE1_SINK_POS)).toBe(true);
   });
 
-  it('shows first-cash once a sale happens, then source-exhausted once the batch runs dry', () => {
+  it('shows first-cash once a sale happens, then observable-exhausted once the batch runs dry', () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
@@ -199,13 +203,14 @@ describe('OnboardingService', () => {
     expect(onboarding.active()?.id).toBe('first-cash');
 
     onboarding.dismiss('first-cash');
-    const sourceId = Object.values(engine.state().sources)[0].id;
-    engine.state().sources[sourceId].cursor = engine.state().sources[sourceId].sequence.length;
+    const observableId = Object.values(engine.state().observables)[0].id;
+    engine.state().observables[observableId].cursor =
+      engine.state().observables[observableId].sequence.length;
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 0, y: 1 });
     TestBed.flushEffects();
-    expect(onboarding.active()?.id).toBe('source-exhausted');
+    expect(onboarding.active()?.id).toBe('observable-exhausted');
 
-    onboarding.dismiss('source-exhausted');
+    onboarding.dismiss('observable-exhausted');
     expect(onboarding.active()?.id).toBe('force-unsubscribe');
 
     engine.toggleSubscribe();
@@ -213,30 +218,31 @@ describe('OnboardingService', () => {
     expect(onboarding.active()?.id).not.toBe('force-unsubscribe');
   });
 
-  it('withholds source-exhausted until the last in-flight packet reaches the subscriber', () => {
+  it('withholds observable-exhausted until the last in-flight packet reaches the subscriber', () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
 
-    const sourceId = Object.values(engine.state().sources)[0].id;
-    engine.state().sources[sourceId].cursor = engine.state().sources[sourceId].sequence.length;
+    const observableId = Object.values(engine.state().observables)[0].id;
+    engine.state().observables[observableId].cursor =
+      engine.state().observables[observableId].sequence.length;
     const packetId = engine.state().nextPacketId++;
     engine.state().packets[packetId] = { id: packetId, material: 'carbon', bornTick: 0 };
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 0, y: 1 });
     TestBed.flushEffects();
-    expect(onboarding.active()?.id).not.toBe('source-exhausted');
+    expect(onboarding.active()?.id).not.toBe('observable-exhausted');
 
     delete engine.state().packets[packetId];
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 0, y: 2 });
     TestBed.flushEffects();
-    expect(onboarding.active()?.id).toBe('source-exhausted');
+    expect(onboarding.active()?.id).toBe('observable-exhausted');
   });
 
   it('shows the slag notice once a slag packet is sold, and never again after dismissal', () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
@@ -257,7 +263,7 @@ describe('OnboardingService', () => {
 
   it('congratulates the player the first time they ever unsubscribe', () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
@@ -270,7 +276,7 @@ describe('OnboardingService', () => {
 
   it('forgets a prior unsubscribe after reset, so a fresh playthrough must earn the hallmark again', () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
@@ -282,30 +288,31 @@ describe('OnboardingService', () => {
     engine.resetGame();
     onboarding.reset();
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     onboarding.dismiss('flowing');
     TestBed.flushEffects();
 
     expect(onboarding.active()?.id).not.toBe('unsubscribe-hallmark');
   });
 
-  it('shows "unsubscribe it" only once, even if the same drained source leaks again later', () => {
+  it('shows "unsubscribe it" only once, even if the same drained observable leaks again later', () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
-    const sourceId = Object.values(engine.state().sources)[0].id;
-    engine.state().sources[sourceId].cursor = engine.state().sources[sourceId].sequence.length;
+    const observableId = Object.values(engine.state().observables)[0].id;
+    engine.state().observables[observableId].cursor =
+      engine.state().observables[observableId].sequence.length;
     // An arbitrary placement elsewhere, just to force a fresh state signal — the corner is always
-    // empty and clear of any machine/source ports, regardless of the mine/sink layout.
+    // empty and clear of any machine/observable ports, regardless of the source/sink layout.
     engine.place(
       { type: 'conveyor', direction: 'east' },
       { x: STAGE1_GRID.width - 1, y: STAGE1_GRID.height - 1 },
     );
     TestBed.flushEffects();
-    expect(onboarding.active()?.id).toBe('source-exhausted');
-    onboarding.dismiss('source-exhausted');
+    expect(onboarding.active()?.id).toBe('observable-exhausted');
+    onboarding.dismiss('observable-exhausted');
     expect(onboarding.active()?.id).toBe('force-unsubscribe');
 
     engine.toggleSubscribe();
@@ -320,7 +327,7 @@ describe('OnboardingService', () => {
 
   it('completes map-unlocked once map is dragged straight onto a pipe', () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
@@ -343,7 +350,7 @@ describe('OnboardingService', () => {
 
   it('congratulates the player on placing their first operator', () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
@@ -360,9 +367,9 @@ describe('OnboardingService', () => {
     expect(onboarding.active()?.id).toBe('operator-hallmark');
   });
 
-  it('suggests map as soon as it is affordable, even while a source is still actively subscribed', () => {
+  it('suggests map as soon as it is affordable, even while an observable is still actively subscribed', () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
@@ -377,7 +384,7 @@ describe('OnboardingService', () => {
 
   it('keeps pointing at map once peak cash has reached its cost, even if live cash drops back down', () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
@@ -401,12 +408,12 @@ describe('OnboardingService', () => {
     const ids = onboarding.log().map((m) => m.id);
 
     expect(ids).toContain('welcome');
-    expect(ids).not.toContain('source-exhausted');
+    expect(ids).not.toContain('observable-exhausted');
   });
 
   it('keeps a milestone in the log once seen, even if it stops being triggered', () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
@@ -424,22 +431,22 @@ describe('OnboardingService', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 40;
     onboarding.dismiss('welcome');
-    engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
-    engine.buySourceSlot(SOURCE_POS);
-    engine.buySourceSlot(SOURCE_POS);
+    engine.place({ type: 'observable', kind: 'of' }, SOURCE_POS);
+    engine.buyObservableSlot(SOURCE_POS);
+    engine.buyObservableSlot(SOURCE_POS);
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('lay-pipe');
-    expect(loadSeenIds().has('place-source')).toBe(false);
+    expect(loadSeenIds().has('place-observable')).toBe(false);
 
     TestBed.resetTestingModule();
     const onboardingAfterReload = TestBed.inject(OnboardingService);
 
-    expect(onboardingAfterReload.active()?.id).toBe('place-source');
+    expect(onboardingAfterReload.active()?.id).toBe('place-observable');
   });
 
   it("persists the whole group once its hallmark completes, so a later reload doesn't repeat it", () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
     expect(onboarding.active()?.id).toBe('flowing');
 
@@ -449,11 +456,11 @@ describe('OnboardingService', () => {
     expect(onboardingAfterReload.active()?.id).toBe('flowing');
     expect(onboardingAfterReload.isSetupComplete()).toBe(true);
     for (const id of [
-      'place-source',
+      'place-observable',
       'lay-pipe',
       'place-subscriber',
-      'connect-source-to-subscriber',
-      'source-subscribed',
+      'connect-observable-to-subscriber',
+      'observable-subscribed',
     ]) {
       expect(loadSeenIds().has(id)).toBe(true);
     }
@@ -464,15 +471,15 @@ describe('OnboardingService', () => {
     const engine = TestBed.inject(SimEngineService);
     placeDisconnectedSubscriber(engine);
 
-    expect(onboarding.active()?.id).toBe('connect-source-to-subscriber');
+    expect(onboarding.active()?.id).toBe('connect-observable-to-subscriber');
 
     // Subscribe early, with the Subscriber placed but no pipe actually reaching it — the engine
     // allows this even though nothing can flow. "Wire it up" must still block; it is not an
     // ephemeral step, so a later step's condition being true must never supersede it.
-    subscribeSource();
-    expect(onboarding.active()?.id).toBe('connect-source-to-subscriber');
+    subscribeObservable();
+    expect(onboarding.active()?.id).toBe('connect-observable-to-subscriber');
 
-    connectSourceToSink(engine, STRAY_SUBSCRIBER_POS.x);
+    connectObservableToSink(engine, STRAY_SUBSCRIBER_POS.x);
     TestBed.flushEffects();
 
     expect(onboarding.active()?.id).toBe('flowing');
@@ -481,39 +488,39 @@ describe('OnboardingService', () => {
   it('skips re-requiring earlier scripted steps once later ones are already satisfied by saved game state', () => {
     runUpToSubscribing();
     // Reload happens right after the Subscriber is placed but before subscribing: the group's
-    // hallmark (source-subscribed) hasn't completed, so nothing persisted — yet every earlier
+    // hallmark (observable-subscribed) hasn't completed, so nothing persisted — yet every earlier
     // step is already implied by the saved game state and must not be re-requested.
     const onboarding = TestBed.inject(OnboardingService);
-    expect(onboarding.active()?.id).toBe('source-subscribed');
+    expect(onboarding.active()?.id).toBe('observable-subscribed');
 
     TestBed.resetTestingModule();
     const onboardingAfterReload = TestBed.inject(OnboardingService);
     TestBed.flushEffects();
 
-    expect(onboardingAfterReload.active()?.id).toBe('source-subscribed');
+    expect(onboardingAfterReload.active()?.id).toBe('observable-subscribed');
   });
 
-  it('refuses to let the source be erased before onboarding setup completes', () => {
+  it('refuses to let the observable be erased before onboarding setup completes', () => {
     const onboarding = TestBed.inject(OnboardingService);
 
-    expect(onboarding.canEraseSource()).toBe(false);
+    expect(onboarding.canEraseObservable()).toBe(false);
 
     runUpToSubscribing();
-    subscribeSource();
-    expect(onboarding.canEraseSource()).toBe(true);
+    subscribeObservable();
+    expect(onboarding.canEraseObservable()).toBe(true);
   });
 
-  it('refuses to let the source be subscribed until the Subscriber is placed and wired up', () => {
+  it('refuses to let the observable be subscribed until the Subscriber is placed and wired up', () => {
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 40;
     onboarding.dismiss('welcome');
-    engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
+    engine.place({ type: 'observable', kind: 'of' }, SOURCE_POS);
     TestBed.flushEffects();
 
     expect(onboarding.canSubscribe()).toBe(false);
 
-    connectSourceToSink(engine);
+    connectObservableToSink(engine);
     TestBed.flushEffects();
     expect(onboarding.canSubscribe()).toBe(false); // pipe run exists, but no Subscriber yet
 
@@ -523,7 +530,7 @@ describe('OnboardingService', () => {
 
   it('lets subscribing happen freely once onboarding setup has completed', () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
 
     expect(onboarding.canSubscribe()).toBe(true);
@@ -534,9 +541,9 @@ describe('OnboardingService', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 40;
     onboarding.dismiss('welcome');
-    engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
+    engine.place({ type: 'observable', kind: 'of' }, SOURCE_POS);
     TestBed.flushEffects();
-    expect(onboarding.active()?.id).toBe('configure-source');
+    expect(onboarding.active()?.id).toBe('configure-observable');
 
     expect(onboarding.isMapInteractionAllowed(SOURCE_POS)).toBe(true);
     expect(onboarding.isMapInteractionAllowed({ x: 9, y: 9 })).toBe(false);
@@ -544,7 +551,7 @@ describe('OnboardingService', () => {
 
   it('locks out the whole map for a milestone anchored to a DOM element instead of a grid cell', () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
@@ -554,12 +561,12 @@ describe('OnboardingService', () => {
     expect(onboarding.active()?.id).toBe('first-cash');
 
     expect(onboarding.isMapInteractionAllowed({ x: 0, y: 0 })).toBe(false);
-    expect(onboarding.isMapInteractionAllowed(STAGE1_MINES[0].position)).toBe(false);
+    expect(onboarding.isMapInteractionAllowed(STAGE1_SOURCES[0].position)).toBe(false);
   });
 
   it('never locks the map for a notice-intensity milestone, even one anchored to a DOM element', () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
@@ -579,12 +586,12 @@ describe('OnboardingService', () => {
     expect(onboarding.active()?.intensity).toBe('notice');
 
     expect(onboarding.isMapInteractionAllowed({ x: 0, y: 0 })).toBe(true);
-    expect(onboarding.isMapInteractionAllowed(STAGE1_MINES[0].position)).toBe(true);
+    expect(onboarding.isMapInteractionAllowed(STAGE1_SOURCES[0].position)).toBe(true);
   });
 
   it('does not pause the sim for a notice-intensity milestone', () => {
     runUpToSubscribing();
-    subscribeSource();
+    subscribeObservable();
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
@@ -601,7 +608,7 @@ describe('OnboardingService', () => {
     const onboarding = TestBed.inject(OnboardingService);
     const engine = TestBed.inject(SimEngineService);
     placeDisconnectedSubscriber(engine);
-    expect(onboarding.active()?.id).toBe('connect-source-to-subscriber');
+    expect(onboarding.active()?.id).toBe('connect-observable-to-subscriber');
 
     expect(onboarding.isMapInteractionAllowed({ x: 0, y: 0 })).toBe(true);
     expect(onboarding.isMapInteractionAllowed({ x: 9, y: 9 })).toBe(true);

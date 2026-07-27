@@ -2,7 +2,7 @@ import type { MaterialId } from '../content/materials';
 import { RECIPES } from '../content/recipes';
 import { findBaseEntryConveyor } from './base';
 import { findEntityAt } from './grid';
-import type { ConveyorEntity, MachineEntity, SinkEntity, SourceEntity } from './entities';
+import type { ConveyorEntity, MachineEntity, SinkEntity, ObservableEntity } from './entities';
 import type { SimState } from './state';
 import { DIRECTIONS, samePos, translate } from './types';
 import type { Direction, EntityId, GridPos } from './types';
@@ -133,7 +133,7 @@ export function conveyorLanes(state: SimState): Record<EntityId, number> {
   return lanes;
 }
 
-/** Conveyor IDs on active paths from subscribed sources — the subset of `activeEntityIds` that are conveyors. */
+/** Conveyor IDs on active paths from subscribed observables — the subset of `activeEntityIds` that are conveyors. */
 export function poweredConveyors(state: SimState): Set<EntityId> {
   const active = activeEntityIds(state);
   const powered = new Set<EntityId>();
@@ -144,13 +144,13 @@ export function poweredConveyors(state: SimState): Set<EntityId> {
 }
 
 /**
- * All entity IDs (sources, conveyors, machines) with a physical conveyor path back to a source —
+ * All entity IDs (observables, conveyors, machines) with a physical conveyor path back to an observable —
  * independent of subscription state, unlike {@link activeEntityIds}. Shared by the "powered glow"
  * visual (via `activeEntityIds`, subscription-gated) and by anything that needs to know what's
  * topologically connected regardless of subscription, e.g. `danglingConveyor` and the "stranded
  * entity" render check, so both agree on what "connected" means.
  */
-export function reachableFromSources(state: SimState): Set<EntityId> {
+export function reachableFromObservables(state: SimState): Set<EntityId> {
   const ids = new Set<EntityId>();
   const visited = new Set<string>();
 
@@ -174,18 +174,18 @@ export function reachableFromSources(state: SimState): Set<EntityId> {
     }
   }
 
-  for (const source of Object.values(state.sources)) {
-    ids.add(source.id);
-    const { outSide } = machinePorts(state, source.position);
-    if (outSide) follow(source.position, outSide);
+  for (const observable of Object.values(state.observables)) {
+    ids.add(observable.id);
+    const { outSide } = machinePorts(state, observable.position);
+    if (outSide) follow(observable.position, outSide);
   }
 
   return ids;
 }
 
-/** All entity IDs (sources, conveyors, machines) on active paths from subscribed sources. */
+/** All entity IDs (observables, conveyors, machines) on active paths from subscribed observables. */
 export function activeEntityIds(state: SimState): Set<EntityId> {
-  return state.subscribed ? reachableFromSources(state) : new Set();
+  return state.subscribed ? reachableFromObservables(state) : new Set();
 }
 
 export function isBasePowered(state: SimState): boolean {
@@ -194,18 +194,21 @@ export function isBasePowered(state: SimState): boolean {
 }
 
 /**
- * Whether a physical conveyor path exists all the way from `source` to the base's entry point —
+ * Whether a physical conveyor path exists all the way from `observable` to the base's entry point —
  * independent of subscription state, unlike {@link isBasePowered}. Packets reach the sink through
  * a dedicated entry conveyor (see `base.ts`'s `findBaseEntryConveyor`), not by literally landing on
  * the sink's own grid cell, so this can't just check whether the chain's terminal entity is a sink.
  */
-export function isSourceConnectedToBase(state: SimState, source: SourceEntity): boolean {
+export function isObservableConnectedToBase(
+  state: SimState,
+  observable: ObservableEntity,
+): boolean {
   const entry = findBaseEntryConveyor(state);
   if (!entry) return false;
-  const { outSide } = machinePorts(state, source.position);
+  const { outSide } = machinePorts(state, observable.position);
   if (!outSide) return false;
 
-  let pos = source.position;
+  let pos = observable.position;
   let dir = outSide;
   const visited = new Set<string>();
   const maxIterations = state.grid.width * state.grid.height;
@@ -236,7 +239,7 @@ export function isSourceConnectedToBase(state: SimState, source: SourceEntity): 
   return false;
 }
 
-export interface SourceChain {
+export interface ObservableChain {
   machines: MachineEntity[];
   sink: SinkEntity | null;
 }
@@ -270,10 +273,15 @@ function followChain(
   return null;
 }
 
-export function traceSourceChain(state: SimState, source: SourceEntity): SourceChain {
+export function traceObservableChain(
+  state: SimState,
+  observable: ObservableEntity,
+): ObservableChain {
   const machines: MachineEntity[] = [];
-  const { outSide } = machinePorts(state, source.position);
-  const sink = outSide ? followChain(state, source.position, outSide, machines, new Set()) : null;
+  const { outSide } = machinePorts(state, observable.position);
+  const sink = outSide
+    ? followChain(state, observable.position, outSide, machines, new Set())
+    : null;
   return { machines, sink };
 }
 
@@ -288,7 +296,7 @@ function feedsInto(
     const conveyor = state.conveyors[neighborId];
     return samePos(translate(conveyor.position, conveyor.direction), pos);
   }
-  if (neighborKind === 'source' || neighborKind === 'machine') {
+  if (neighborKind === 'observable' || neighborKind === 'machine') {
     const { outSide } = machinePorts(state, neighborPos);
     return outSide !== null && samePos(translate(neighborPos, outSide), pos);
   }
@@ -296,7 +304,7 @@ function feedsInto(
 }
 
 /**
- * Like {@link machinePorts}'s `inSide`, but also recognizes a source/machine neighbor whose own
+ * Like {@link machinePorts}'s `inSide`, but also recognizes an observable/machine neighbor whose own
  * output faces `pos` — `machinePorts` only classifies conveyor neighbors, so an exit conveyor
  * sitting directly downstream of a machine otherwise never resolves an incoming side.
  */
@@ -310,8 +318,8 @@ export function conveyorInSide(state: SimState, pos: GridPos): Direction | null 
 }
 
 interface UpstreamPath {
-  source: SourceEntity;
-  /** Machines strictly between the source and the traced position, in source→position (flow) order. */
+  observable: ObservableEntity;
+  /** Machines strictly between the observable and the traced position, in observable→position (flow) order. */
   machines: MachineEntity[];
 }
 
@@ -329,7 +337,8 @@ function findUpstreamPath(
     if (visited.has(key)) continue;
     visited.add(key);
 
-    if (neighbor.kind === 'source') return { source: state.sources[neighbor.id], machines: [] };
+    if (neighbor.kind === 'observable')
+      return { observable: state.observables[neighbor.id], machines: [] };
     if (neighbor.kind === 'conveyor') return findUpstreamPath(state, neighborPos, visited);
     if (neighbor.kind === 'machine') {
       const upstream = findUpstreamPath(state, neighborPos, visited);
@@ -340,8 +349,11 @@ function findUpstreamPath(
   return undefined;
 }
 
-export function traceUpstreamSource(state: SimState, pos: GridPos): SourceEntity | undefined {
-  return findUpstreamPath(state, pos, new Set())?.source;
+export function traceUpstreamObservable(
+  state: SimState,
+  pos: GridPos,
+): ObservableEntity | undefined {
+  return findUpstreamPath(state, pos, new Set())?.observable;
 }
 
 /**
@@ -350,15 +362,15 @@ export function traceUpstreamSource(state: SimState, pos: GridPos): SourceEntity
  * packets ever pass through; a `filter` intersects it with the allow list; a `take` doesn't affect
  * material identity). Empty when nothing upstream can ever arrive.
  *
- * Seeded from `source.yields` for `from`, since its `sequence` only grows lazily as it draws.
+ * Seeded from `observable.yields` for `from`, since its `sequence` only grows lazily as it draws.
  */
 export function traceReachableMaterials(state: SimState, pos: GridPos): Set<MaterialId> {
   const upstream = findUpstreamPath(state, pos, new Set());
   if (!upstream) return new Set();
   const seed =
-    upstream.source.kind === 'from'
-      ? upstream.source.yields.map((y) => y.material)
-      : upstream.source.sequence;
+    upstream.observable.kind === 'from'
+      ? upstream.observable.yields.map((y) => y.material)
+      : upstream.observable.sequence;
   return upstream.machines.reduce((reachable, machine) => {
     if (machine.kind === 'map') {
       if (!machine.config) return new Set<MaterialId>();

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildCost } from '@sim/core/editing';
 import { STAGE1_SINK_POS } from '@sim/content/stage1-layout';
 import { FILTER_UNLOCK_SLAG_SALE_COUNT } from '@sim/content/unlock-gates';
-import { addConveyor, addMachine, addSource, emptyState } from '@sim/testing/state-builder';
+import { addConveyor, addMachine, addObservable, emptyState } from '@sim/testing/state-builder';
 import type { MilestoneContext } from './milestones';
 import { FILTER_INTRO_GROUP, MILESTONES, groupContaining, isGroupHallmark } from './milestones';
 
@@ -94,10 +94,10 @@ describe('lay-pipe', () => {
     expect(layPipe.body.toLowerCase()).not.toContain('subscriber');
   });
 
-  it('highlights the straight run of cells between the source and the sink, not just an endpoint', () => {
+  it('highlights the straight run of cells between the observable and the sink, not just an endpoint', () => {
     const layPipe = findMilestone('lay-pipe');
     const state = emptyState();
-    const source = addSource(state, { x: STAGE1_SINK_POS.x - 3, y: STAGE1_SINK_POS.y });
+    const observable = addObservable(state, { x: STAGE1_SINK_POS.x - 3, y: STAGE1_SINK_POS.y });
     const ctx: MilestoneContext = {
       state,
       hasLeakedBefore: false,
@@ -108,12 +108,12 @@ describe('lay-pipe', () => {
     expect(layPipe.anchor.kind).toBe('gridRect');
     if (layPipe.anchor.kind !== 'gridRect') return;
     expect(layPipe.anchor.rect(ctx)).toEqual({
-      min: { x: source.position.x, y: source.position.y },
+      min: { x: observable.position.x, y: observable.position.y },
       max: { x: STAGE1_SINK_POS.x, y: STAGE1_SINK_POS.y },
     });
   });
 
-  it('resolves no rect before a source exists', () => {
+  it('resolves no rect before an observable exists', () => {
     const layPipe = findMilestone('lay-pipe');
     const ctx: MilestoneContext = {
       state: emptyState(),
@@ -145,9 +145,9 @@ describe('map-unlocked pipe-path anchor', () => {
     };
   }
 
-  it('spans the source through all conveyors up to the subscriber entry', () => {
+  it('spans the observable through all conveyors up to the subscriber entry', () => {
     const state = emptyState();
-    addSource(state, { x: 4, y: 0 });
+    addObservable(state, { x: 4, y: 0 });
     addConveyor(state, { x: 3, y: 0 }, 'west');
     addConveyor(state, { x: 2, y: 0 }, 'west');
     addConveyor(state, { x: 1, y: 0 }, 'west');
@@ -158,13 +158,13 @@ describe('map-unlocked pipe-path anchor', () => {
     });
   });
 
-  it('returns null when no source exists', () => {
+  it('returns null when no observable exists', () => {
     expect(pipePathAnchorOf('map-unlocked').rect(ctx(emptyState()))).toBeNull();
   });
 
   it('includes operators in the path but not the subscriber itself', () => {
     const state = emptyState();
-    addSource(state, { x: 5, y: 0 });
+    addObservable(state, { x: 5, y: 0 });
     addConveyor(state, { x: 4, y: 0 }, 'west');
     addConveyor(state, { x: 3, y: 0 }, 'west');
     addMachine(state, 'map', { x: 2, y: 0 });
@@ -178,7 +178,7 @@ describe('map-unlocked pipe-path anchor', () => {
 
   it('covers a non-straight path via the bounding box', () => {
     const state = emptyState();
-    addSource(state, { x: 3, y: 2 });
+    addObservable(state, { x: 3, y: 2 });
     addConveyor(state, { x: 3, y: 1 }, 'north');
     addConveyor(state, { x: 3, y: 0 }, 'west');
     addConveyor(state, { x: 2, y: 0 }, 'west');
@@ -192,7 +192,7 @@ describe('map-unlocked pipe-path anchor', () => {
 
   it('filter-unlocked uses the same pipe-path anchor pattern', () => {
     const state = emptyState();
-    addSource(state, { x: 4, y: 0 });
+    addObservable(state, { x: 4, y: 0 });
     addConveyor(state, { x: 3, y: 0 }, 'west');
     addConveyor(state, { x: 2, y: 0 }, 'west');
     addConveyor(state, { x: 1, y: 0 }, 'west');
@@ -208,16 +208,16 @@ describe('milestone intensity', () => {
   it('tags the first-time-mechanics arc, welcome through operator-hallmark, as walkthrough', () => {
     const arcIds = [
       'welcome',
-      'place-source',
-      'configure-source',
+      'place-observable',
+      'configure-observable',
       'lay-pipe',
       'place-subscriber',
       'add-sell-function',
-      'connect-source-to-subscriber',
-      'source-subscribed',
+      'connect-observable-to-subscriber',
+      'observable-subscribed',
       'flowing',
       'first-cash',
-      'source-exhausted',
+      'observable-exhausted',
       'force-unsubscribe',
       'unsubscribe-hallmark',
       'map-unlocked',
@@ -263,7 +263,7 @@ describe('milestone groups', () => {
   });
 
   it('only the last id in a group is its hallmark', () => {
-    const group = groupContaining('place-source');
+    const group = groupContaining('place-observable');
     expect(group).not.toBeNull();
 
     for (const id of group!.slice(0, -1)) {

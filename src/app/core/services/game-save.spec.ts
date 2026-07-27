@@ -26,7 +26,7 @@ describe('game-save', () => {
     expect(loadGame()).toBeNull();
   });
 
-  it('discards a save written before the stage-1 mine-count change (version 6)', () => {
+  it('discards a save written before the stage-1 source-count change (version 6)', () => {
     localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 6, state: createStage1State() }));
 
     expect(loadGame()).toBeNull();

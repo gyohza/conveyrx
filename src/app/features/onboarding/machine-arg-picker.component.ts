@@ -129,7 +129,7 @@ export class MachineArgPickerComponent {
     return { pos, machine: this.engine.state().machines[entity.id] };
   });
 
-  /** To the cell's right, matching the `of` source arg picker's placement. */
+  /** To the cell's right, matching the `of` observable arg picker's placement. */
   protected readonly placement = computed(() => {
     const t = this.target();
     const rect = t ? this.viewport.gridCellRect(t.pos) : null;

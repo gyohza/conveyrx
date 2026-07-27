@@ -5,37 +5,37 @@ import type { GridPos } from '@sim/core/types';
 
 const POS: GridPos = { x: 1, y: 1 };
 
-function stateWithEntityKind(kind: 'source' | 'conveyor'): SimState {
-  const empty = { sources: {}, sinks: {}, machines: {}, conveyors: {} };
-  const collection = kind === 'source' ? 'sources' : 'conveyors';
+function stateWithEntityKind(kind: 'observable' | 'conveyor'): SimState {
+  const empty = { observables: {}, sinks: {}, machines: {}, conveyors: {} };
+  const collection = kind === 'observable' ? 'observables' : 'conveyors';
   return { ...empty, [collection]: { a: { id: 'a', position: POS } } } as unknown as SimState;
 }
 
 describe('canEraseCell', () => {
   it('defers to the engine when it refuses (protected, active, or empty cell)', () => {
     const engine = { canErase: () => false, state: () => stateWithEntityKind('conveyor') };
-    const onboarding = { canEraseSource: () => true };
+    const onboarding = { canEraseObservable: () => true };
 
     expect(canEraseCell(engine, onboarding, POS)).toBe(false);
   });
 
-  it('allows erasing a non-source entity the engine approves', () => {
+  it('allows erasing a non-observable entity the engine approves', () => {
     const engine = { canErase: () => true, state: () => stateWithEntityKind('conveyor') };
-    const onboarding = { canEraseSource: () => false };
+    const onboarding = { canEraseObservable: () => false };
 
     expect(canEraseCell(engine, onboarding, POS)).toBe(true);
   });
 
-  it('blocks erasing a source while onboarding has it locked in place', () => {
-    const engine = { canErase: () => true, state: () => stateWithEntityKind('source') };
-    const onboarding = { canEraseSource: () => false };
+  it('blocks erasing an observable while onboarding has it locked in place', () => {
+    const engine = { canErase: () => true, state: () => stateWithEntityKind('observable') };
+    const onboarding = { canEraseObservable: () => false };
 
     expect(canEraseCell(engine, onboarding, POS)).toBe(false);
   });
 
-  it('allows erasing a source once onboarding releases the lock', () => {
-    const engine = { canErase: () => true, state: () => stateWithEntityKind('source') };
-    const onboarding = { canEraseSource: () => true };
+  it('allows erasing an observable once onboarding releases the lock', () => {
+    const engine = { canErase: () => true, state: () => stateWithEntityKind('observable') };
+    const onboarding = { canEraseObservable: () => true };
 
     expect(canEraseCell(engine, onboarding, POS)).toBe(true);
   });

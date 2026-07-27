@@ -4,7 +4,7 @@ import {
   addConveyor,
   addMachine,
   addPacket,
-  addSource,
+  addObservable,
   emptyState,
 } from '../testing/state-builder';
 
@@ -59,9 +59,9 @@ describe('takeHandler', () => {
     expect(takeHandler.step({ state, machine })).toEqual([]);
   });
 
-  it('unsubscribes the upstream source and reports it, exactly on the packet that reaches the count', () => {
+  it('unsubscribes the upstream observable and reports it, exactly on the packet that reaches the count', () => {
     const state = emptyState();
-    const source = addSource(state, { x: 0, y: 0 });
+    const observable = addObservable(state, { x: 0, y: 0 });
     addConveyor(state, { x: 1, y: 0 }, 'east');
     const machine = addMachine(state, 'take', { x: 2, y: 0 }, 1);
     const packet = addPacket(state, 'carbon');
@@ -72,14 +72,14 @@ describe('takeHandler', () => {
     expect(machine.outputs[0].queue).toEqual([packet.id]);
     expect(state.subscribed).toBe(false);
     expect(events).toEqual([
-      { type: 'sourceUnsubscribed', sourceId: source.id, packetId: packet.id },
+      { type: 'observableUnsubscribed', observableId: observable.id, packetId: packet.id },
     ]);
   });
 
-  it('resets the source cursor when take completes and auto-unsubscribes it', () => {
+  it('resets the observable cursor when take completes and auto-unsubscribes it', () => {
     const state = emptyState();
-    const source = addSource(state, { x: 0, y: 0 });
-    source.cursor = 2;
+    const observable = addObservable(state, { x: 0, y: 0 });
+    observable.cursor = 2;
     addConveyor(state, { x: 1, y: 0 }, 'east');
     const machine = addMachine(state, 'take', { x: 2, y: 0 }, 1);
     const packet = addPacket(state, 'carbon');
@@ -87,7 +87,7 @@ describe('takeHandler', () => {
 
     takeHandler.step({ state, machine });
 
-    expect(source.cursor).toBe(0);
+    expect(observable.cursor).toBe(0);
   });
 
   it('blocks further packets once the count has already been reached', () => {
@@ -104,32 +104,32 @@ describe('takeHandler', () => {
     expect(machine.outputs[0].queue).toEqual([]);
   });
 
-  it('resets its counter when the upstream source starts a fresh subscription', () => {
+  it('resets its counter when the upstream observable starts a fresh subscription', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 0 });
+    addObservable(state, { x: 0, y: 0 });
     addConveyor(state, { x: 1, y: 0 }, 'east');
     const machine = addMachine(state, 'take', { x: 2, y: 0 }, 5);
     if (machine.kind === 'take') {
       machine.internal.passed = 5;
-      machine.internal.sourceWasSubscribed = false;
+      machine.internal.observableWasSubscribed = false;
     }
 
     takeHandler.step({ state, machine });
 
     if (machine.kind === 'take') {
       expect(machine.internal.passed).toBe(0);
-      expect(machine.internal.sourceWasSubscribed).toBe(true);
+      expect(machine.internal.observableWasSubscribed).toBe(true);
     }
   });
 
-  it('does not reset the counter while the source stays subscribed across ticks', () => {
+  it('does not reset the counter while the observable stays subscribed across ticks', () => {
     const state = emptyState();
-    addSource(state, { x: 0, y: 0 });
+    addObservable(state, { x: 0, y: 0 });
     addConveyor(state, { x: 1, y: 0 }, 'east');
     const machine = addMachine(state, 'take', { x: 2, y: 0 }, 5);
     if (machine.kind === 'take') {
       machine.internal.passed = 2;
-      machine.internal.sourceWasSubscribed = true;
+      machine.internal.observableWasSubscribed = true;
     }
 
     takeHandler.step({ state, machine });
@@ -137,7 +137,7 @@ describe('takeHandler', () => {
     if (machine.kind === 'take') expect(machine.internal.passed).toBe(2);
   });
 
-  it('still enforces the count when no upstream source can be found, without emitting an event', () => {
+  it('still enforces the count when no upstream observable can be found, without emitting an event', () => {
     const state = emptyState();
     const machine = addMachine(state, 'take', { x: 1, y: 0 }, 1);
     const packet = addPacket(state, 'carbon');
@@ -163,13 +163,13 @@ describe('takeHandler', () => {
     expect(machine.outputs[0].queue).toEqual([]);
   });
 
-  it('does not re-emit sourceUnsubscribed when the source is already unsubscribed', () => {
+  it('does not re-emit observableUnsubscribed when the observable is already unsubscribed', () => {
     const state = emptyState();
     state.subscribed = false;
-    addSource(state, { x: 0, y: 0 });
+    addObservable(state, { x: 0, y: 0 });
     addConveyor(state, { x: 1, y: 0 }, 'east');
     const machine = addMachine(state, 'take', { x: 2, y: 0 }, 1);
-    if (machine.kind === 'take') machine.internal.sourceWasSubscribed = false;
+    if (machine.kind === 'take') machine.internal.observableWasSubscribed = false;
     const packet = addPacket(state, 'carbon');
     machine.inputs[0].queue.push(packet.id);
 

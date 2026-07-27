@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildCost,
-  buySourceSlot,
+  buyObservableSlot,
   canPlace,
   clearAll,
   erase,
@@ -9,7 +9,7 @@ import {
   reconfigureMachine,
   redirectConveyor,
   removeBase,
-  removeSourceSlot,
+  removeObservableSlot,
 } from './editing';
 import {
   CONVEYOR_COST,
@@ -19,11 +19,11 @@ import {
   SUBSCRIBER_COST,
 } from '../content/economy';
 import { RECIPES } from '../content/recipes';
-import { STAGE1_MINES, STAGE1_SINK_POS, createStage1State } from '../content/stage1-layout';
-import { addConveyor, addPacket, addSource, emptyState } from '../testing/state-builder';
-import { reachableFromSources } from './routing';
+import { STAGE1_SOURCES, STAGE1_SINK_POS, createStage1State } from '../content/stage1-layout';
+import { addConveyor, addPacket, addObservable, emptyState } from '../testing/state-builder';
+import { reachableFromObservables } from './routing';
 import { createSubscription } from './subscriber';
-import type { MineSpec } from './entities';
+import type { SourceSpec } from './entities';
 import type { GridRect } from './types';
 
 /** A fresh base rect around the sink, matching the shape a placed Subscriber could grow to. */
@@ -39,8 +39,8 @@ const CONVEYOR_WEST = { type: 'conveyor', direction: 'west' } as const;
 const CONVEYOR_SOUTH = { type: 'conveyor', direction: 'south' } as const;
 const MAP = { type: 'machine', kind: 'map' } as const;
 const FILTER = { type: 'machine', kind: 'filter' } as const;
-const SOURCE = { type: 'source', kind: 'from' } as const;
-const SOURCE_OF = { type: 'source', kind: 'of' } as const;
+const SOURCE = { type: 'observable', kind: 'from' } as const;
+const SOURCE_OF = { type: 'observable', kind: 'of' } as const;
 
 const CENTER = { x: 3, y: 1 };
 const CENTER_WEST = { x: 2, y: 1 };
@@ -136,30 +136,30 @@ describe('grid editing', () => {
       });
     });
 
-    it('rejects placing a source anywhere that is not a mine', () => {
+    it('rejects placing an observable anywhere that is not a source', () => {
       const state = createStage1State();
       state.economy.cash = 1000;
 
       expect(place(state, SOURCE, SIMPLE)).toEqual({
         ok: false,
-        reason: 'not-a-mine',
+        reason: 'not-a-source',
       });
     });
 
-    it('rejects a conveyor on an unbuilt mine tile — only a source can go there', () => {
+    it('rejects a conveyor on an unbuilt source tile — only an observable can go there', () => {
       const state = createStage1State();
 
-      expect(place(state, CONVEYOR_EAST, STAGE1_MINES[0].position)).toEqual({
+      expect(place(state, CONVEYOR_EAST, STAGE1_SOURCES[0].position)).toEqual({
         ok: false,
-        reason: 'mine-reserved',
+        reason: 'source-reserved',
       });
     });
 
-    it('still allows a source on the mine tile once a conveyor has been rejected there', () => {
+    it('still allows an observable on the source tile once a conveyor has been rejected there', () => {
       const state = createStage1State();
       state.economy.cash = 1000;
 
-      expect(place(state, SOURCE, STAGE1_MINES[0].position)).toEqual({ ok: true });
+      expect(place(state, SOURCE, STAGE1_SOURCES[0].position)).toEqual({ ok: true });
     });
 
     it('rejects placement the player cannot afford, leaving cash untouched', () => {
@@ -174,34 +174,34 @@ describe('grid editing', () => {
       expect(state.economy.cash).toBe(buildCost(MAP) - 1);
     });
 
-    it('places a source onto a mine, taking its material and yield, with no direction of its own', () => {
+    it('places an observable onto a source, taking its material and yield, with no direction of its own', () => {
       const state = createStage1State();
       state.economy.cash = 1000;
-      const mine = STAGE1_MINES[0];
+      const source = STAGE1_SOURCES[0];
 
-      const result = place(state, SOURCE, mine.position);
+      const result = place(state, SOURCE, source.position);
 
       expect(result.ok).toBe(true);
       expect(state.economy.cash).toBe(1000 - FROM_COST);
-      const placed = Object.values(state.sources)[0];
+      const placed = Object.values(state.observables)[0];
       expect(placed).toMatchObject({
         kind: 'from',
         sequence: [],
-        yields: mine.yields,
+        yields: source.yields,
       });
       expect(placed).not.toHaveProperty('direction');
     });
 
-    it('places an of source onto a mine for free, with no arguments bought yet', () => {
+    it('places an of observable onto a source for free, with no arguments bought yet', () => {
       const state = createStage1State();
       state.economy.cash = 1000;
-      const mine = STAGE1_MINES[0];
+      const source = STAGE1_SOURCES[0];
 
-      const result = place(state, SOURCE_OF, mine.position);
+      const result = place(state, SOURCE_OF, source.position);
 
       expect(result.ok).toBe(true);
       expect(state.economy.cash).toBe(1000);
-      const placed = Object.values(state.sources)[0];
+      const placed = Object.values(state.observables)[0];
       expect(placed).toMatchObject({ kind: 'of', sequence: [] });
     });
 
@@ -256,7 +256,7 @@ describe('grid editing', () => {
       expect(result.ok).toBe(true);
     });
 
-    it('rejects a machine or source in the one-cell buffer ring around the base — pipes only', () => {
+    it('rejects a machine or observable in the one-cell buffer ring around the base — pipes only', () => {
       const state = createStage1State();
       state.base = freshBaseRect();
       state.economy.cash = 1000;
@@ -312,7 +312,7 @@ describe('grid editing', () => {
 
     it('stays connected through two machines slotted onto adjacent conveyors, no bridge tile left between them', () => {
       const state = emptyState();
-      addSource(state, { x: 0, y: 3 });
+      addObservable(state, { x: 0, y: 3 });
       addConveyor(state, { x: 1, y: 3 }, 'east'); // feeds the first machine
       place(state, CONVEYOR_EAST, { x: 2, y: 3 }); // becomes the first machine
       place(state, CONVEYOR_EAST, { x: 3, y: 3 }); // becomes the second machine, adjacent to the first
@@ -323,7 +323,7 @@ describe('grid editing', () => {
       const secondMachine = place(state, MAP, { x: 3, y: 3 });
 
       expect(secondMachine.ok).toBe(true);
-      const reachable = reachableFromSources(state);
+      const reachable = reachableFromObservables(state);
       expect(reachable.has(Object.values(state.machines)[0].id)).toBe(true);
       expect(reachable.has(Object.values(state.machines)[1].id)).toBe(true);
       expect(reachable.has(after.id)).toBe(true);
@@ -362,7 +362,7 @@ describe('grid editing', () => {
 
     it('auto-unsubscribes when an operator is slotted onto a pipe carrying an active subscription', () => {
       const state = emptyState();
-      addSource(state, { x: 0, y: 3 });
+      addObservable(state, { x: 0, y: 3 });
       addConveyor(state, { x: 1, y: 3 }, 'east');
       state.economy.cash = 1000;
       expect(state.subscribed).toBe(true);
@@ -375,7 +375,7 @@ describe('grid editing', () => {
 
     it('leaves an active subscription alone when the pipe is not on a powered path', () => {
       const state = emptyState();
-      addConveyor(state, { x: 1, y: 3 }, 'east'); // no source feeding it
+      addConveyor(state, { x: 1, y: 3 }, 'east'); // no observable feeding it
       state.economy.cash = 1000;
       expect(state.subscribed).toBe(true);
 
@@ -387,12 +387,12 @@ describe('grid editing', () => {
 
     it('discards every in-flight packet, not just the replaced conveyor, when auto-unsubscribing', () => {
       const state = emptyState();
-      const source = addSource(state, { x: 0, y: 3 });
+      const observable = addObservable(state, { x: 0, y: 3 });
       const conveyor = addConveyor(state, { x: 1, y: 3 }, 'east');
       const packetOnConveyor = addPacket(state);
       conveyor.slot = packetOnConveyor.id;
-      const packetOnSource = addPacket(state);
-      source.output.queue.push(packetOnSource.id);
+      const packetOnObservable = addPacket(state);
+      observable.output.queue.push(packetOnObservable.id);
       state.economy.cash = 1000;
 
       const result = place(state, MAP, { x: 1, y: 3 });
@@ -403,16 +403,16 @@ describe('grid editing', () => {
       });
       expect(result.ok && result.events).toContainEqual({
         type: 'packetDespawned',
-        packetId: packetOnSource.id,
+        packetId: packetOnObservable.id,
       });
       expect(state.packets[packetOnConveyor.id]).toBeUndefined();
-      expect(state.packets[packetOnSource.id]).toBeUndefined();
+      expect(state.packets[packetOnObservable.id]).toBeUndefined();
     });
 
     it('does not auto-unsubscribe when there is no active subscription to begin with', () => {
       const state = emptyState();
       state.subscribed = false;
-      addSource(state, { x: 0, y: 3 });
+      addObservable(state, { x: 0, y: 3 });
       addConveyor(state, { x: 1, y: 3 }, 'east');
       state.economy.cash = 1000;
 
@@ -422,21 +422,21 @@ describe('grid editing', () => {
       expect(state.subscribed).toBe(false);
     });
 
-    it('still blocks placement on a machine, source, or sink (an operator can only ever slot onto a conveyor)', () => {
+    it('still blocks placement on a machine, observable, or sink (an operator can only ever slot onto a conveyor)', () => {
       const state = createStage1State();
       state.economy.cash = 1000;
       place(state, CONVEYOR_EAST, CENTER);
       place(state, MAP, CENTER);
-      place(state, SOURCE, STAGE1_MINES[0].position);
+      place(state, SOURCE, STAGE1_SOURCES[0].position);
 
       expect(place(state, MAP, CENTER)).toEqual({ ok: false, reason: 'occupied' });
-      expect(place(state, MAP, STAGE1_MINES[0].position)).toEqual({
+      expect(place(state, MAP, STAGE1_SOURCES[0].position)).toEqual({
         ok: false,
         reason: 'occupied',
       });
     });
 
-    it('does not replace a conveyor when placing a conveyor or a source', () => {
+    it('does not replace a conveyor when placing a conveyor or an observable', () => {
       const state = createStage1State();
       state.economy.cash = 1000;
       place(state, CONVEYOR_EAST, SIMPLE);
@@ -515,10 +515,10 @@ describe('grid editing', () => {
       });
     });
 
-    it('rejects a conveyor that would give an existing source a second outgoing neighbor', () => {
+    it('rejects a conveyor that would give an existing observable a second outgoing neighbor', () => {
       const state = createStage1State();
       state.economy.cash = 1000;
-      const { x, y } = STAGE1_MINES[0].position;
+      const { x, y } = STAGE1_SOURCES[0].position;
       place(state, SOURCE, { x, y });
       place(state, CONVEYOR_EAST, { x: x + 1, y }); // first outgoing neighbor, to the east
 
@@ -528,12 +528,12 @@ describe('grid editing', () => {
       });
     });
 
-    it('rejects placing a source into a spot already surrounded by two non-feeding neighbors', () => {
+    it('rejects placing an observable into a spot already surrounded by two non-feeding neighbors', () => {
       const state = createStage1State();
       state.economy.cash = 1000;
-      const { x, y } = STAGE1_MINES[0].position;
-      place(state, CONVEYOR_EAST, { x: x + 1, y }); // touches the mine from the east, doesn't feed it
-      place(state, CONVEYOR_SOUTH, { x, y: y + 1 }); // touches the mine from the south, doesn't feed it
+      const { x, y } = STAGE1_SOURCES[0].position;
+      place(state, CONVEYOR_EAST, { x: x + 1, y }); // touches the source from the east, doesn't feed it
+      place(state, CONVEYOR_SOUTH, { x, y: y + 1 }); // touches the source from the south, doesn't feed it
 
       expect(place(state, SOURCE, { x, y })).toEqual({
         ok: false,
@@ -674,17 +674,17 @@ describe('grid editing', () => {
       expect(erase(state, STAGE1_SINK_POS)).toEqual({ ok: false, reason: 'protected' });
     });
 
-    it('erases a player-built source for a full refund, unlike the protected sink', () => {
+    it('erases a player-built observable for a full refund, unlike the protected sink', () => {
       const state = createStage1State();
       state.economy.cash = 1000;
-      const minePos = STAGE1_MINES[0].position;
-      place(state, SOURCE, minePos);
+      const sourcePos = STAGE1_SOURCES[0].position;
+      place(state, SOURCE, sourcePos);
       const cashAfterBuilding = state.economy.cash;
 
-      const result = erase(state, minePos);
+      const result = erase(state, sourcePos);
 
       expect(result).toMatchObject({ ok: true, refund: FROM_COST });
-      expect(Object.keys(state.sources)).toHaveLength(0);
+      expect(Object.keys(state.observables)).toHaveLength(0);
       expect(state.economy.cash).toBe(cashAfterBuilding + FROM_COST);
     });
 
@@ -733,7 +733,7 @@ describe('grid editing', () => {
       expect(state.economy.cash).toBe(cashAfterBuilding + result.refund);
       expect(Object.keys(state.conveyors)).toHaveLength(0);
       expect(Object.keys(state.machines)).toHaveLength(0);
-      expect(Object.keys(state.sources)).toHaveLength(0);
+      expect(Object.keys(state.observables)).toHaveLength(0);
       expect(Object.keys(state.sinks)).toHaveLength(1);
     });
 
@@ -849,19 +849,19 @@ describe('grid editing', () => {
   });
 });
 
-describe('buySourceSlot / removeSourceSlot', () => {
-  const PURE_MINE: MineSpec = {
+describe('buyObservableSlot / removeObservableSlot', () => {
+  const PURE_MINE: SourceSpec = {
     position: { x: 1, y: 0 },
     yields: [{ material: 'sand', weight: 1 }],
   };
-  const MIXED_MINE: MineSpec = {
+  const MIXED_MINE: SourceSpec = {
     position: { x: 3, y: 0 },
     yields: [
       { material: 'iron', weight: 4 },
       { material: 'slag', weight: 1 },
     ],
   };
-  const OTHER_MINE: MineSpec = {
+  const OTHER_MINE: SourceSpec = {
     position: { x: 5, y: 0 },
     yields: [{ material: 'carbon', weight: 1 }],
   };
@@ -871,7 +871,7 @@ describe('buySourceSlot / removeSourceSlot', () => {
     state.base = null;
     state.subscriber = null;
     state.subscribed = false;
-    state.mines = [PURE_MINE, MIXED_MINE, OTHER_MINE];
+    state.sources = [PURE_MINE, MIXED_MINE, OTHER_MINE];
     return state;
   }
 
@@ -880,56 +880,59 @@ describe('buySourceSlot / removeSourceSlot', () => {
     place(state, SOURCE_OF, PURE_MINE.position);
     const cashBefore = state.economy.cash;
 
-    const result = buySourceSlot(state, PURE_MINE.position);
+    const result = buyObservableSlot(state, PURE_MINE.position);
 
     expect(result).toEqual({ ok: true, material: 'sand', cost: 2 });
     expect(state.economy.cash).toBe(cashBefore - 2);
-    const source = Object.values(state.sources)[0];
-    expect(source.sequence).toEqual(['sand']);
-    expect(source.slotCosts).toEqual([2]);
+    const observable = Object.values(state.observables)[0];
+    expect(observable.sequence).toEqual(['sand']);
+    expect(observable.slotCosts).toEqual([2]);
   });
 
   it('doubles the price for each subsequent slot', () => {
     const state = slotState();
     place(state, SOURCE_OF, PURE_MINE.position);
 
-    buySourceSlot(state, PURE_MINE.position);
-    const second = buySourceSlot(state, PURE_MINE.position);
-    const third = buySourceSlot(state, PURE_MINE.position);
+    buyObservableSlot(state, PURE_MINE.position);
+    const second = buyObservableSlot(state, PURE_MINE.position);
+    const third = buyObservableSlot(state, PURE_MINE.position);
 
     expect(second).toMatchObject({ ok: true, cost: 4 });
     expect(third).toMatchObject({ ok: true, cost: 8 });
   });
 
-  it('resolves a mixed mine slot by its weighted odds, not player choice', () => {
+  it('resolves a mixed source slot by its weighted odds, not player choice', () => {
     const state = slotState();
     place(state, SOURCE_OF, MIXED_MINE.position);
 
-    const iron = buySourceSlot(state, MIXED_MINE.position, () => 0);
-    const slag = buySourceSlot(state, MIXED_MINE.position, () => 0.999);
+    const iron = buyObservableSlot(state, MIXED_MINE.position, () => 0);
+    const slag = buyObservableSlot(state, MIXED_MINE.position, () => 0.999);
 
     expect(iron).toMatchObject({ ok: true, material: 'iron' });
     expect(slag).toMatchObject({ ok: true, material: 'slag' });
   });
 
-  it('refuses to buy without enough cash, leaving the source untouched', () => {
+  it('refuses to buy without enough cash, leaving the observable untouched', () => {
     const state = slotState();
     place(state, SOURCE_OF, PURE_MINE.position);
     state.economy.cash = 1;
 
-    const result = buySourceSlot(state, PURE_MINE.position);
+    const result = buyObservableSlot(state, PURE_MINE.position);
 
     expect(result).toEqual({ ok: false, reason: 'insufficient-cash' });
-    expect(Object.values(state.sources)[0].sequence).toEqual([]);
+    expect(Object.values(state.observables)[0].sequence).toEqual([]);
   });
 
-  it('refuses on a non-source cell or a from source', () => {
+  it('refuses on a non-observable cell or a from observable', () => {
     const state = slotState();
     state.economy.cash = 1000;
     place(state, SOURCE, OTHER_MINE.position);
 
-    expect(buySourceSlot(state, { x: 0, y: 0 })).toEqual({ ok: false, reason: 'not-a-source' });
-    expect(buySourceSlot(state, OTHER_MINE.position)).toEqual({
+    expect(buyObservableSlot(state, { x: 0, y: 0 })).toEqual({
+      ok: false,
+      reason: 'not-a-observable',
+    });
+    expect(buyObservableSlot(state, OTHER_MINE.position)).toEqual({
       ok: false,
       reason: 'kind-mismatch',
     });
@@ -938,42 +941,42 @@ describe('buySourceSlot / removeSourceSlot', () => {
   it('removes only the most recent slot, refunding 70% of what it cost', () => {
     const state = slotState();
     place(state, SOURCE_OF, PURE_MINE.position);
-    buySourceSlot(state, PURE_MINE.position); // $2
-    buySourceSlot(state, PURE_MINE.position); // $4
+    buyObservableSlot(state, PURE_MINE.position); // $2
+    buyObservableSlot(state, PURE_MINE.position); // $4
     const cashBeforeRefund = state.economy.cash;
 
-    const result = removeSourceSlot(state, PURE_MINE.position);
+    const result = removeObservableSlot(state, PURE_MINE.position);
 
     expect(result).toEqual({ ok: true, refund: 4 * 0.7 });
     expect(state.economy.cash).toBeCloseTo(cashBeforeRefund + 4 * 0.7, 10);
-    const source = Object.values(state.sources)[0];
-    expect(source.sequence).toEqual(['sand']);
-    expect(source.slotCosts).toEqual([2]);
+    const observable = Object.values(state.observables)[0];
+    expect(observable.sequence).toEqual(['sand']);
+    expect(observable.slotCosts).toEqual([2]);
   });
 
   it('refuses to remove once every bought slot has already been emitted', () => {
     const state = slotState();
     place(state, SOURCE_OF, PURE_MINE.position);
-    const source = Object.values(state.sources)[0];
-    buySourceSlot(state, PURE_MINE.position);
-    source.cursor = source.sequence.length;
+    const observable = Object.values(state.observables)[0];
+    buyObservableSlot(state, PURE_MINE.position);
+    observable.cursor = observable.sequence.length;
 
-    expect(removeSourceSlot(state, PURE_MINE.position)).toEqual({
+    expect(removeObservableSlot(state, PURE_MINE.position)).toEqual({
       ok: false,
       reason: 'nothing-to-remove',
     });
   });
 
-  it('refuses to remove on a non-source cell or a from source', () => {
+  it('refuses to remove on a non-observable cell or a from observable', () => {
     const state = slotState();
     state.economy.cash = 1000;
     place(state, SOURCE, OTHER_MINE.position);
 
-    expect(removeSourceSlot(state, { x: 0, y: 0 })).toEqual({
+    expect(removeObservableSlot(state, { x: 0, y: 0 })).toEqual({
       ok: false,
-      reason: 'not-a-source',
+      reason: 'not-a-observable',
     });
-    expect(removeSourceSlot(state, OTHER_MINE.position)).toEqual({
+    expect(removeObservableSlot(state, OTHER_MINE.position)).toEqual({
       ok: false,
       reason: 'kind-mismatch',
     });
