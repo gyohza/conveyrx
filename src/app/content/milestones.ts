@@ -218,8 +218,8 @@ export const MILESTONES: readonly MilestoneDef[] = [
   },
   {
     id: 'configure-source',
-    title: 'Buy its first value',
-    body: 'Click the + next to your source to buy its first value — each one costs more than the last.',
+    title: 'Buy its first slot',
+    body: 'Click the + next to your source to buy its first slot — each one costs more than the last.',
     isTriggered: () => true,
     anchor: sourceAnchor(),
     autoCompleteWhen: ({ state }) =>
@@ -295,7 +295,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'source-exhausted',
     title: 'Batch complete',
-    body: "Your source just emitted its last item — but it's still subscribed, and upkeep never stops. Watch the balance.",
+    body: "Your source just emitted its last packet — but it's still subscribed, and upkeep never stops. Watch the balance.",
     isTriggered: ({ state }) => hasFullyDrainedSource(state),
     anchor: cashReadoutAnchor,
     intensity: 'walkthrough',

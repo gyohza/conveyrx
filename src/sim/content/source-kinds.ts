@@ -21,9 +21,9 @@ export const SOURCE_KINDS: Record<SourceKind, SourceKindDef> = {
     label: 'of',
     cost: OF_PLACEMENT_COST,
     rateTicks: 20,
-    description: 'starts a stream from explicit values',
+    description: 'starts a stream from explicit packets',
     expandedDescription:
-      'Grouped under Creation, though RxJS itself calls this a source operator. Emits exactly the packets you give it, in the order you add them, then completes. Free to place, but each value costs more than the last to add — and on a mine with a byproduct, buying a slot resolves its material by the same odds as `from`. Nothing is extracted until you subscribe.',
+      'Grouped under Creation, though RxJS itself calls this a source operator. Emits exactly the packets you give it, in the order you add them, then completes. Free to place, but each slot costs more than the last to add — and on a mine with a byproduct, buying a slot resolves its material by the same odds as `from`. Nothing is extracted until you subscribe.',
     docsUrl: 'https://rxjs.dev/api/index/function/of',
   },
   from: {

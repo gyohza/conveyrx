@@ -320,7 +320,7 @@ describe('WorldRenderer', () => {
       expect(subscribedSprite.tint).not.toBe(grayTint);
     });
 
-    it('shows the remaining item count for a source, reflecting an in-progress cursor', () => {
+    it('shows the remaining packet count for a source, reflecting an in-progress cursor', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
       addSource(

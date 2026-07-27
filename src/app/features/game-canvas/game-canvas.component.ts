@@ -93,7 +93,7 @@ export class GameCanvasComponent {
       },
       canStartPipeDrag: (pos) => this.canStartPipeDrag(pos),
       onPipeDragArmed: () => {
-        // Closes an open config picker (e.g. `of`'s value picker) anchored to this cell before the
+        // Closes an open config picker (e.g. `of`'s arg picker) anchored to this cell before the
         // drag has a chance to move underneath it — see `InteractionHandlers.onPipeDragArmed`.
         this.tools.selectCell(null);
       },

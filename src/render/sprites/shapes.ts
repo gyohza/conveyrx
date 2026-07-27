@@ -232,7 +232,7 @@ export function drawMachineTile(kind: MachineKind): Graphics {
 /**
  * `of` draws parens `( )` (explicit, hand-picked values — no iterable involved); `from` draws
  * square brackets `[ ]` ("accepts an array/iterable", what `from` actually does). Both glyphs
- * share the same central gap, where the live remaining-item counter sits (see world-renderer.ts's
+ * share the same central gap, where the live remaining-packet counter sits (see world-renderer.ts's
  * `addSourceCounter`).
  */
 export function drawSourceTile(kind: SourceKind): Graphics {
