@@ -8,6 +8,8 @@ import type { GridPos } from '@sim/core/types';
 export interface FunctionPickerTarget {
   column: SubscriberColumn;
   pos: GridPos;
+  /** Set when an already-installed function was clicked: picking then swaps that row rather than appending. */
+  row?: number;
 }
 
 /** A toolbar button being dragged from the toolbar, tracked at the pointer. */

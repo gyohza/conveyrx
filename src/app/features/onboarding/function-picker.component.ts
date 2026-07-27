@@ -92,7 +92,8 @@ export class FunctionPickerComponent {
   protected pick(fn: SellMethodName): void {
     const t = this.target();
     if (!t) return;
-    this.engine.addSubscriberFunction(t.column, fn);
+    if (t.row === undefined) this.engine.addSubscriberFunction(t.column, fn);
+    else this.engine.replaceSubscriberFunction(t.column, t.row, fn);
     this.ui.functionPicker.set(null);
   }
 

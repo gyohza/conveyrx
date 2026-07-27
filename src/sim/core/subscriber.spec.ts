@@ -8,12 +8,14 @@ import {
   isSubscriptionEmpty,
   isSubscriberRegion,
   nextRevealableColumn,
+  replaceSubscriberFunction,
   subscriberDestroyCorner,
   subscriberLayout,
   subscriberSlotAt,
   subscriberSlotInfo,
   subscriberSlotState,
 } from './subscriber';
+import type { SubscriberFunctionKind } from './subscriber';
 import type { Direction } from './types';
 import { oppositeDirection, translate } from './types';
 import { addConveyor, addObservable, emptyState } from '../testing/state-builder';
@@ -564,5 +566,48 @@ describe('isSubscriberRegion — the two subscription CTAs', () => {
 
     expect(isSubscriberRegion(state, { x: 2, y: 2 })).toBe(true);
     expect(isSubscriberRegion(state, { x: 0, y: 0 })).toBe(false);
+  });
+});
+
+describe('replaceSubscriberFunction', () => {
+  function stateWithInstalled(...installed: SubscriberFunctionKind[]) {
+    const state = emptyState(8, installed.length || 1);
+    state.base = { min: { x: 2, y: 0 }, max: { x: 2, y: Math.max(installed.length - 1, 0) } };
+    state.subscriber = createSubscription();
+    state.subscribed = false;
+    state.subscriber.functions.next = [...installed];
+    return state;
+  }
+
+  it('swaps the method installed at a row, leaving the column length alone', () => {
+    const state = stateWithInstalled('sellIron');
+
+    const replaced = replaceSubscriberFunction(state, 'next', 0, 'sellSand');
+
+    expect(replaced).toBe(true);
+    expect(state.subscriber?.functions.next).toEqual(['sellSand']);
+  });
+
+  it('swaps only the row it was given', () => {
+    const state = stateWithInstalled('sellIron', 'sellGlass');
+
+    replaceSubscriberFunction(state, 'next', 1, 'sellSand');
+
+    expect(state.subscriber?.functions.next).toEqual(['sellIron', 'sellSand']);
+  });
+
+  it('refuses an empty row, since there is nothing installed there to replace', () => {
+    const state = stateWithInstalled('sellIron');
+
+    const replaced = replaceSubscriberFunction(state, 'next', 1, 'sellSand');
+
+    expect(replaced).toBe(false);
+    expect(state.subscriber?.functions.next).toEqual(['sellIron']);
+  });
+
+  it('refuses a column that has never been revealed', () => {
+    const state = stateWithInstalled('sellIron');
+
+    expect(replaceSubscriberFunction(state, 'error', 0, 'sellSand')).toBe(false);
   });
 });

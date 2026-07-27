@@ -66,6 +66,28 @@ describe('FunctionPickerComponent', () => {
     expect(ui.functionPicker()).toBeNull();
   });
 
+  it('swaps the installed method instead of appending when the target names a filled row', () => {
+    const ui = TestBed.inject(UiStateService);
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 100;
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
+    engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
+    engine.addSubscriberFunction('next', 'sellIron');
+    ui.functionPicker.set({ column: 'next', row: 0, pos: { x: 5, y: 2 } });
+    const fixture = TestBed.createComponent(FunctionPickerComponent);
+    fixture.detectChanges();
+
+    const trigger: HTMLButtonElement = fixture.nativeElement.querySelector('[role="menuitem"]');
+    trigger.click();
+    fixture.detectChanges();
+    const items: NodeListOf<HTMLButtonElement> =
+      fixture.nativeElement.querySelectorAll('[role="menuitem"]');
+    items[1].click();
+
+    expect(engine.state().subscriber?.functions.next).toEqual(['sellSand']);
+    expect(ui.functionPicker()).toBeNull();
+  });
+
   it('closes without adding anything on Escape', () => {
     const ui = TestBed.inject(UiStateService);
     ui.functionPicker.set({ column: 'next', pos: { x: 2, y: 2 } });

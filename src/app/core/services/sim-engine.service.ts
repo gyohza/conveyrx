@@ -31,6 +31,7 @@ import {
   isEdgeGrowable,
   isSubscriptionEmpty,
   isSubscriberRegion,
+  replaceSubscriberFunction,
   subscriberDestroyCorner,
   subscriberSlotInfo,
 } from '@sim/core/subscriber';
@@ -123,6 +124,18 @@ export class SimEngineService {
     return this.mutate(
       (state) => addSubscriberFunction(state, column, kind),
       (added): added is true => added,
+      () => this.layoutChanged.next(),
+    );
+  }
+
+  replaceSubscriberFunction(
+    column: SubscriberColumn,
+    row: number,
+    kind: SubscriberFunctionKind,
+  ): boolean {
+    return this.mutate(
+      (state) => replaceSubscriberFunction(state, column, row, kind),
+      (replaced): replaced is true => replaced,
       () => this.layoutChanged.next(),
     );
   }

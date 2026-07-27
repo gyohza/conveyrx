@@ -283,3 +283,22 @@ export function addSubscriberFunction(
   box.functions[column].push(kind);
   return true;
 }
+
+/**
+ * Swaps the function already installed at `row`, which is how a player recovers from installing one
+ * that rejects everything their line produces. Only an occupied row qualifies — appending is
+ * {@link addSubscriberFunction}'s job, and the two stay separate so a misaimed click can never
+ * silently grow a column instead of editing it.
+ */
+export function replaceSubscriberFunction(
+  state: SimState,
+  column: SubscriberColumn,
+  row: number,
+  kind: SubscriberFunctionKind,
+): boolean {
+  const box = state.subscriber;
+  if (!box || !box.revealedColumns.includes(column)) return false;
+  if (row < 0 || row >= box.functions[column].length) return false;
+  box.functions[column][row] = kind;
+  return true;
+}
