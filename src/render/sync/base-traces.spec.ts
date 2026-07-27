@@ -5,7 +5,6 @@ import {
   boundaryPinsForCell,
   generateBaseTraces,
   interiorTraceForCell,
-  oppositeDirection,
   PINS_PER_SIDE,
   TRACE_SUBDIVISIONS,
 } from './base-traces';
@@ -134,14 +133,5 @@ describe('generateBaseTraces', () => {
         (t) => !(t.cell.x === exclude.cell.x && t.cell.y === exclude.cell.y && t.dir === 'east'),
       );
     expect(everythingElse(withExclude)).toEqual(everythingElse(withoutExclude));
-  });
-});
-
-describe('oppositeDirection', () => {
-  it('maps each direction to its reverse', () => {
-    expect(oppositeDirection('north')).toBe('south');
-    expect(oppositeDirection('south')).toBe('north');
-    expect(oppositeDirection('east')).toBe('west');
-    expect(oppositeDirection('west')).toBe('east');
   });
 });

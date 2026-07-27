@@ -39,12 +39,12 @@ import type {
   SubscriberFunctionKind,
   SubscriberSlotState,
 } from '@sim/core/subscriber';
-import { directionToRadians, translate } from '@sim/core/types';
+import { directionToRadians, oppositeDirection, translate } from '@sim/core/types';
 import type { Direction, EntityId, GridPos, GridRect, PacketId } from '@sim/core/types';
 import { createHash2 } from '../hash-utils';
 import type { GameTextures } from '../sprites/game-textures';
 import { CELL_SIZE, PLUG_PRONG_LENGTH, drawDashedRoundedRect } from '../sprites/shapes';
-import { generateBaseTraces, oppositeDirection, TRACE_SUBDIVISIONS } from './base-traces';
+import { generateBaseTraces, TRACE_SUBDIVISIONS } from './base-traces';
 
 export { CELL_SIZE, TICK_MS };
 

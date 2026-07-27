@@ -112,17 +112,6 @@ export function interiorTraceForCell(x: number, y: number, dir: Direction): Base
   };
 }
 
-const OPPOSITE: Record<Direction, Direction> = {
-  north: 'south',
-  south: 'north',
-  east: 'west',
-  west: 'east',
-};
-
-export function oppositeDirection(dir: Direction): Direction {
-  return OPPOSITE[dir];
-}
-
 function onRectEdge(rect: GridRect, x: number, y: number, dir: Direction): boolean {
   if (dir === 'north') return y === rect.min.y;
   if (dir === 'south') return y === rect.max.y;
