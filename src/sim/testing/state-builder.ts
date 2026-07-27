@@ -9,7 +9,6 @@ import type {
   SinkType,
   SourceEntity,
 } from '../core/entities';
-import { computeEvalOrder } from '../core/eval-order';
 import { createPort } from '../core/port';
 import type { SimState } from '../core/state';
 import type { Direction, GridPos } from '../core/types';
@@ -162,8 +161,4 @@ export function addPacket<M extends MaterialId = 'carbon'>(
   const packet = { id: state.nextPacketId++, material, bornTick: 0 } as Packet & { material: M };
   state.packets[packet.id] = packet;
   return packet;
-}
-
-export function refreshEvalOrder(state: SimState): void {
-  state.evalOrder = computeEvalOrder(state);
 }
