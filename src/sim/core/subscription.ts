@@ -46,10 +46,20 @@ export function unsubscribeAll(state: SimState): void {
  * flowing to the subscriber rather than being swept away by its own completion.
  */
 export function toggleSubscribe(state: SimState): SimEvent[] {
-  if (state.subscribed) {
-    unsubscribeAll(state);
-    return discardAllPackets(state);
-  }
+  if (state.subscribed) return tearDown(state);
   state.subscribed = true;
   return [];
+}
+
+/**
+ * An unhandled throw inside the Subscriber ends the subscription exactly the way `unsubscribe()`
+ * does: RxJS delivers at most one terminal notification, and nothing flows after it.
+ */
+export function errorSubscription(state: SimState): SimEvent[] {
+  return tearDown(state);
+}
+
+function tearDown(state: SimState): SimEvent[] {
+  unsubscribeAll(state);
+  return discardAllPackets(state);
 }

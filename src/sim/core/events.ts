@@ -7,4 +7,5 @@ export type SimEvent =
   | { type: 'packetTransformed'; packetId: PacketId; material: MaterialId }
   | { type: 'packetDespawned'; packetId: PacketId }
   | { type: 'packetSold'; packetId: PacketId; material: MaterialId }
+  | { type: 'subscriptionErrored'; packetId: PacketId; material: MaterialId; message: string }
   | { type: 'observableUnsubscribed'; observableId: EntityId; packetId: PacketId };

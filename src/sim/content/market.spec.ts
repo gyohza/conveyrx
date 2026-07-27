@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MarketService, sellMethodName, sellPacket } from './market';
+import { MarketService, sellMethodName, sellThroughSubscriber } from './market';
 import { MATERIALS } from './materials';
 import type { Packet } from '../core/packet';
 import { addPacket, addSink, emptyState } from '../testing/state-builder';
@@ -87,15 +87,36 @@ describe('MarketService', () => {
   });
 });
 
-describe('sellPacket', () => {
-  it('dispatches to the method matching the packet material', () => {
+describe('sellThroughSubscriber', () => {
+  it('dispatches to whichever installed method matches the packet material', () => {
     const state = emptyState();
     const sink = addSink(state, { x: 0, y: 0 });
     const packet = addPacket(state, 'iron');
 
-    const amount = sellPacket(state, sink, packet);
+    const amount = sellThroughSubscriber(state, sink, packet, ['sellSand', 'sellIron']);
 
     expect(amount).toBe(MATERIALS.iron.sellPrice);
     expect(state.economy.cash).toBe(100 + MATERIALS.iron.sellPrice);
+  });
+
+  it('throws when no installed method can sell the packet', () => {
+    const state = emptyState();
+    const sink = addSink(state, { x: 0, y: 0 });
+    const packet = addPacket(state, 'sand');
+
+    expect(() => sellThroughSubscriber(state, sink, packet, ['sellIron'])).toThrow(/sellIron/);
+    expect(state.economy.cash).toBe(100);
+  });
+
+  it('leaves the balance untouched when the throw happens', () => {
+    const state = emptyState();
+    const sink = addSink(state, { x: 0, y: 0 });
+    const packet = addPacket(state, 'slag');
+
+    expect(() => sellThroughSubscriber(state, sink, packet, ['sellGlass'])).toThrow();
+
+    expect(state.economy.cash).toBe(100);
+    expect(state.economy.saleCount).toBe(0);
+    expect(state.economy.materialSaleCounts).toEqual({});
   });
 });

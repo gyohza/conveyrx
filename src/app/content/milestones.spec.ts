@@ -15,6 +15,7 @@ function contextWith(cash: number, peakCash: number): MilestoneContext {
     hasLeakedBefore: false,
     hasUnsubscribedOnce: false,
     hasSlagReachedSubscriber: false,
+    hasSubscriptionErrored: false,
   };
 }
 
@@ -44,6 +45,7 @@ describe('operator unlock milestones', () => {
         hasLeakedBefore: false,
         hasUnsubscribedOnce: false,
         hasSlagReachedSubscriber: false,
+        hasSubscriptionErrored: false,
       }),
     ).toBe(false);
 
@@ -55,6 +57,7 @@ describe('operator unlock milestones', () => {
         hasLeakedBefore: false,
         hasUnsubscribedOnce: false,
         hasSlagReachedSubscriber: false,
+        hasSubscriptionErrored: false,
       }),
     ).toBe(true);
 
@@ -66,6 +69,7 @@ describe('operator unlock milestones', () => {
         hasLeakedBefore: false,
         hasUnsubscribedOnce: false,
         hasSlagReachedSubscriber: false,
+        hasSubscriptionErrored: false,
       }),
     ).toBe(true);
 
@@ -103,6 +107,7 @@ describe('lay-pipe', () => {
       hasLeakedBefore: false,
       hasUnsubscribedOnce: false,
       hasSlagReachedSubscriber: false,
+      hasSubscriptionErrored: false,
     };
 
     expect(layPipe.anchor.kind).toBe('gridRect');
@@ -120,6 +125,7 @@ describe('lay-pipe', () => {
       hasLeakedBefore: false,
       hasUnsubscribedOnce: false,
       hasSlagReachedSubscriber: false,
+      hasSubscriptionErrored: false,
     };
 
     if (layPipe.anchor.kind !== 'gridRect') throw new Error('expected a gridRect anchor');
@@ -142,6 +148,7 @@ describe('map-unlocked pipe-path anchor', () => {
       hasLeakedBefore: false,
       hasUnsubscribedOnce: false,
       hasSlagReachedSubscriber: false,
+      hasSubscriptionErrored: false,
     };
   }
 

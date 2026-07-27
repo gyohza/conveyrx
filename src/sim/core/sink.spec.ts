@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { stepSink } from './sink';
-import { addPacket, addSink, emptyState } from '../testing/state-builder';
+import { addConveyor, addPacket, addSink, emptyState } from '../testing/state-builder';
 import { MATERIALS } from '../content/materials';
 
 describe('stepSink', () => {
@@ -79,9 +79,9 @@ describe('stepSink', () => {
     expect(state.economy.cash).toBe(100);
   });
 
-  it('leaves a packet queued at the port when its material has no matching sell method installed', () => {
+  it('leaves every packet queued at the port while the Subscriber has no next function at all', () => {
     const state = emptyState();
-    state.subscriber!.functions.next = ['sellIron'];
+    state.subscriber!.functions.next = [];
     const sink = addSink(state, { x: 0, y: 0 });
     const carbon = addPacket(state, 'carbon');
     sink.input.queue.push(carbon.id);
@@ -93,7 +93,28 @@ describe('stepSink', () => {
     expect(state.economy.cash).toBe(100);
   });
 
-  it("sells only the packets whose material's method is installed, blocking behind the first unsellable one", () => {
+  it('errors the subscription when a packet reaches a sell method that cannot sell it', () => {
+    const state = emptyState();
+    state.subscriber!.functions.next = ['sellIron'];
+    const sink = addSink(state, { x: 0, y: 0 });
+    const carbon = addPacket(state, 'carbon');
+    sink.input.queue.push(carbon.id);
+
+    const events = stepSink(state, sink);
+
+    expect(events).toContainEqual({
+      type: 'subscriptionErrored',
+      packetId: carbon.id,
+      material: 'carbon',
+      message: 'sellIron cannot sell a carbon packet',
+    });
+    expect(state.subscribed).toBe(false);
+    expect(state.packets[carbon.id]).toBeUndefined();
+    expect(sink.input.queue).toEqual([]);
+    expect(state.economy.cash).toBe(100);
+  });
+
+  it('sells what it can before the unsellable packet, then errors on that one', () => {
     const state = emptyState();
     state.subscriber!.functions.next = ['sellIron'];
     const sink = addSink(state, { x: 0, y: 0 });
@@ -103,11 +124,39 @@ describe('stepSink', () => {
 
     const events = stepSink(state, sink);
 
-    expect(events).toEqual([
+    expect(events.slice(0, 2)).toEqual([
       { type: 'packetSold', packetId: iron.id, material: 'iron' },
       { type: 'packetDespawned', packetId: iron.id },
     ]);
-    expect(sink.input.queue).toEqual([carbon.id]);
+    expect(events.some((e) => e.type === 'subscriptionErrored')).toBe(true);
     expect(state.economy.cash).toBe(100 + MATERIALS.iron.sellPrice);
+    expect(state.subscribed).toBe(false);
+  });
+
+  it('stops selling once the subscription has errored, even with packets still queued', () => {
+    const state = emptyState();
+    state.subscriber!.functions.next = ['sellIron'];
+    const sink = addSink(state, { x: 0, y: 0 });
+    sink.input.queue.push(addPacket(state, 'carbon').id, addPacket(state, 'iron').id);
+
+    stepSink(state, sink);
+
+    expect(state.economy.cash).toBe(100);
+    expect(state.packets).toEqual({});
+  });
+
+  it('tears down packets still in flight elsewhere, the same way unsubscribing does', () => {
+    const state = emptyState();
+    state.subscriber!.functions.next = ['sellIron'];
+    const sink = addSink(state, { x: 0, y: 0 });
+    const conveyor = addConveyor(state, { x: 2, y: 0 }, 'east');
+    const inFlight = addPacket(state, 'sand');
+    conveyor.slot = inFlight.id;
+    sink.input.queue.push(addPacket(state, 'carbon').id);
+
+    stepSink(state, sink);
+
+    expect(conveyor.slot).toBeNull();
+    expect(state.packets[inFlight.id]).toBeUndefined();
   });
 });

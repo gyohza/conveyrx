@@ -68,7 +68,7 @@ flowchart LR
     Cash -. "funds more building" .-> S
 ```
 
-Three RxJS lessons are baked into the core loop:
+Four RxJS lessons are baked into the core loop:
 
 - **Backpressure**: every conveyor cell holds at most one packet, and a machine won't accept a new packet until
   it has produced its output — so if anything downstream is slow, unbuilt, or full, the jam propagates backward
@@ -77,6 +77,9 @@ Three RxJS lessons are baked into the core loop:
   it just sits there, still subscribed, still costing a tiny upkeep, producing nothing. That's a real memory leak:
   forgetting to unsubscribe from a finished/idle Observable still costs you. Unsubscribing and subscribing again
   is what actually restarts it, exactly like calling `.subscribe()` a second time on a cold Observable.
+- **Errors are terminal**: a sell method is written for one material and throws on anything else. An unhandled
+  throw in the Subscriber tears the whole subscription down and stops the line — the same thing RxJS does, and
+  the reason `filter()` matters before the packet ever arrives.
 - **Filtering**: once a multi-yield source introduces mixed output, `filter` drops unwanted materials —
   teaching that a downstream subscriber only sees what passes the allow-list.
 

@@ -29,12 +29,14 @@ export class OnboardingService {
   private readonly hasLeaked = signal(false);
   private readonly hasUnsubscribedOnce = signal(false);
   private readonly hasSlagReachedSubscriber = signal(false);
+  private readonly hasSubscriptionErrored = signal(false);
 
   readonly context = computed<MilestoneContext>(() => ({
     state: this.engine.state(),
     hasLeakedBefore: this.hasLeaked(),
     hasUnsubscribedOnce: this.hasUnsubscribedOnce(),
     hasSlagReachedSubscriber: this.hasSlagReachedSubscriber(),
+    hasSubscriptionErrored: this.hasSubscriptionErrored(),
   }));
 
   private readonly pending = computed<MilestoneDef[]>(() => {
@@ -90,6 +92,9 @@ export class OnboardingService {
     this.engine.events.subscribe((events) => {
       if (events.some((e) => e.type === 'packetSold' && e.material === 'slag')) {
         this.hasSlagReachedSubscriber.set(true);
+      }
+      if (events.some((e) => e.type === 'subscriptionErrored')) {
+        this.hasSubscriptionErrored.set(true);
       }
     });
     effect(() => {
@@ -162,6 +167,7 @@ export class OnboardingService {
     this.hasLeaked.set(false);
     this.hasUnsubscribedOnce.set(false);
     this.hasSlagReachedSubscriber.set(false);
+    this.hasSubscriptionErrored.set(false);
     clearSeenIds();
   }
 }

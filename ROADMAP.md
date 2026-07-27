@@ -32,6 +32,10 @@ notes, not feature planning — once an idea is real enough to plan, it lives he
   `iron-ridge` is the first: placing `take` (or banking enough cash to have moved past it) grows
   the map from 7×5 to 11×7 and reveals the slag-byproducing Iron Ridge, which is what makes `filter`
   worth unlocking.
+- **Terminal errors**: a sell method only accepts the one material it is typed for. A packet no
+  installed method can sell reaches one anyway and throws, and `stepSink` turns that into a
+  `subscriptionErrored` event that tears the subscription down — RxJS's own "at most one terminal
+  notification, nothing after it" semantics, and the mechanical reason `filter()` matters.
 - **MarketService — per-material sell dispatch**: `MarketService` (`src/sim/content/market.ts`)
   has one static method per material (`sellSand`, `sellIron`, ... `sellRover`), each throwing if
   handed the wrong material. `SubscriberFunctionKind` is that same method-name union — the player

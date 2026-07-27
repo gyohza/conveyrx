@@ -69,14 +69,25 @@ export class MarketService {
 }
 
 /**
- * The one seam where method-to-packet pairing is checked at runtime instead of statically:
- * `sellMethodName(packet.material)` always names the method typed for exactly this packet, but
- * TypeScript cannot correlate a runtime string lookup with a runtime field, hence the cast — each
- * method's own guard in {@link sellAtListPrice} backs it up. Direct `MarketService.sellX` calls
- * keep the full compile-time guarantee.
+ * Hands an arriving packet to the sell methods the player installed in the Subscriber's `next`
+ * column. A packet that none of them covers is still handed to one — and that method throws, which
+ * is the entire point: a value the handler cannot process is a real error, not a silent drop.
+ *
+ * The matching method is preferred over the first, so installing several methods reads as a
+ * dispatch table rather than a chain in which every material but one would throw. This is also the
+ * one seam where method-to-packet pairing is checked at runtime rather than statically — TypeScript
+ * cannot correlate a runtime string lookup with a runtime field, hence the cast, with each method's
+ * own guard in {@link sellAtListPrice} backing it up. Direct `MarketService.sellX` calls keep the
+ * full compile-time guarantee.
  */
-export function sellPacket(state: SimState, sink: SinkEntity, packet: Packet): number {
-  const sell = MarketService[sellMethodName(packet.material)] as (
+export function sellThroughSubscriber(
+  state: SimState,
+  sink: SinkEntity,
+  packet: Packet,
+  installed: readonly SellMethodName[],
+): number {
+  const name = installed.find((method) => method === sellMethodName(packet.material));
+  const sell = MarketService[name ?? installed[0]] as (
     state: SimState,
     sink: SinkEntity,
     packet: Packet,

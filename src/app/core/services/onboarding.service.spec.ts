@@ -261,6 +261,31 @@ describe('OnboardingService', () => {
     expect(onboarding.active()?.id).not.toBe('slag-reaches-subscriber');
   });
 
+  it('raises the error walkthrough as soon as a sell method rejects a packet', () => {
+    runUpToSubscribing();
+    subscribeObservable();
+    const onboarding = TestBed.inject(OnboardingService);
+    const engine = TestBed.inject(SimEngineService);
+
+    expect(onboarding.active()?.id).not.toBe('subscription-errored');
+
+    engine.events.next([
+      {
+        type: 'subscriptionErrored',
+        packetId: 1,
+        material: 'sand',
+        message: 'sellIron cannot sell a sand packet',
+      },
+    ]);
+    TestBed.flushEffects();
+
+    expect(onboarding.active()?.id).toBe('subscription-errored');
+
+    onboarding.dismiss('subscription-errored');
+    TestBed.flushEffects();
+    expect(onboarding.active()?.id).not.toBe('subscription-errored');
+  });
+
   it('congratulates the player the first time they ever unsubscribe', () => {
     runUpToSubscribing();
     subscribeObservable();

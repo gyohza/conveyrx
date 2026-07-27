@@ -15,6 +15,7 @@ export interface MilestoneContext {
   hasLeakedBefore: boolean;
   hasUnsubscribedOnce: boolean;
   hasSlagReachedSubscriber: boolean;
+  hasSubscriptionErrored: boolean;
 }
 
 export type SingleMilestoneAnchor =
@@ -270,6 +271,19 @@ export const MILESTONES: readonly MilestoneDef[] = [
     isTriggered: ({ state }) => state.base !== null,
     anchor: subscriberAnchor(),
     autoCompleteWhen: ({ state }) => (state.subscriber?.functions.next.length ?? 0) > 0,
+    intensity: 'walkthrough',
+  },
+  {
+    id: 'subscription-errored',
+    title: 'Your subscription errored',
+    body:
+      'A packet reached a sell method that was not written to handle it, so the method threw. An ' +
+      'unhandled error in a subscriber is terminal in RxJS — it tears the whole subscription ' +
+      'down, and nothing flows again until you fix the cause. Either send that method only the ' +
+      'material it accepts, or `filter()` the rest out before the Subscriber.',
+    isTriggered: ({ hasSubscriptionErrored }) => hasSubscriptionErrored,
+    anchor: { kind: 'none' },
+    link: { label: 'Error handling in RxJS', url: 'https://rxjs.dev/guide/observable' },
     intensity: 'walkthrough',
   },
   {
