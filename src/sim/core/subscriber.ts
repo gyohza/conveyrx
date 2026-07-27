@@ -264,6 +264,15 @@ function collapseStep(
 }
 
 /**
+ * A live subscription is frozen: its functions are the ones RxJS already handed to `.subscribe()`,
+ * and swapping them mid-flight would model something RxJS cannot do. Tearing it down first is the
+ * only way to change what the Subscriber is built from.
+ */
+export function canEditSubscription(state: SimState): boolean {
+  return !state.subscribed;
+}
+
+/**
  * Appends a function to `column`, within its current capacity along the axis orthogonal to the
  * subscription's reveal axis (see {@link subscriberLayout}) — e.g. subscription height for an east/west commitment,
  * subscription width for a north/south one. That axis never grows once a direction is committed (see
@@ -276,7 +285,8 @@ export function addSubscriberFunction(
 ): boolean {
   const box = state.subscriber;
   const base = state.base;
-  if (!box || !base || !box.revealedColumns.includes(column)) return false;
+  if (!box || !base || !canEditSubscription(state)) return false;
+  if (!box.revealedColumns.includes(column)) return false;
   const { capacityAxis } = subscriberLayout(box, base);
   const capacity = base.max[capacityAxis] - base.min[capacityAxis] + 1;
   if (box.functions[column].length >= capacity) return false;
@@ -297,7 +307,8 @@ export function replaceSubscriberFunction(
   kind: SubscriberFunctionKind,
 ): boolean {
   const box = state.subscriber;
-  if (!box || !box.revealedColumns.includes(column)) return false;
+  if (!box || !canEditSubscription(state)) return false;
+  if (!box.revealedColumns.includes(column)) return false;
   if (row < 0 || row >= box.functions[column].length) return false;
   box.functions[column][row] = kind;
   return true;

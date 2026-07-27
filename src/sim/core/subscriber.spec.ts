@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addSubscriberFunction,
+  canEditSubscription,
   createSubscription,
   danglingConveyorTarget,
   growSubscription,
@@ -147,6 +148,7 @@ describe('growSubscription / isEdgeGrowable', () => {
     const state = emptyState(size.width, size.height);
     state.base = { min: { ...basePos }, max: { ...basePos } };
     state.subscriber = createSubscription();
+    state.subscribed = false;
     if (entryDirection) {
       addConveyor(state, translate(basePos, oppositeDirection(entryDirection)), entryDirection);
     }
@@ -289,6 +291,7 @@ describe('addSubscriberFunction', () => {
     const state = emptyState(8, height);
     state.base = { min: { x: min[0], y: min[1] }, max: { x: min[0], y: min[1] } };
     state.subscriber = createSubscription();
+    state.subscribed = false;
     return state;
   }
 
@@ -609,5 +612,45 @@ describe('replaceSubscriberFunction', () => {
     const state = stateWithInstalled('sellIron');
 
     expect(replaceSubscriberFunction(state, 'error', 0, 'sellSand')).toBe(false);
+  });
+});
+
+describe('editing a live subscription', () => {
+  function liveState() {
+    const state = emptyState(8, 2);
+    state.base = { min: { x: 2, y: 0 }, max: { x: 2, y: 1 } };
+    state.subscriber = createSubscription();
+    state.subscriber.functions.next = ['sellIron'];
+    state.subscribed = true;
+    return state;
+  }
+
+  it('reports the subscription as uneditable while it is subscribed', () => {
+    const state = liveState();
+
+    expect(canEditSubscription(state)).toBe(false);
+
+    state.subscribed = false;
+    expect(canEditSubscription(state)).toBe(true);
+  });
+
+  it('refuses to install a new function until the subscription is torn down', () => {
+    const state = liveState();
+
+    expect(addSubscriberFunction(state, 'next', 'sellSand')).toBe(false);
+    expect(state.subscriber?.functions.next).toEqual(['sellIron']);
+
+    state.subscribed = false;
+    expect(addSubscriberFunction(state, 'next', 'sellSand')).toBe(true);
+  });
+
+  it('refuses to replace an installed function until the subscription is torn down', () => {
+    const state = liveState();
+
+    expect(replaceSubscriberFunction(state, 'next', 0, 'sellSand')).toBe(false);
+    expect(state.subscriber?.functions.next).toEqual(['sellIron']);
+
+    state.subscribed = false;
+    expect(replaceSubscriberFunction(state, 'next', 0, 'sellSand')).toBe(true);
   });
 });

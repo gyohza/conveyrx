@@ -27,6 +27,7 @@ import type { SimState } from '@sim/core/state';
 import type { Direction, GridPos } from '@sim/core/types';
 import {
   addSubscriberFunction,
+  canEditSubscription,
   growSubscription as growSubscriptionCore,
   isEdgeGrowable,
   isSubscriptionEmpty,
@@ -138,6 +139,10 @@ export class SimEngineService {
       (replaced): replaced is true => replaced,
       () => this.layoutChanged.next(),
     );
+  }
+
+  canEditSubscription(): boolean {
+    return canEditSubscription(this.stateSignal());
   }
 
   /** Grows or collapses one wall of the Subscription by one cell — see `growSubscription` in `@sim/core/subscriber`. */
