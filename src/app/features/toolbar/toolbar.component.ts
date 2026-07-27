@@ -53,61 +53,31 @@ const HEADER_CLASSES =
       class="pointer-events-auto relative z-[35] flex flex-row items-center gap-2 overflow-x-auto border-t border-slate-800 bg-slate-900 px-2 py-2 landscape:h-full landscape:w-60 landscape:flex-col landscape:items-stretch landscape:overflow-x-hidden landscape:overflow-y-auto landscape:border-t-0 landscape:border-r landscape:py-3"
       aria-label="Build tools"
     >
-      <h2 [class]="HEADER_CLASSES">Tools</h2>
-      <section [class]="SECTION_CLASSES">
-        @for (button of toolButtons(); track button.id) {
-          <app-tool-button
-            [id]="button.id"
-            [label]="button.label"
-            [detail]="button.detail"
-            [cost]="button.cost"
-            [hotkey]="button.hotkey"
-            [icon]="button.icon"
-            [pressed]="button.id === null"
-            [affordable]="isAffordable(button)"
-            (picked)="onSelectButton(button.id)"
-            (pointerdown)="onDragPointerDown($event, button)"
-          />
+      @for (group of groups(); track group.title; let last = $last) {
+        <h2 [class]="HEADER_CLASSES">{{ group.title }}</h2>
+        <section [class]="SECTION_CLASSES">
+          @for (button of group.buttons; track button.id) {
+            <app-tool-button
+              [id]="button.id"
+              [label]="button.label"
+              [detail]="button.detail"
+              [cost]="button.cost"
+              [hotkey]="button.hotkey"
+              [icon]="button.icon"
+              [pressed]="button.id === null"
+              [thumbnailUrl]="thumbnailUrl(button.thumbnailKey)"
+              [tooltip]="button.tooltip"
+              [docsUrl]="button.docsUrl"
+              [affordable]="isAffordable(button)"
+              (picked)="onSelectButton(button.id)"
+              (pointerdown)="onDragPointerDown($event, button)"
+            />
+          }
+        </section>
+        @if (!last) {
+          <div [class]="DIVIDER_CLASSES" aria-hidden="true"></div>
         }
-      </section>
-
-      <div [class]="DIVIDER_CLASSES" aria-hidden="true"></div>
-
-      <h2 [class]="HEADER_CLASSES">Creation</h2>
-      <section [class]="SECTION_CLASSES">
-        @for (button of creationButtons(); track button.id) {
-          <app-tool-button
-            [id]="button.id"
-            [label]="button.label"
-            [detail]="button.detail"
-            [cost]="button.cost"
-            [thumbnailUrl]="thumbnailUrl(button.thumbnailKey)"
-            [tooltip]="button.tooltip"
-            [docsUrl]="button.docsUrl"
-            [affordable]="isAffordable(button)"
-            (pointerdown)="onDragPointerDown($event, button)"
-          />
-        }
-      </section>
-
-      <div [class]="DIVIDER_CLASSES" aria-hidden="true"></div>
-
-      <h2 [class]="HEADER_CLASSES">Operators</h2>
-      <section [class]="SECTION_CLASSES">
-        @for (button of operatorButtons(); track button.id) {
-          <app-tool-button
-            [id]="button.id"
-            [label]="button.label"
-            [detail]="button.detail"
-            [cost]="button.cost"
-            [thumbnailUrl]="thumbnailUrl(button.thumbnailKey)"
-            [tooltip]="button.tooltip"
-            [docsUrl]="button.docsUrl"
-            [affordable]="isAffordable(button)"
-            (pointerdown)="onDragPointerDown($event, button)"
-          />
-        }
-      </section>
+      }
     </nav>
     @if (ui.toolbarDrag(); as drag) {
       <div
@@ -190,6 +160,12 @@ export class ToolbarComponent {
     ...this.toolButtons(),
     ...this.creationButtons(),
     ...this.operatorButtons(),
+  ]);
+
+  protected readonly groups = computed(() => [
+    { title: 'Tools', buttons: this.toolButtons() },
+    { title: 'Creation', buttons: this.creationButtons() },
+    { title: 'Operators', buttons: this.operatorButtons() },
   ]);
 
   protected thumbnailUrl(key: ThumbnailKey | undefined): string | undefined {
