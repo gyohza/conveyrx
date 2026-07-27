@@ -25,7 +25,7 @@ import { UiStateService } from '@app/core/services/ui-state.service';
         </output>
         <button
           type="button"
-          class="cursor-pointer rounded-md border border-slate-700 bg-slate-800 px-3 py-1 text-sm text-slate-200 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-slate-800"
+          [class]="BUTTON_CLASS"
           [disabled]="!engine.canUndo()"
           [attr.title]="'Undo (Ctrl+Z)'"
           (click)="engine.undo()"
@@ -34,19 +34,14 @@ import { UiStateService } from '@app/core/services/ui-state.service';
         </button>
         <button
           type="button"
-          class="cursor-pointer rounded-md border border-slate-700 bg-slate-800 px-3 py-1 text-sm text-slate-200 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-slate-800"
+          [class]="BUTTON_CLASS"
           [disabled]="!engine.canRedo()"
           [attr.title]="'Redo (Ctrl+Shift+Z)'"
           (click)="engine.redo()"
         >
           Redo
         </button>
-        <button
-          type="button"
-          class="cursor-pointer rounded-md border border-slate-700 bg-slate-800 px-3 py-1 text-sm text-slate-200 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-slate-800"
-          [disabled]="!hasBuildings()"
-          (click)="clear()"
-        >
+        <button type="button" [class]="BUTTON_CLASS" [disabled]="!hasBuildings()" (click)="clear()">
           Clear
         </button>
         <button
@@ -58,17 +53,13 @@ import { UiStateService } from '@app/core/services/ui-state.service';
         </button>
         <button
           type="button"
-          class="cursor-pointer rounded-md border border-slate-700 bg-slate-800 px-3 py-1 text-sm text-slate-200 hover:bg-slate-700"
+          [class]="BUTTON_CLASS"
           [class.border-sky-400]="ui.rxSidebarOpen()"
           (click)="ui.rxSidebarOpen.update((open) => !open)"
         >
           &lt;/&gt; Code
         </button>
-        <button
-          type="button"
-          class="cursor-pointer rounded-md border border-slate-700 bg-slate-800 px-3 py-1 text-sm text-slate-200 hover:bg-slate-700"
-          (click)="ui.tutorialLogOpen.set(true)"
-        >
+        <button type="button" [class]="BUTTON_CLASS" (click)="ui.tutorialLogOpen.set(true)">
           Tutorials
         </button>
       </div>
@@ -79,6 +70,8 @@ import { UiStateService } from '@app/core/services/ui-state.service';
   },
 })
 export class TopBarComponent {
+  protected readonly BUTTON_CLASS =
+    'cursor-pointer rounded-md border border-slate-700 bg-slate-800 px-3 py-1 text-sm text-slate-200 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-slate-800';
   protected readonly engine = inject(SimEngineService);
   protected readonly ui = inject(UiStateService);
   protected readonly cash = computed(() => this.engine.state().economy.cash);
