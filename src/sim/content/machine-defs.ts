@@ -20,7 +20,7 @@ export interface MachineDef {
 export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
   map: {
     kind: 'map',
-    label: 'map',
+    label: 'map()',
     description: 'transforms packets in a stream',
     expandedDescription:
       "Applies a function to every packet as it passes through, producing a new one from each using the machine's chosen recipe. The observable stream is untouched — map always produces a new one.",
@@ -29,7 +29,7 @@ export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
   },
   filter: {
     kind: 'filter',
-    label: 'filter',
+    label: 'filter()',
     cost: FILTER_COST,
     description: 'only lets certain packets through',
     expandedDescription:
@@ -39,7 +39,7 @@ export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
   },
   take: {
     kind: 'take',
-    label: 'take',
+    label: 'take()',
     description: 'unsubscribes after N packets',
     expandedDescription:
       'Takes only the first N packets from the stream, then completes and unsubscribes automatically — the subscription cleans itself up, no manual .unsubscribe() needed.',

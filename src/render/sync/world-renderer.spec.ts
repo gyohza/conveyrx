@@ -4,19 +4,23 @@ import type { GameTextures } from '../sprites/game-textures';
 import { PLUG_PRONG_LENGTH } from '../sprites/shapes';
 import {
   CELL_SIZE,
-  LABEL_GLYPH_WIDTH_RATIO,
+  LABEL_MAX_WIDTH,
+  MACHINE_NAME_MIN_SIZE,
+  MACHINE_NAME_SIZE,
   SLOT_LABEL_MIN_SIZE,
   SLOT_LABEL_SIZE,
   TICK_MS,
   WorldRenderer,
   cellCenter,
+  cellLabelFontSize,
   craterField,
-  slotLabelFontSize,
 } from './world-renderer';
+import { textWidthAt } from '../label-fit';
 import { STAGE1_SOURCES, createStage1State } from '@sim/content/stage1-layout';
 import type { SourceSpec } from '@sim/core/entities';
 import { MATERIALS } from '@sim/content/materials';
-import { SELL_METHOD_NAMES } from '@sim/content/market';
+import { SELL_METHOD_NAMES, sellMethodTileLabel } from '@sim/content/market';
+import { MACHINE_DEFS } from '@sim/content/machine-defs';
 import { place, reconfigureMachine, redirectConveyor } from '@sim/core/editing';
 import { createSubscription } from '@sim/core/subscriber';
 import { toggleSubscribe } from '@sim/core/subscription';
@@ -99,9 +103,9 @@ describe('WorldRenderer', () => {
       renderer.buildStatic(state);
 
       const labels = labelsIn(renderer.entityLayer);
-      expect(labels).toContain('map');
+      expect(labels).toContain('map()');
       expect(labels).toContain('sd→gl');
-      expect(labels).toContain('from');
+      expect(labels).toContain('from()');
       // The Subscriber is the box itself (labeled once, on the base's own hull) — it must not
       // also stamp a competing "sell" identity onto the entity layer, as if selling were the
       // whole feature rather than one function that may live inside it.
@@ -151,7 +155,7 @@ describe('WorldRenderer', () => {
 
       renderer.buildStatic(state);
 
-      expect(labelsIn(renderer.gridLayer)).toContain('sellIron');
+      expect(labelsIn(renderer.gridLayer)).toContain(sellMethodTileLabel('sellIron'));
     });
 
     it('sizes a filled slot label to fit the cell rather than spilling out of the box', () => {
@@ -164,8 +168,8 @@ describe('WorldRenderer', () => {
 
       renderer.buildStatic(state);
 
-      expect(textAt(renderer.gridLayer, 'sellSolarPanel').style.fontSize).toBe(
-        slotLabelFontSize('sellSolarPanel'),
+      expect(textAt(renderer.gridLayer, sellMethodTileLabel('sellSolarPanel')).style.fontSize).toBe(
+        cellLabelFontSize(sellMethodTileLabel('sellSolarPanel')),
       );
     });
 
@@ -195,7 +199,7 @@ describe('WorldRenderer', () => {
 
       renderer.buildStatic(state);
 
-      expect(textAt(renderer.gridLayer, 'sellIron').position).toMatchObject(
+      expect(textAt(renderer.gridLayer, sellMethodTileLabel('sellIron')).position).toMatchObject(
         cellCenter({ x: 3, y: 2 }),
       );
       expect(textAt(renderer.gridLayer, '+').position).toMatchObject(cellCenter({ x: 2, y: 2 }));
@@ -213,7 +217,7 @@ describe('WorldRenderer', () => {
 
       renderer.buildStatic(state);
 
-      expect(textAt(renderer.gridLayer, 'sellIron').position).toMatchObject(
+      expect(textAt(renderer.gridLayer, sellMethodTileLabel('sellIron')).position).toMatchObject(
         cellCenter({ x: 2, y: 2 }),
       );
       expect(textAt(renderer.gridLayer, '+').position).toMatchObject(cellCenter({ x: 2, y: 3 }));
@@ -231,7 +235,7 @@ describe('WorldRenderer', () => {
 
       renderer.buildStatic(state);
 
-      expect(textAt(renderer.gridLayer, 'sellIron').position).toMatchObject(
+      expect(textAt(renderer.gridLayer, sellMethodTileLabel('sellIron')).position).toMatchObject(
         cellCenter({ x: 2, y: 2 }),
       );
       expect(textAt(renderer.gridLayer, '+').position).toMatchObject(cellCenter({ x: 2, y: 1 }));
@@ -1120,25 +1124,31 @@ describe('craterField', () => {
   });
 });
 
-describe('slotLabelFontSize', () => {
+describe('cellLabelFontSize', () => {
   it('keeps the base size for a name short enough to fit a cell unshrunk', () => {
-    expect(slotLabelFontSize('sell')).toBe(SLOT_LABEL_SIZE);
+    expect(cellLabelFontSize('sell')).toBe(SLOT_LABEL_SIZE);
   });
 
   it('shrinks the longer method names so they stay inside their cell', () => {
-    expect(slotLabelFontSize('sellCarbon')).toBeLessThan(slotLabelFontSize('sellIron'));
-    expect(slotLabelFontSize('sellSolarPanel')).toBeLessThan(slotLabelFontSize('sellCarbon'));
+    expect(cellLabelFontSize('sellCarbon()')).toBeLessThan(cellLabelFontSize('sellIron()'));
+    expect(cellLabelFontSize('sellSolarPanel()')).toBeLessThan(cellLabelFontSize('sellCarbon()'));
   });
 
   it('stops shrinking at the smallest still-legible size', () => {
-    expect(slotLabelFontSize('sellSomethingAbsurdlyLongIndeed')).toBe(SLOT_LABEL_MIN_SIZE);
+    expect(cellLabelFontSize('sellSomethingAbsurdlyLongIndeed')).toBe(SLOT_LABEL_MIN_SIZE);
   });
 
   it('fits every sell method the player can install into a single cell', () => {
     for (const method of SELL_METHOD_NAMES) {
-      expect(
-        method.length * slotLabelFontSize(method) * LABEL_GLYPH_WIDTH_RATIO,
-      ).toBeLessThanOrEqual(CELL_SIZE);
+      const text = sellMethodTileLabel(method);
+      expect(textWidthAt(text, cellLabelFontSize(text))).toBeLessThanOrEqual(LABEL_MAX_WIDTH);
+    }
+  });
+
+  it('fits every operator name onto its machine tile', () => {
+    for (const def of Object.values(MACHINE_DEFS)) {
+      const size = cellLabelFontSize(def.label, MACHINE_NAME_SIZE, MACHINE_NAME_MIN_SIZE);
+      expect(textWidthAt(def.label, size)).toBeLessThanOrEqual(LABEL_MAX_WIDTH);
     }
   });
 });

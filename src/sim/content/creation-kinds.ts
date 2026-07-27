@@ -18,7 +18,7 @@ export interface CreationKindDef {
 export const CREATION_KINDS: Record<CreationKind, CreationKindDef> = {
   of: {
     kind: 'of',
-    label: 'of',
+    label: 'of()',
     cost: OF_PLACEMENT_COST,
     rateTicks: 20,
     description: 'starts a stream from explicit packets',
@@ -28,7 +28,7 @@ export const CREATION_KINDS: Record<CreationKind, CreationKindDef> = {
   },
   from: {
     kind: 'from',
-    label: 'from',
+    label: 'from()',
     cost: FROM_COST,
     sequenceLength: 6,
     rateTicks: 20,

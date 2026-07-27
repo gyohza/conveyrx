@@ -13,6 +13,21 @@ export const SELL_METHOD_NAMES: readonly SellMethodName[] = (
   Object.keys(MATERIALS) as MaterialId[]
 ).map(sellMethodName);
 
+/** How a method reads anywhere the player sees it — call parens included, so it shows as something
+ * callable rather than a bare identifier. */
+export function sellMethodLabel(name: SellMethodName): string {
+  return `${name}()`;
+}
+
+/**
+ * The same name broken over two lines for a map tile. `sellSolarPanel()` on one line has to shrink
+ * past legibility to fit a single cell, whereas splitting after the `sell` prefix roughly halves
+ * the widest line and buys back the font size.
+ */
+export function sellMethodTileLabel(name: SellMethodName): string {
+  return `sell\n${name.slice('sell'.length)}()`;
+}
+
 function sellAtListPrice<M extends MaterialId>(material: M) {
   return (state: SimState, sink: SinkEntity, packet: Packet & { material: M }): number => {
     if (packet.material !== material) {

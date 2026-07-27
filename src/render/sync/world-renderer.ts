@@ -41,7 +41,10 @@ import type {
 } from '@sim/core/subscriber';
 import { directionToRadians, oppositeDirection, translate } from '@sim/core/types';
 import type { Direction, EntityId, GridPos, GridRect, PacketId } from '@sim/core/types';
+import { CREATION_KINDS } from '@sim/content/creation-kinds';
+import { sellMethodTileLabel } from '@sim/content/market';
 import { createHash2 } from '../hash-utils';
+import { fitFontSize } from '../label-fit';
 import type { GameTextures } from '../sprites/game-textures';
 import { CELL_SIZE, PLUG_PRONG_LENGTH, drawDashedRoundedRect } from '../sprites/shapes';
 import { generateBaseTraces, TRACE_SUBDIVISIONS } from './base-traces';
@@ -145,6 +148,8 @@ export function cellCenter(pos: GridPos): { x: number; y: number } {
   return { x: (pos.x + 0.5) * CELL_SIZE, y: (pos.y + 0.5) * CELL_SIZE };
 }
 
+/** What sits under a machine's name: its arguments only, never the name again — the tile already
+ * carries `take()` above, so repeating it in `take 3` just spends the cell's width twice. */
 function machineSubLabel(machine: MachineEntity): string {
   if (!machine.config) return 'set args';
   if (machine.kind === 'map') {
@@ -154,7 +159,7 @@ function machineSubLabel(machine: MachineEntity): string {
   if (machine.kind === 'filter') {
     return `pass ${machine.config.allow.map((m) => MATERIALS[m].shortLabel).join('')}`;
   }
-  return `take ${machine.config.count}`;
+  return `n = ${machine.config.count}`;
 }
 
 /** Rasterized past the world container's 2.4x max zoom (see TILE_TEXTURE_RESOLUTION in game-textures.ts) to stay crisp. */
@@ -179,22 +184,23 @@ function makeLabel(text: string, size: number, color: number, bold = false): Tex
 
 export const SLOT_LABEL_SIZE = 10;
 export const SLOT_LABEL_MIN_SIZE = 6;
-const SLOT_LABEL_PADDING = 8;
-/**
- * Widest per-character advance across the sell method names in Chakra Petch bold, as a fraction of
- * font size, read off the font's own `hmtx` table. Estimated rather than measured at runtime
- * because jsdom has no canvas, so `Text.width` throws under test.
- */
-export const LABEL_GLYPH_WIDTH_RATIO = 0.51;
+export const MACHINE_NAME_SIZE = 13;
+export const MACHINE_NAME_MIN_SIZE = 8;
+/** Leaves a little air between the longest label and its cell's edges. */
+const LABEL_PADDING = 8;
+export const LABEL_MAX_WIDTH = CELL_SIZE - LABEL_PADDING;
 
 /**
- * Slot names run from `sellIron` to `sellSolarPanel`; at one fixed size the longer of them render
- * wider than a cell and spill out past the Subscriber, so the size shrinks with the name until it
- * fits.
+ * Labels are centred on their own cell with nothing to clip them, so a name too wide at its natural
+ * size — `sellSolarPanel()` in a Subscriber slot, `filter()` on a machine — spills across the
+ * neighbouring tiles. Shrinking it until it measures inside one cell keeps it readable and contained.
  */
-export function slotLabelFontSize(text: string): number {
-  const fitted = (CELL_SIZE - SLOT_LABEL_PADDING) / (text.length * LABEL_GLYPH_WIDTH_RATIO);
-  return Math.max(SLOT_LABEL_MIN_SIZE, Math.min(SLOT_LABEL_SIZE, fitted));
+export function cellLabelFontSize(
+  text: string,
+  max = SLOT_LABEL_SIZE,
+  min = SLOT_LABEL_MIN_SIZE,
+): number {
+  return fitFontSize(text, LABEL_MAX_WIDTH, { min, max });
 }
 
 /** Module-scoped so the crater field stays stable across every buildStatic rebuild within a session, but still varies between sessions. */
@@ -415,7 +421,7 @@ export class WorldRenderer {
       );
       sprite.tint = state.subscribed ? SUBSCRIBED_TINT : UNSUBSCRIBED_TINT;
       this.observableSprites.set(observable.id, sprite);
-      this.addCaption(observable.kind, observable.position, 0xbfdbfe);
+      this.addCaption(CREATION_KINDS[observable.kind].label, observable.position, 0xbfdbfe);
       this.addObservableCounter(observable);
     }
     for (const source of state.sources) {
@@ -440,11 +446,17 @@ export class WorldRenderer {
       }
       const def = MACHINE_DEFS[machine.kind];
       const center = cellCenter(machine.position);
-      const name = makeLabel(def.label, 13, 0xe0e7ff, true);
+      const name = makeLabel(
+        def.label,
+        cellLabelFontSize(def.label, MACHINE_NAME_SIZE, MACHINE_NAME_MIN_SIZE),
+        0xe0e7ff,
+        true,
+      );
       name.position.set(center.x, center.y - 5);
+      const subText = machineSubLabel(machine);
       const sub = makeLabel(
-        machineSubLabel(machine),
-        10,
+        subText,
+        cellLabelFontSize(subText),
         machine.config ? 0xc7d2fe : UNCONFIGURED_LABEL_COLOR,
       );
       sub.position.set(center.x, center.y + 9);
@@ -777,7 +789,7 @@ export class WorldRenderer {
   }
 
   private addCaption(text: string, pos: GridPos, color: number, yOffset = 13): void {
-    const caption = makeLabel(text, 9, color);
+    const caption = makeLabel(text, cellLabelFontSize(text, 9), color);
     const center = cellCenter(pos);
     caption.position.set(center.x, center.y + yOffset);
     this.entityLayer.addChild(caption);
@@ -940,10 +952,10 @@ export class WorldRenderer {
       .rect(pos.x * CELL_SIZE, pos.y * CELL_SIZE, CELL_SIZE, CELL_SIZE)
       .fill({ color: tint, alpha: 0.22 });
     washLayer.addChild(wash);
-    const label =
-      slot === 'filled' && fn
-        ? makeLabel(fn, slotLabelFontSize(fn), 0x0f172a, true)
-        : makeLabel('+', 18, tint, true);
+    const text = slot === 'filled' && fn ? sellMethodTileLabel(fn) : null;
+    const label = text
+      ? makeLabel(text, cellLabelFontSize(text), 0x0f172a, true)
+      : makeLabel('+', 18, tint, true);
     label.position.set(center.x, center.y);
     this.gridLayer.addChild(label);
   }

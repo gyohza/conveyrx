@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
-import { SELL_METHOD_NAMES, type SellMethodName } from '@sim/content/market';
+import { SELL_METHOD_NAMES, sellMethodLabel, type SellMethodName } from '@sim/content/market';
 
 @Component({
   selector: 'app-function-picker',
@@ -49,7 +49,7 @@ import { SELL_METHOD_NAMES, type SellMethodName } from '@sim/content/market';
                   class="block w-full cursor-pointer rounded-md px-2 py-1.5 text-left text-sm text-slate-200 hover:bg-slate-800"
                   (click)="pick(fn)"
                 >
-                  {{ fn }}
+                  {{ sellMethodLabel(fn) }}
                 </button>
               }
             </div>
@@ -67,6 +67,7 @@ export class FunctionPickerComponent {
   private readonly engine = inject(SimEngineService);
   private readonly viewport = inject(GameViewportService);
   protected readonly methods = SELL_METHOD_NAMES;
+  protected readonly sellMethodLabel = sellMethodLabel;
   protected readonly target = this.ui.functionPicker;
   protected readonly submenuOpen = signal(false);
 
