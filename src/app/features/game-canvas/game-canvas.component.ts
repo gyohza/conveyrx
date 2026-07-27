@@ -21,7 +21,11 @@ import type { Preview } from '@render/sync/world-renderer';
 import { findBaseEntryConveyor } from '@sim/core/base';
 import { findEntityAt } from '@sim/core/grid';
 import { feederDirection, inferConveyorDirection } from '@sim/core/routing';
+import type { SubscriberColumn } from '@sim/core/subscriber';
 import type { Direction, GridPos } from '@sim/core/types';
+
+type SubscriberClickAction =
+  { kind: 'place' } | { kind: 'toggle' } | { kind: 'pick'; column: SubscriberColumn; row?: number };
 
 @Component({
   selector: 'app-game-canvas',
@@ -107,21 +111,11 @@ export class GameCanvasComponent {
         this.tools.selectCell(position);
       },
       onSubscriberClick: (pos) => {
-        if (this.engine.state().base === null) {
-          this.engine.place({ type: 'subscriber' }, pos);
-          return;
-        }
-        const entry = findBaseEntryConveyor(this.engine.state());
-        if (entry && entry.position.x === pos.x && entry.position.y === pos.y) {
-          if (this.onboarding.canSubscribe()) this.engine.toggleSubscribe();
-          return;
-        }
-        const slot = this.engine.subscriberSlotInfo(pos);
-        if (slot?.state === 'next-empty') {
-          this.ui.functionPicker.set({ column: slot.column, pos });
-          return;
-        }
-        if (this.onboarding.canSubscribe()) this.engine.toggleSubscribe();
+        const action = this.subscriberClickAction(pos);
+        if (action === null) return;
+        if (action.kind === 'place') this.engine.place({ type: 'subscriber' }, pos);
+        else if (action.kind === 'toggle') this.engine.toggleSubscribe();
+        else this.ui.functionPicker.set({ column: action.column, row: action.row, pos });
       },
       onSubscriberEdgeDrag: (edge, direction) => {
         this.engine.growSubscription(edge, direction);
@@ -187,7 +181,27 @@ export class GameCanvasComponent {
   }
 
   private isClickable(pos: GridPos): boolean {
+    if (this.engine.isSubscriberRegion(pos)) return this.subscriberClickAction(pos) !== null;
     return this.canEraseAt(pos);
+  }
+
+  /**
+   * The single answer to "what does a click on this Subscriber cell do", shared by the click handler
+   * and the hover cursor so the pointer can never promise an interaction that won't happen. A live
+   * subscription offers nothing but its plug — its functions are frozen until it is torn down.
+   */
+  private subscriberClickAction(pos: GridPos): SubscriberClickAction | null {
+    const state = this.engine.state();
+    if (state.base === null) return { kind: 'place' };
+    const entry = findBaseEntryConveyor(state);
+    if (entry && entry.position.x === pos.x && entry.position.y === pos.y) {
+      return this.onboarding.canSubscribe() ? { kind: 'toggle' } : null;
+    }
+    if (!this.engine.canEditSubscription()) return null;
+    const slot = this.engine.subscriberSlotInfo(pos);
+    if (slot?.state === 'next-empty') return { kind: 'pick', column: slot.column };
+    if (slot?.state === 'filled') return { kind: 'pick', column: slot.column, row: slot.row };
+    return null;
   }
 
   private canStartPipeDrag(pos: GridPos): boolean {

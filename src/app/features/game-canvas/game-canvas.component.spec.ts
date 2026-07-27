@@ -199,7 +199,7 @@ describe('GameCanvasComponent', () => {
     expect(tools.selectedCell()).toBeNull();
   });
 
-  it('toggles the subscription when a filled slot is clicked with no tool selected', async () => {
+  it('toggles the subscription when the plug is clicked', async () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
@@ -209,23 +209,62 @@ describe('GameCanvasComponent', () => {
     engine.addSubscriberFunction('next', 'sellSand');
     completeOnboardingSetup();
 
-    handlers.current!.onSubscriberClick({ x: 5, y: 2 });
+    handlers.current!.onSubscriberClick({ x: 4, y: 2 });
 
     expect(engine.state().subscribed).toBe(true);
   });
 
-  it('refuses to subscribe when a filled slot is clicked before it is wired to the observable, during onboarding', async () => {
+  it('opens the picker on the clicked function instead of toggling the subscription', async () => {
+    const { handlers } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+    const ui = TestBed.inject(UiStateService);
+    engine.state().economy.cash = 100;
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
+    engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
+    engine.addSubscriberFunction('next', 'sellSand');
+    completeOnboardingSetup();
+
+    handlers.current!.onSubscriberClick({ x: 5, y: 2 });
+
+    expect(ui.functionPicker()).toEqual({ column: 'next', row: 0, pos: { x: 5, y: 2 } });
+    expect(engine.state().subscribed).toBe(false);
+  });
+
+  it('leaves a live subscription alone when one of its functions is clicked', async () => {
+    const { handlers } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+    const ui = TestBed.inject(UiStateService);
+    engine.state().economy.cash = 100;
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
+    engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
+    engine.addSubscriberFunction('next', 'sellSand');
+    completeOnboardingSetup();
+    handlers.current!.onSubscriberClick({ x: 4, y: 2 }); // plug in
+
+    handlers.current!.onSubscriberClick({ x: 5, y: 2 });
+
+    expect(ui.functionPicker()).toBeNull();
+    expect(engine.state().subscribed).toBe(true);
+  });
+
+  it('stops offering a pointer over the functions of a live subscription', async () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
     engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
-    engine.place({ type: 'subscriber' }, { x: 5, y: 2 }); // placed, but disconnected from the observable
+    engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
     engine.addSubscriberFunction('next', 'sellSand');
+    completeOnboardingSetup();
 
-    handlers.current!.onSubscriberClick({ x: 5, y: 2 });
+    expect(handlers.current!.isClickable({ x: 5, y: 2 })).toBe(true);
 
-    expect(engine.state().subscribed).toBe(false);
+    handlers.current!.onSubscriberClick({ x: 4, y: 2 }); // plug in
+
+    expect(handlers.current!.isClickable({ x: 5, y: 2 })).toBe(false);
+    expect(handlers.current!.isClickable({ x: 4, y: 2 })).toBe(true); // the plug still works
   });
 
   it('opens the function picker when an empty "+" slot is clicked', async () => {

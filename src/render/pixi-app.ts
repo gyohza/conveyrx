@@ -444,9 +444,7 @@ export class PixiGameApp {
     }
     const clickable =
       pos !== null &&
-      (this.observablePositions.has(cellKey(pos)) ||
-        (this.handlers?.isSubscriberRegion(pos) ?? false) ||
-        (this.handlers?.isClickable(pos) ?? false));
+      (this.observablePositions.has(cellKey(pos)) || (this.handlers?.isClickable(pos) ?? false));
     this.app.canvas.style.cursor = clickable ? 'pointer' : 'default';
   }
 }
