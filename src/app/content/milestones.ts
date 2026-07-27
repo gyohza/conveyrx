@@ -250,7 +250,9 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'add-sell-function',
     title: 'Give it something to do',
-    body: 'Click the + to drop sell into it — packets need somewhere to go once they arrive.',
+    body:
+      'Click the + and pick a MarketService sell method — packets need somewhere to go once ' +
+      'they arrive, and only the material you pick will sell.',
     isTriggered: ({ state }) => state.base !== null,
     anchor: subscriberAnchor(),
     autoCompleteWhen: ({ state }) => (state.subscriber?.functions.next.length ?? 0) > 0,

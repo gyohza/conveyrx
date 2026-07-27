@@ -206,7 +206,7 @@ describe('GameCanvasComponent', () => {
     engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
-    engine.addSubscriberFunction('next', 'sell');
+    engine.addSubscriberFunction('next', 'sellSand');
     completeOnboardingSetup();
 
     handlers.current!.onSubscriberClick({ x: 5, y: 2 });
@@ -221,7 +221,7 @@ describe('GameCanvasComponent', () => {
     engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 }); // placed, but disconnected from the source
-    engine.addSubscriberFunction('next', 'sell');
+    engine.addSubscriberFunction('next', 'sellSand');
 
     handlers.current!.onSubscriberClick({ x: 5, y: 2 });
 
@@ -317,7 +317,7 @@ describe('GameCanvasComponent', () => {
     engine.place({ type: 'source', kind: 'from' }, STAGE1_MINES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
-    engine.addSubscriberFunction('next', 'sell');
+    engine.addSubscriberFunction('next', 'sellSand');
     completeOnboardingSetup();
 
     expect(handlers.current!.canStartPipeDrag({ x: 4, y: 2 })).toBe(false);

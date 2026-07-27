@@ -78,4 +78,36 @@ describe('stepSink', () => {
     expect(sink.input.queue).toEqual([]);
     expect(state.economy.cash).toBe(100);
   });
+
+  it('leaves a packet queued at the port when its material has no matching sell method installed', () => {
+    const state = emptyState();
+    state.subscriber!.functions.next = ['sellIron'];
+    const sink = addSink(state, { x: 0, y: 0 });
+    const carbon = addPacket(state, 'carbon');
+    sink.input.queue.push(carbon.id);
+
+    const events = stepSink(state, sink);
+
+    expect(events).toEqual([]);
+    expect(sink.input.queue).toEqual([carbon.id]);
+    expect(state.economy.cash).toBe(100);
+  });
+
+  it("sells only the packets whose material's method is installed, blocking behind the first unsellable one", () => {
+    const state = emptyState();
+    state.subscriber!.functions.next = ['sellIron'];
+    const sink = addSink(state, { x: 0, y: 0 });
+    const iron = addPacket(state, 'iron');
+    const carbon = addPacket(state, 'carbon');
+    sink.input.queue.push(iron.id, carbon.id);
+
+    const events = stepSink(state, sink);
+
+    expect(events).toEqual([
+      { type: 'packetSold', packetId: iron.id, material: 'iron' },
+      { type: 'packetDespawned', packetId: iron.id },
+    ]);
+    expect(sink.input.queue).toEqual([carbon.id]);
+    expect(state.economy.cash).toBe(100 + MATERIALS.iron.sellPrice);
+  });
 });

@@ -35,7 +35,7 @@ describe('createSubscription', () => {
 describe('subscriberSlotState', () => {
   it('reports the row directly below the last function as the clickable "+"', () => {
     const box = createSubscription();
-    box.functions.next = ['sell'];
+    box.functions.next = ['sellSand'];
 
     expect(subscriberSlotState(box, 'next', 0)).toBe('filled');
     expect(subscriberSlotState(box, 'next', 1)).toBe('next-empty');
@@ -232,7 +232,7 @@ describe('growSubscription / isEdgeGrowable', () => {
   it('refuses to collapse an occupied outermost column', () => {
     const state = stateWithBox({ x: 5, y: 5 }, null);
     growSubscription(state, 'east', 1); // reveals 'error'
-    addSubscriberFunction(state, 'error', 'sell');
+    addSubscriberFunction(state, 'error', 'sellSand');
 
     const collapsed = growSubscription(state, 'east', -1);
 
@@ -293,40 +293,40 @@ describe('addSubscriberFunction', () => {
   it('appends to an empty column without growing the base rect', () => {
     const state = stateWithBaseAt(4, [2, 2]);
 
-    const added = addSubscriberFunction(state, 'next', 'sell');
+    const added = addSubscriberFunction(state, 'next', 'sellSand');
 
     expect(added).toBe(true);
-    expect(state.subscriber?.functions.next).toEqual(['sell']);
+    expect(state.subscriber?.functions.next).toEqual(['sellSand']);
     expect(state.base).toEqual({ min: { x: 2, y: 2 }, max: { x: 2, y: 2 } });
   });
 
   it('refuses to add past the current box height — height only grows by dragging a wall', () => {
     const state = stateWithBaseAt(1, [2, 2]); // 1-tall base: room for exactly one function
-    addSubscriberFunction(state, 'next', 'sell'); // fills the only row
+    addSubscriberFunction(state, 'next', 'sellSand'); // fills the only row
 
-    const added = addSubscriberFunction(state, 'next', 'sell'); // no room left
+    const added = addSubscriberFunction(state, 'next', 'sellSand'); // no room left
 
     expect(added).toBe(false);
-    expect(state.subscriber?.functions.next).toEqual(['sell']);
+    expect(state.subscriber?.functions.next).toEqual(['sellSand']);
     expect(state.base).toEqual({ min: { x: 2, y: 2 }, max: { x: 2, y: 2 } });
   });
 
   it('fits a second function once the box has already been dragged taller', () => {
     const state = stateWithBaseAt(4, [2, 2]);
     state.base = { min: { x: 2, y: 2 }, max: { x: 2, y: 3 } }; // pre-grown to 2 rows tall
-    addSubscriberFunction(state, 'next', 'sell');
+    addSubscriberFunction(state, 'next', 'sellSand');
 
-    const added = addSubscriberFunction(state, 'next', 'sell');
+    const added = addSubscriberFunction(state, 'next', 'sellSand');
 
     expect(added).toBe(true);
-    expect(state.subscriber?.functions.next).toEqual(['sell', 'sell']);
+    expect(state.subscriber?.functions.next).toEqual(['sellSand', 'sellSand']);
     expect(state.base).toEqual({ min: { x: 2, y: 2 }, max: { x: 2, y: 3 } });
   });
 
   it('refuses to add to a column that is not revealed', () => {
     const state = stateWithBaseAt(4, [2, 2]);
 
-    const added = addSubscriberFunction(state, 'error', 'sell');
+    const added = addSubscriberFunction(state, 'error', 'sellSand');
 
     expect(added).toBe(false);
   });
@@ -336,19 +336,19 @@ describe('addSubscriberFunction', () => {
     state.base = { min: { x: 2, y: 2 }, max: { x: 4, y: 2 } }; // 3 cells wide, 1 tall
     state.subscriber!.committedDirection = 'south'; // vertical commitment -> capacity axis is x
 
-    expect(addSubscriberFunction(state, 'next', 'sell')).toBe(true);
-    expect(addSubscriberFunction(state, 'next', 'sell')).toBe(true);
-    expect(addSubscriberFunction(state, 'next', 'sell')).toBe(true);
-    expect(state.subscriber?.functions.next).toEqual(['sell', 'sell', 'sell']);
+    expect(addSubscriberFunction(state, 'next', 'sellSand')).toBe(true);
+    expect(addSubscriberFunction(state, 'next', 'sellSand')).toBe(true);
+    expect(addSubscriberFunction(state, 'next', 'sellSand')).toBe(true);
+    expect(state.subscriber?.functions.next).toEqual(['sellSand', 'sellSand', 'sellSand']);
 
-    expect(addSubscriberFunction(state, 'next', 'sell')).toBe(false);
+    expect(addSubscriberFunction(state, 'next', 'sellSand')).toBe(false);
   });
 });
 
 describe('subscriberSlotInfo', () => {
   it("combines the slot's column/row with its filled/next-empty/blank state", () => {
     const box = createSubscription();
-    box.functions.next = ['sell'];
+    box.functions.next = ['sellSand'];
     const base = { min: { x: 2, y: 2 }, max: { x: 2, y: 3 } };
 
     expect(subscriberSlotInfo(box, base, { x: 2, y: 2 })).toEqual({
@@ -457,7 +457,7 @@ describe('isSubscriptionEmpty', () => {
 
   it('is false once any column holds a function', () => {
     const box = createSubscription();
-    box.functions.error = ['sell'];
+    box.functions.error = ['sellSand'];
 
     expect(isSubscriptionEmpty(box)).toBe(false);
   });

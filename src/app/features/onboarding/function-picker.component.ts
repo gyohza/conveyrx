@@ -1,11 +1,8 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
-import type { SubscriberFunctionKind } from '@sim/core/subscriber';
-
-/** Every function the player can currently drop into a Subscriber column — just `sell` for now. */
-const AVAILABLE_FUNCTIONS: readonly SubscriberFunctionKind[] = ['sell'];
+import { SELL_METHOD_NAMES, type SellMethodName } from '@sim/content/market';
 
 @Component({
   selector: 'app-function-picker',
@@ -18,22 +15,46 @@ const AVAILABLE_FUNCTIONS: readonly SubscriberFunctionKind[] = ['sell'];
         (click)="close()"
       ></button>
       <div
-        class="pointer-events-auto fixed z-50 w-36 rounded-lg border border-slate-700 bg-slate-900/95 p-1 shadow-xl"
+        class="pointer-events-auto fixed z-50 w-44 rounded-lg border border-slate-700 bg-slate-900/95 p-1 shadow-xl"
         role="menu"
         aria-label="Add a function"
         [style.top.px]="placement().top"
         [style.left.px]="placement().left"
+        (mouseleave)="closeSubmenu()"
       >
-        @for (fn of functions; track fn) {
+        <div role="none">
           <button
             type="button"
             role="menuitem"
-            class="block w-full cursor-pointer rounded-md px-2 py-1.5 text-left text-sm text-slate-200 hover:bg-slate-800"
-            (click)="pick(fn)"
+            aria-haspopup="true"
+            [attr.aria-expanded]="submenuOpen()"
+            class="flex w-full cursor-pointer items-center justify-between rounded-md px-2 py-1.5 text-left text-sm text-slate-200 hover:bg-slate-800"
+            (mouseenter)="openSubmenu()"
+            (click)="toggleSubmenu()"
+            (keydown.arrowright)="openSubmenu()"
           >
-            {{ fn }}
+            MarketService
+            <span aria-hidden="true">&rsaquo;</span>
           </button>
-        }
+          @if (submenuOpen()) {
+            <div
+              class="pointer-events-auto absolute top-0 left-full ml-1 w-40 rounded-lg border border-slate-700 bg-slate-900/95 p-1 shadow-xl"
+              role="menu"
+              aria-label="MarketService methods"
+            >
+              @for (fn of methods; track fn) {
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="block w-full cursor-pointer rounded-md px-2 py-1.5 text-left text-sm text-slate-200 hover:bg-slate-800"
+                  (click)="pick(fn)"
+                >
+                  {{ fn }}
+                </button>
+              }
+            </div>
+          }
+        </div>
       </div>
     }
   `,
@@ -45,8 +66,9 @@ export class FunctionPickerComponent {
   private readonly ui = inject(UiStateService);
   private readonly engine = inject(SimEngineService);
   private readonly viewport = inject(GameViewportService);
-  protected readonly functions = AVAILABLE_FUNCTIONS;
+  protected readonly methods = SELL_METHOD_NAMES;
   protected readonly target = this.ui.functionPicker;
+  protected readonly submenuOpen = signal(false);
 
   protected readonly placement = computed(() => {
     const t = this.target();
@@ -54,7 +76,19 @@ export class FunctionPickerComponent {
     return rect ? { top: rect.bottom + 4, left: rect.left } : { top: 0, left: 0 };
   });
 
-  protected pick(fn: SubscriberFunctionKind): void {
+  protected openSubmenu(): void {
+    this.submenuOpen.set(true);
+  }
+
+  protected closeSubmenu(): void {
+    this.submenuOpen.set(false);
+  }
+
+  protected toggleSubmenu(): void {
+    this.submenuOpen.update((open) => !open);
+  }
+
+  protected pick(fn: SellMethodName): void {
     const t = this.target();
     if (!t) return;
     this.engine.addSubscriberFunction(t.column, fn);
@@ -63,5 +97,6 @@ export class FunctionPickerComponent {
 
   protected close(): void {
     this.ui.functionPicker.set(null);
+    this.submenuOpen.set(false);
   }
 }

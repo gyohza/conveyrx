@@ -321,10 +321,10 @@ describe('SimEngineService', () => {
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      const added = engine.addSubscriberFunction('next', 'sell');
+      const added = engine.addSubscriberFunction('next', 'sellSand');
 
       expect(added).toBe(true);
-      expect(engine.state().subscriber?.functions.next).toEqual(['sell']);
+      expect(engine.state().subscriber?.functions.next).toEqual(['sellSand']);
       expect(layoutSpy).toHaveBeenCalledTimes(1);
     });
 
@@ -334,7 +334,7 @@ describe('SimEngineService', () => {
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      expect(engine.addSubscriberFunction('error', 'sell')).toBe(false);
+      expect(engine.addSubscriberFunction('error', 'sellSand')).toBe(false);
       expect(layoutSpy).not.toHaveBeenCalled();
     });
 
@@ -342,8 +342,8 @@ describe('SimEngineService', () => {
       const engine = TestBed.inject(SimEngineService);
       placeSubscriberAt(engine, { x: 5, y: 2 });
 
-      engine.addSubscriberFunction('next', 'sell');
-      expect(engine.state().subscriber?.functions.next).toEqual(['sell']);
+      engine.addSubscriberFunction('next', 'sellSand');
+      expect(engine.state().subscriber?.functions.next).toEqual(['sellSand']);
 
       engine.undo();
       expect(engine.state().subscriber?.functions.next).toEqual([]);
@@ -479,7 +479,7 @@ describe('SimEngineService', () => {
 
       expect(engine.isSubscriptionEmpty()).toBe(true);
 
-      engine.addSubscriberFunction('next', 'sell');
+      engine.addSubscriberFunction('next', 'sellSand');
 
       expect(engine.isSubscriptionEmpty()).toBe(false);
     });

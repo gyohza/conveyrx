@@ -135,12 +135,12 @@ describe('WorldRenderer', () => {
       const state = createStage1State();
       state.base = { min: { x: 2, y: 2 }, max: { x: 2, y: 2 } };
       const box = createSubscription();
-      box.functions.next = ['sell'];
+      box.functions.next = ['sellIron'];
       state.subscriber = box;
 
       renderer.buildStatic(state);
 
-      expect(labelsIn(renderer.gridLayer)).toContain('sell');
+      expect(labelsIn(renderer.gridLayer)).toContain('sellIron');
     });
 
     it('shows a clickable "+" for the next-empty slot of each revealed column, and no others', () => {
@@ -164,12 +164,14 @@ describe('WorldRenderer', () => {
       const box = createSubscription();
       box.revealedColumns = ['next', 'error'];
       box.committedDirection = 'west';
-      box.functions.next = ['sell'];
+      box.functions.next = ['sellIron'];
       state.subscriber = box;
 
       renderer.buildStatic(state);
 
-      expect(textAt(renderer.gridLayer, 'sell').position).toMatchObject(cellCenter({ x: 3, y: 2 }));
+      expect(textAt(renderer.gridLayer, 'sellIron').position).toMatchObject(
+        cellCenter({ x: 3, y: 2 }),
+      );
       expect(textAt(renderer.gridLayer, '+').position).toMatchObject(cellCenter({ x: 2, y: 2 }));
     });
 
@@ -180,12 +182,14 @@ describe('WorldRenderer', () => {
       const box = createSubscription();
       box.revealedColumns = ['next', 'error'];
       box.committedDirection = 'south';
-      box.functions.next = ['sell'];
+      box.functions.next = ['sellIron'];
       state.subscriber = box;
 
       renderer.buildStatic(state);
 
-      expect(textAt(renderer.gridLayer, 'sell').position).toMatchObject(cellCenter({ x: 2, y: 2 }));
+      expect(textAt(renderer.gridLayer, 'sellIron').position).toMatchObject(
+        cellCenter({ x: 2, y: 2 }),
+      );
       expect(textAt(renderer.gridLayer, '+').position).toMatchObject(cellCenter({ x: 2, y: 3 }));
     });
 
@@ -196,12 +200,14 @@ describe('WorldRenderer', () => {
       const box = createSubscription();
       box.revealedColumns = ['next', 'error'];
       box.committedDirection = 'north';
-      box.functions.next = ['sell'];
+      box.functions.next = ['sellIron'];
       state.subscriber = box;
 
       renderer.buildStatic(state);
 
-      expect(textAt(renderer.gridLayer, 'sell').position).toMatchObject(cellCenter({ x: 2, y: 2 }));
+      expect(textAt(renderer.gridLayer, 'sellIron').position).toMatchObject(
+        cellCenter({ x: 2, y: 2 }),
+      );
       expect(textAt(renderer.gridLayer, '+').position).toMatchObject(cellCenter({ x: 2, y: 1 }));
     });
 

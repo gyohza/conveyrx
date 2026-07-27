@@ -15,6 +15,7 @@ import type { SimState } from '../core/state';
 import type { Direction, GridPos } from '../core/types';
 import type { Packet } from '../core/packet';
 import type { MaterialId } from '../content/materials';
+import { SELL_METHOD_NAMES } from '../content/market';
 import type { RecipeId } from '../content/recipes';
 import type { SourceKind } from '../content/source-kinds';
 
@@ -35,7 +36,7 @@ export function emptyState(width = 8, height = 4, cash = 100): SimState {
     evalOrder: [],
     base: { min: { x: 0, y: 0 }, max: { x: 0, y: 0 } },
     subscriber: {
-      functions: { next: ['sell'], error: [], complete: [] },
+      functions: { next: [...SELL_METHOD_NAMES], error: [], complete: [] },
       revealedColumns: ['next'],
       committedDirection: null,
     },
@@ -154,8 +155,11 @@ export function addMachine(
   return machine;
 }
 
-export function addPacket(state: SimState, material: MaterialId = 'carbon'): Packet {
-  const packet: Packet = { id: state.nextPacketId++, material, bornTick: 0 };
+export function addPacket<M extends MaterialId = 'carbon'>(
+  state: SimState,
+  material: M = 'carbon' as M,
+): Packet & { material: M } {
+  const packet = { id: state.nextPacketId++, material, bornTick: 0 } as Packet & { material: M };
   state.packets[packet.id] = packet;
   return packet;
 }

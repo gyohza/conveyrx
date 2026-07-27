@@ -112,7 +112,7 @@ describe('CoachMarkComponent', () => {
       TestBed.flushEffects();
       engine.place({ type: 'subscriber' }, { x: STAGE1_SINK_POS.x, y: sourcePos.y });
       TestBed.flushEffects();
-      engine.addSubscriberFunction('next', 'sell');
+      engine.addSubscriberFunction('next', 'sellSand');
       TestBed.flushEffects();
       engine.toggleSubscribe();
       TestBed.flushEffects();
@@ -251,7 +251,7 @@ describe('CoachMarkComponent', () => {
       TestBed.flushEffects();
       engine.place({ type: 'subscriber' }, { x: STAGE1_SINK_POS.x, y: sourcePos.y });
       TestBed.flushEffects();
-      engine.addSubscriberFunction('next', 'sell');
+      engine.addSubscriberFunction('next', 'sellSand');
       TestBed.flushEffects();
       engine.toggleSubscribe();
       TestBed.flushEffects();
@@ -319,7 +319,7 @@ describe('CoachMarkComponent', () => {
     TestBed.flushEffects();
     engine.place({ type: 'subscriber' }, strayPos);
     TestBed.flushEffects();
-    engine.addSubscriberFunction('next', 'sell');
+    engine.addSubscriberFunction('next', 'sellSand');
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('connect-source-to-subscriber');
 

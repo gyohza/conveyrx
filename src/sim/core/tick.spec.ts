@@ -31,7 +31,7 @@ function buildWorkingLine(): SimState {
     }
   }
   place(state, { type: 'subscriber' }, { x: endX, y });
-  addSubscriberFunction(state, 'next', 'sell');
+  addSubscriberFunction(state, 'next', 'sellGlass');
   toggleSubscribe(state);
   return state;
 }

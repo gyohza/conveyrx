@@ -1,11 +1,23 @@
 import { MATERIALS, type MaterialId } from './materials';
+import type { Packet } from '../core/packet';
 import type { SinkEntity } from '../core/entities';
 import type { SimState } from '../core/state';
 
-type SellMethodName = `sell${Capitalize<MaterialId>}`;
+export type SellMethodName = `sell${Capitalize<MaterialId>}`;
 
-function sellAtListPrice(material: MaterialId) {
-  return (state: SimState, sink: SinkEntity): number => {
+export function sellMethodName(material: MaterialId): SellMethodName {
+  return `sell${material.charAt(0).toUpperCase()}${material.slice(1)}` as SellMethodName;
+}
+
+export const SELL_METHOD_NAMES: readonly SellMethodName[] = (
+  Object.keys(MATERIALS) as MaterialId[]
+).map(sellMethodName);
+
+function sellAtListPrice<M extends MaterialId>(material: M) {
+  return (state: SimState, sink: SinkEntity, packet: Packet & { material: M }): number => {
+    if (packet.material !== material) {
+      throw new Error(`${sellMethodName(material)} cannot sell a ${packet.material} packet`);
+    }
     const amount = MATERIALS[material].sellPrice;
     if (sink.sinkType === 'cash') {
       state.economy.cash += amount;
@@ -20,25 +32,39 @@ function sellAtListPrice(material: MaterialId) {
 }
 
 /**
- * Per-material sell dispatch — one named method per material rather than a single templated
- * `sell<T>()`, so a future material can grow bespoke sell-time behavior without reshaping the
- * dispatch site in `stepSink`. Every method is built from the same {@link sellAtListPrice} factory
- * today; that's the correct resting state until one of them needs to diverge.
+ * One static method per material, each typed to accept only a packet of its own material — e.g.
+ * `MarketService.sellCarbon(state, sink, sandPacket)` is a compile error, not a maybe-triggered
+ * runtime check. The player installs a specific method (e.g. `sellIron`) into the Subscriber, and
+ * only a packet of that exact material sells through it. Every method is built from the same
+ * {@link sellAtListPrice} factory today; that's the correct resting state until one needs bespoke
+ * behavior.
  */
-export const Market: Record<SellMethodName, (state: SimState, sink: SinkEntity) => number> = {
-  sellSand: sellAtListPrice('sand'),
-  sellIron: sellAtListPrice('iron'),
-  sellCarbon: sellAtListPrice('carbon'),
-  sellCopper: sellAtListPrice('copper'),
-  sellSlag: sellAtListPrice('slag'),
-  sellGlass: sellAtListPrice('glass'),
-  sellSilicon: sellAtListPrice('silicon'),
-  sellSteel: sellAtListPrice('steel'),
-  sellMotor: sellAtListPrice('motor'),
-  sellSolarPanel: sellAtListPrice('solarPanel'),
-  sellRover: sellAtListPrice('rover'),
-};
+export class MarketService {
+  static readonly sellSand = sellAtListPrice('sand');
+  static readonly sellIron = sellAtListPrice('iron');
+  static readonly sellCarbon = sellAtListPrice('carbon');
+  static readonly sellCopper = sellAtListPrice('copper');
+  static readonly sellSlag = sellAtListPrice('slag');
+  static readonly sellGlass = sellAtListPrice('glass');
+  static readonly sellSilicon = sellAtListPrice('silicon');
+  static readonly sellSteel = sellAtListPrice('steel');
+  static readonly sellMotor = sellAtListPrice('motor');
+  static readonly sellSolarPanel = sellAtListPrice('solarPanel');
+  static readonly sellRover = sellAtListPrice('rover');
+}
 
-export function sellMethodName(material: MaterialId): SellMethodName {
-  return `sell${material.charAt(0).toUpperCase()}${material.slice(1)}` as SellMethodName;
+/**
+ * The one seam where method-to-packet pairing is checked at runtime instead of statically:
+ * `sellMethodName(packet.material)` always names the method typed for exactly this packet, but
+ * TypeScript cannot correlate a runtime string lookup with a runtime field, hence the cast — each
+ * method's own guard in {@link sellAtListPrice} backs it up. Direct `MarketService.sellX` calls
+ * keep the full compile-time guarantee.
+ */
+export function sellPacket(state: SimState, sink: SinkEntity, packet: Packet): number {
+  const sell = MarketService[sellMethodName(packet.material)] as (
+    state: SimState,
+    sink: SinkEntity,
+    packet: Packet,
+  ) => number;
+  return sell(state, sink, packet);
 }

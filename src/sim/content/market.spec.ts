@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { Market, sellMethodName } from './market';
+import { MarketService, sellMethodName, sellPacket } from './market';
 import { MATERIALS } from './materials';
-import { addSink, emptyState } from '../testing/state-builder';
+import type { Packet } from '../core/packet';
+import { addPacket, addSink, emptyState } from '../testing/state-builder';
 
 describe('sellMethodName', () => {
   it('maps a material id to its capitalized sell method name', () => {
@@ -13,18 +14,19 @@ describe('sellMethodName', () => {
   });
 });
 
-describe('Market', () => {
-  it('has one sell method per material', () => {
+describe('MarketService', () => {
+  it('has one static sell method per material', () => {
     for (const id of Object.keys(MATERIALS)) {
-      expect(Market[sellMethodName(id as keyof typeof MATERIALS)]).toBeTypeOf('function');
+      expect(MarketService[sellMethodName(id as keyof typeof MATERIALS)]).toBeTypeOf('function');
     }
   });
 
   it('adds the sell price to cash and bumps saleCount for a cash sink', () => {
     const state = emptyState();
     const sink = addSink(state, { x: 0, y: 0 });
+    const packet = addPacket(state, 'iron');
 
-    const amount = Market.sellIron(state, sink);
+    const amount = MarketService.sellIron(state, sink, packet);
 
     expect(amount).toBe(MATERIALS.iron.sellPrice);
     expect(state.economy.cash).toBe(100 + MATERIALS.iron.sellPrice);
@@ -34,8 +36,9 @@ describe('Market', () => {
   it('routes the sell price to research instead of cash for a research sink', () => {
     const state = emptyState();
     const sink = addSink(state, { x: 0, y: 0 }, { sinkType: 'research' });
+    const packet = addPacket(state, 'iron');
 
-    Market.sellIron(state, sink);
+    MarketService.sellIron(state, sink, packet);
 
     expect(state.economy.research).toBe(MATERIALS.iron.sellPrice);
     expect(state.economy.cash).toBe(100);
@@ -45,8 +48,9 @@ describe('Market', () => {
   it('bumps materialSaleCounts for the sold material regardless of sink type', () => {
     const state = emptyState();
     const sink = addSink(state, { x: 0, y: 0 }, { sinkType: 'research' });
+    const packet = addPacket(state, 'slag');
 
-    Market.sellSlag(state, sink);
+    MarketService.sellSlag(state, sink, packet);
 
     expect(state.economy.materialSaleCounts).toEqual({ slag: 1 });
   });
@@ -55,8 +59,8 @@ describe('Market', () => {
     const state = emptyState();
     const sink = addSink(state, { x: 0, y: 0 });
 
-    Market.sellSand(state, sink);
-    Market.sellSand(state, sink);
+    MarketService.sellSand(state, sink, addPacket(state, 'sand'));
+    MarketService.sellSand(state, sink, addPacket(state, 'sand'));
 
     expect(state.economy.materialSaleCounts.sand).toBe(2);
     expect(state.economy.cash).toBe(100 + MATERIALS.sand.sellPrice * 2);
@@ -65,9 +69,33 @@ describe('Market', () => {
   it('subtracts from cash for a negative-value material like slag', () => {
     const state = emptyState();
     const sink = addSink(state, { x: 0, y: 0 });
+    const packet = addPacket(state, 'slag');
 
-    Market.sellSlag(state, sink);
+    MarketService.sellSlag(state, sink, packet);
 
     expect(state.economy.cash).toBe(100 + MATERIALS.slag.sellPrice);
+  });
+
+  it('throws when a sell method receives a packet of the wrong material', () => {
+    const state = emptyState();
+    const sink = addSink(state, { x: 0, y: 0 });
+    const packet = addPacket(state, 'sand');
+    const mismatched = packet as unknown as Packet & { material: 'carbon' };
+
+    expect(() => MarketService.sellCarbon(state, sink, mismatched)).toThrow(/sellCarbon/);
+    expect(state.economy.cash).toBe(100);
+  });
+});
+
+describe('sellPacket', () => {
+  it('dispatches to the method matching the packet material', () => {
+    const state = emptyState();
+    const sink = addSink(state, { x: 0, y: 0 });
+    const packet = addPacket(state, 'iron');
+
+    const amount = sellPacket(state, sink, packet);
+
+    expect(amount).toBe(MATERIALS.iron.sellPrice);
+    expect(state.economy.cash).toBe(100 + MATERIALS.iron.sellPrice);
   });
 });

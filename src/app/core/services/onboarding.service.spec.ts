@@ -23,7 +23,7 @@ function connectSourceToSink(engine: SimEngineService, endX: number = SUBSCRIBER
 function placeSubscriber(engine: SimEngineService): void {
   engine.place({ type: 'subscriber' }, SUBSCRIBER_POS);
   TestBed.flushEffects();
-  engine.addSubscriberFunction('next', 'sell');
+  engine.addSubscriberFunction('next', 'sellSand');
   TestBed.flushEffects();
 }
 
@@ -50,7 +50,7 @@ function placeDisconnectedSubscriber(engine: SimEngineService, tools: BuildToolS
   TestBed.flushEffects();
   engine.place({ type: 'subscriber' }, STRAY_SUBSCRIBER_POS);
   TestBed.flushEffects();
-  engine.addSubscriberFunction('next', 'sell');
+  engine.addSubscriberFunction('next', 'sellSand');
   TestBed.flushEffects();
 }
 
@@ -111,7 +111,7 @@ describe('OnboardingService', () => {
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('add-sell-function');
 
-    engine.addSubscriberFunction('next', 'sell');
+    engine.addSubscriberFunction('next', 'sellSand');
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('source-subscribed');
 

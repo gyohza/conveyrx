@@ -18,17 +18,34 @@ describe('FunctionPickerComponent', () => {
     expect(fixture.nativeElement.querySelector('[role="menu"]')).toBeNull();
   });
 
-  it('lists the available functions once a target is set', () => {
+  it('shows exactly one top-level entry, MarketService, with no methods visible yet', () => {
     const ui = TestBed.inject(UiStateService);
     ui.functionPicker.set({ column: 'next', pos: { x: 2, y: 2 } });
     const fixture = TestBed.createComponent(FunctionPickerComponent);
     fixture.detectChanges();
 
     const menu = fixture.nativeElement.querySelector('[role="menu"]');
-    expect(menu.textContent).toContain('sell');
+    expect(menu.textContent).toContain('MarketService');
+    expect(fixture.nativeElement.querySelectorAll('[role="menuitem"]')).toHaveLength(1);
   });
 
-  it('adds the picked function to the target column and closes', () => {
+  it('opens a submenu of sell methods when MarketService is hovered or clicked', () => {
+    const ui = TestBed.inject(UiStateService);
+    ui.functionPicker.set({ column: 'next', pos: { x: 2, y: 2 } });
+    const fixture = TestBed.createComponent(FunctionPickerComponent);
+    fixture.detectChanges();
+
+    const trigger: HTMLButtonElement = fixture.nativeElement.querySelector('[role="menuitem"]');
+    trigger.click();
+    fixture.detectChanges();
+
+    const menus = fixture.nativeElement.querySelectorAll('[role="menu"]');
+    expect(menus).toHaveLength(2);
+    expect(menus[1].textContent).toContain('sellSand');
+    expect(menus[1].textContent).toContain('sellRover');
+  });
+
+  it('adds the picked method to the target column and closes', () => {
     const ui = TestBed.inject(UiStateService);
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.cash = 100;
@@ -38,10 +55,14 @@ describe('FunctionPickerComponent', () => {
     const fixture = TestBed.createComponent(FunctionPickerComponent);
     fixture.detectChanges();
 
-    const button: HTMLButtonElement = fixture.nativeElement.querySelector('[role="menuitem"]');
-    button.click();
+    const trigger: HTMLButtonElement = fixture.nativeElement.querySelector('[role="menuitem"]');
+    trigger.click();
+    fixture.detectChanges();
+    const items: NodeListOf<HTMLButtonElement> =
+      fixture.nativeElement.querySelectorAll('[role="menuitem"]');
+    items[1].click();
 
-    expect(engine.state().subscriber?.functions.next).toEqual(['sell']);
+    expect(engine.state().subscriber?.functions.next).toEqual(['sellSand']);
     expect(ui.functionPicker()).toBeNull();
   });
 

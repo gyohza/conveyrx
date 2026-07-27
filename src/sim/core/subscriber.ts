@@ -6,6 +6,7 @@ import {
   isInsideBase,
   stepBaseEdge,
 } from './base';
+import type { SellMethodName } from '../content/market';
 import type { ConveyorEntity } from './entities';
 import { findEntityAt, inBounds } from './grid';
 import { reachableFromSources } from './routing';
@@ -14,7 +15,7 @@ import { oppositeDirection, samePos, translate } from './types';
 import type { Direction, GridPos, GridRect } from './types';
 
 export type SubscriberColumn = 'next' | 'error' | 'complete';
-export type SubscriberFunctionKind = 'sell';
+export type SubscriberFunctionKind = SellMethodName;
 
 /** Display order, left to right — independent of the order columns were revealed in. */
 export const SUBSCRIBER_COLUMNS: readonly SubscriberColumn[] = ['next', 'error', 'complete'];

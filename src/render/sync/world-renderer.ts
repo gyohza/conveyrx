@@ -33,7 +33,12 @@ import {
   subscriberLayout,
   subscriberSlotState,
 } from '@sim/core/subscriber';
-import type { Subscription, SubscriberColumn, SubscriberSlotState } from '@sim/core/subscriber';
+import type {
+  Subscription,
+  SubscriberColumn,
+  SubscriberFunctionKind,
+  SubscriberSlotState,
+} from '@sim/core/subscriber';
 import { directionToRadians, translate } from '@sim/core/types';
 import type { Direction, EntityId, GridPos, GridRect, PacketId } from '@sim/core/types';
 import { createHash2 } from '../hash-utils';
@@ -890,6 +895,7 @@ export class WorldRenderer {
           column,
           pos,
           subscriberSlotState(box, column, capacityIndex),
+          box.functions[column][capacityIndex],
         );
       }
     });
@@ -900,6 +906,7 @@ export class WorldRenderer {
     column: SubscriberColumn,
     pos: GridPos,
     slot: SubscriberSlotState,
+    fn: SubscriberFunctionKind | undefined,
   ): void {
     if (slot === 'blank') return;
     const tint = COLUMN_TINT[column];
@@ -910,7 +917,7 @@ export class WorldRenderer {
       .fill({ color: tint, alpha: 0.22 });
     washLayer.addChild(wash);
     const label =
-      slot === 'filled' ? makeLabel('sell', 10, 0x0f172a, true) : makeLabel('+', 18, tint, true);
+      slot === 'filled' && fn ? makeLabel(fn, 10, 0x0f172a, true) : makeLabel('+', 18, tint, true);
     label.position.set(center.x, center.y);
     this.gridLayer.addChild(label);
   }
