@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { blockedEntryEdge, isInBaseBuffer, isInsideBase, stepBaseEdge } from './base';
+import { blockedEntryEdge, edgeAxis, isInBaseBuffer, isInsideBase, stepBaseEdge } from './base';
 import { createPort } from './port';
 import { addConveyor, emptyState } from '../testing/state-builder';
+
+describe('edgeAxis', () => {
+  it('maps the east and west edges to the x axis', () => {
+    expect(edgeAxis('east')).toBe('x');
+    expect(edgeAxis('west')).toBe('x');
+  });
+
+  it('maps the north and south edges to the y axis', () => {
+    expect(edgeAxis('north')).toBe('y');
+    expect(edgeAxis('south')).toBe('y');
+  });
+});
 
 function withBase(
   width: number,

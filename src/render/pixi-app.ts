@@ -11,10 +11,10 @@ import { drawConveyorTile, drawMachineTile, drawSourceTile } from './sprites/sha
 import { TILE_MACHINE_KINDS, TILE_SOURCE_KINDS } from './sprites/tile-registry';
 import { CELL_SIZE, WorldRenderer } from './sync/world-renderer';
 import type { Preview } from './sync/world-renderer';
+import { edgeAxis } from '@sim/core/base';
 import {
   cellAtLocalPoint,
   directionBetween,
-  edgeAxis,
   edgeValue,
   hitWallAt,
   targetCellFromPoint,

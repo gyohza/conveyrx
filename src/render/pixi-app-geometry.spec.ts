@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   cellAtLocalPoint,
   directionBetween,
-  edgeAxis,
   edgeValue,
   hitWallAt,
   targetCellFromPoint,
@@ -25,18 +24,6 @@ describe('directionBetween', () => {
 
   it('breaks an exact horizontal/vertical tie in favor of the horizontal axis', () => {
     expect(directionBetween({ x: 0, y: 0 }, { x: 3, y: 3 })).toBe('east');
-  });
-});
-
-describe('edgeAxis', () => {
-  it('maps the east and west edges to the x axis', () => {
-    expect(edgeAxis('east')).toBe('x');
-    expect(edgeAxis('west')).toBe('x');
-  });
-
-  it('maps the north and south edges to the y axis', () => {
-    expect(edgeAxis('north')).toBe('y');
-    expect(edgeAxis('south')).toBe('y');
   });
 });
 

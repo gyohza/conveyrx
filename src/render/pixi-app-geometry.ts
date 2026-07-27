@@ -1,4 +1,4 @@
-import { edgeAxis as baseEdgeAxis, edgeIsMax } from '@sim/core/base';
+import { edgeAxis, edgeIsMax } from '@sim/core/base';
 import type { Direction, GridPos, GridRect } from '@sim/core/types';
 
 export function directionBetween(from: GridPos, to: GridPos): Direction | null {
@@ -6,10 +6,6 @@ export function directionBetween(from: GridPos, to: GridPos): Direction | null {
   const dy = to.y - from.y;
   if (dx === 0 && dy === 0) return null;
   return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'east' : 'west') : dy > 0 ? 'south' : 'north';
-}
-
-export function edgeAxis(edge: Direction): 'x' | 'y' {
-  return baseEdgeAxis(edge);
 }
 
 export function cellAtLocalPoint(
