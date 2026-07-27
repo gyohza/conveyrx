@@ -177,6 +177,26 @@ function makeLabel(text: string, size: number, color: number, bold = false): Tex
   return label;
 }
 
+export const SLOT_LABEL_SIZE = 10;
+export const SLOT_LABEL_MIN_SIZE = 6;
+const SLOT_LABEL_PADDING = 8;
+/**
+ * Widest per-character advance across the sell method names in Chakra Petch bold, as a fraction of
+ * font size, read off the font's own `hmtx` table. Estimated rather than measured at runtime
+ * because jsdom has no canvas, so `Text.width` throws under test.
+ */
+export const LABEL_GLYPH_WIDTH_RATIO = 0.51;
+
+/**
+ * Slot names run from `sellIron` to `sellSolarPanel`; at one fixed size the longer of them render
+ * wider than a cell and spill out past the Subscriber, so the size shrinks with the name until it
+ * fits.
+ */
+export function slotLabelFontSize(text: string): number {
+  const fitted = (CELL_SIZE - SLOT_LABEL_PADDING) / (text.length * LABEL_GLYPH_WIDTH_RATIO);
+  return Math.max(SLOT_LABEL_MIN_SIZE, Math.min(SLOT_LABEL_SIZE, fitted));
+}
+
 /** Module-scoped so the crater field stays stable across every buildStatic rebuild within a session, but still varies between sessions. */
 const SURFACE_SEED = Math.random() * 1000;
 const hash2 = createHash2(SURFACE_SEED);
@@ -917,7 +937,9 @@ export class WorldRenderer {
       .fill({ color: tint, alpha: 0.22 });
     washLayer.addChild(wash);
     const label =
-      slot === 'filled' && fn ? makeLabel(fn, 10, 0x0f172a, true) : makeLabel('+', 18, tint, true);
+      slot === 'filled' && fn
+        ? makeLabel(fn, slotLabelFontSize(fn), 0x0f172a, true)
+        : makeLabel('+', 18, tint, true);
     label.position.set(center.x, center.y);
     this.gridLayer.addChild(label);
   }

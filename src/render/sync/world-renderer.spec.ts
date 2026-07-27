@@ -2,10 +2,21 @@ import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import type { GameTextures } from '../sprites/game-textures';
 import { PLUG_PRONG_LENGTH } from '../sprites/shapes';
-import { CELL_SIZE, TICK_MS, WorldRenderer, cellCenter, craterField } from './world-renderer';
+import {
+  CELL_SIZE,
+  LABEL_GLYPH_WIDTH_RATIO,
+  SLOT_LABEL_MIN_SIZE,
+  SLOT_LABEL_SIZE,
+  TICK_MS,
+  WorldRenderer,
+  cellCenter,
+  craterField,
+  slotLabelFontSize,
+} from './world-renderer';
 import { STAGE1_MINES, createStage1State } from '@sim/content/stage1-layout';
 import type { MineSpec } from '@sim/core/entities';
 import { MATERIALS } from '@sim/content/materials';
+import { SELL_METHOD_NAMES } from '@sim/content/market';
 import { place, reconfigureMachine, redirectConveyor } from '@sim/core/editing';
 import { createSubscription } from '@sim/core/subscriber';
 import { toggleSubscribe } from '@sim/core/subscription';
@@ -141,6 +152,21 @@ describe('WorldRenderer', () => {
       renderer.buildStatic(state);
 
       expect(labelsIn(renderer.gridLayer)).toContain('sellIron');
+    });
+
+    it('sizes a filled slot label to fit the cell rather than spilling out of the box', () => {
+      const { renderer } = buildRenderer();
+      const state = createStage1State();
+      state.base = { min: { x: 2, y: 2 }, max: { x: 2, y: 2 } };
+      const box = createSubscription();
+      box.functions.next = ['sellSolarPanel'];
+      state.subscriber = box;
+
+      renderer.buildStatic(state);
+
+      expect(textAt(renderer.gridLayer, 'sellSolarPanel').style.fontSize).toBe(
+        slotLabelFontSize('sellSolarPanel'),
+      );
     });
 
     it('shows a clickable "+" for the next-empty slot of each revealed column, and no others', () => {
@@ -1090,6 +1116,29 @@ describe('craterField', () => {
       expect(cx).toBeLessThanOrEqual(width);
       expect(cy).toBeGreaterThanOrEqual(0);
       expect(cy).toBeLessThanOrEqual(height);
+    }
+  });
+});
+
+describe('slotLabelFontSize', () => {
+  it('keeps the base size for a name short enough to fit a cell unshrunk', () => {
+    expect(slotLabelFontSize('sell')).toBe(SLOT_LABEL_SIZE);
+  });
+
+  it('shrinks the longer method names so they stay inside their cell', () => {
+    expect(slotLabelFontSize('sellCarbon')).toBeLessThan(slotLabelFontSize('sellIron'));
+    expect(slotLabelFontSize('sellSolarPanel')).toBeLessThan(slotLabelFontSize('sellCarbon'));
+  });
+
+  it('stops shrinking at the smallest still-legible size', () => {
+    expect(slotLabelFontSize('sellSomethingAbsurdlyLongIndeed')).toBe(SLOT_LABEL_MIN_SIZE);
+  });
+
+  it('fits every sell method the player can install into a single cell', () => {
+    for (const method of SELL_METHOD_NAMES) {
+      expect(
+        method.length * slotLabelFontSize(method) * LABEL_GLYPH_WIDTH_RATIO,
+      ).toBeLessThanOrEqual(CELL_SIZE);
     }
   });
 });
