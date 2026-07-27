@@ -31,7 +31,8 @@ export function emptyState(width = 8, height = 4, cash = 100): SimState {
     packets: {},
     sources: [],
     economy: { cash, research: 0, peakCash: cash, saleCount: 0, materialSaleCounts: {} },
-    flags: { everPlacedFilter: false },
+    flags: { everPlacedFilter: false, everPlacedTake: false },
+    appliedExpansions: [],
     evalOrder: [],
     base: { min: { x: 0, y: 0 }, max: { x: 0, y: 0 } },
     subscriber: {

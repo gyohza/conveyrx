@@ -1,19 +1,48 @@
 import { computeEvalOrder } from '../core/eval-order';
+import type { WorldExpansion } from '../core/expansion';
 import type { SimState } from '../core/state';
-import { START_CASH } from './economy';
+import { START_CASH, takeCost } from './economy';
 
-export const STAGE1_GRID = { width: 9, height: 5 };
+/**
+ * Deliberately just wide enough for the setup arc — one source, a straight run of pipe, and the
+ * Subscriber at the end of it. Everything beyond arrives via {@link STAGE1_EXPANSIONS}.
+ */
+export const STAGE1_GRID = { width: 7, height: 5 };
 export const STAGE1_SINK_POS = { x: 5, y: 2 };
 export const STAGE1_SOURCES = [
   {
     position: { x: 1, y: 2 },
     yields: [{ material: 'sand' as const, weight: 5 }],
   },
+];
+
+export const IRON_RIDGE_EXPANSION_ID = 'iron-ridge';
+
+/**
+ * The iron source is the first thing on the map that yields a byproduct, so it is what makes `filter`
+ * worth unlocking — it has to arrive *after* the player has a working single-material line, or the
+ * slag lesson lands before there is anything to filter it out of. Placing `take` earns the reveal;
+ * the cash branch keeps a player who never places one from stalling out permanently.
+ */
+export const STAGE1_EXPANSIONS: readonly WorldExpansion[] = [
   {
-    position: { x: 7, y: 4 },
-    yields: [
-      { material: 'iron' as const, weight: 4 },
-      { material: 'slag' as const, weight: 1 },
+    id: IRON_RIDGE_EXPANSION_ID,
+    gate: {
+      kind: 'any',
+      conditions: [
+        { kind: 'flag', flag: 'everPlacedTake' },
+        { kind: 'cash', threshold: takeCost(1) * 1.5 },
+      ],
+    },
+    grid: { width: 11, height: 7 },
+    sources: [
+      {
+        position: { x: 9, y: 5 },
+        yields: [
+          { material: 'iron', weight: 4 },
+          { material: 'slag', weight: 1 },
+        ],
+      },
     ],
   },
 ];
@@ -40,7 +69,8 @@ export function createStage1State(): SimState {
       saleCount: 0,
       materialSaleCounts: {},
     },
-    flags: { everPlacedFilter: false },
+    flags: { everPlacedFilter: false, everPlacedTake: false },
+    appliedExpansions: [],
     evalOrder: [],
     base: null,
     subscriber: null,

@@ -579,6 +579,10 @@ describe('OnboardingService', () => {
     engine.place({ type: 'machine', kind: 'map' }, { x: SOURCE_POS.x + 1, y: SOURCE_POS.y });
     TestBed.flushEffects();
     onboarding.dismiss('operator-hallmark');
+    // The cash granted above also opens the take and expansion notices; neither is what this test
+    // is about, so clear them out of the way first.
+    onboarding.dismiss('take-unlocked');
+    onboarding.dismiss('world-expanded');
 
     engine.place({ type: 'machine', kind: 'filter' }, { x: SOURCE_POS.x + 2, y: SOURCE_POS.y });
     TestBed.flushEffects();

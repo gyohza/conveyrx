@@ -4,7 +4,7 @@ import { SimEngineService } from './sim-engine.service';
 import { SAVE_KEY } from './game-save';
 import { CONVEYOR_COST, SLOT_REFUND_RATE, START_CASH, ofSlotCost } from '@sim/content/economy';
 import { RECIPES } from '@sim/content/recipes';
-import { STAGE1_SOURCES } from '@sim/content/stage1-layout';
+import { IRON_RIDGE_EXPANSION_ID, STAGE1_GRID, STAGE1_SOURCES } from '@sim/content/stage1-layout';
 import type { GridPos } from '@sim/core/types';
 
 const CONVEYOR_EAST = { type: 'conveyor', direction: 'east' } as const;
@@ -694,6 +694,59 @@ describe('SimEngineService', () => {
       engine.resetGame();
 
       expect(engine.state().economy.peakCash).toBe(START_CASH);
+    });
+  });
+
+  describe('world expansions', () => {
+    it('starts on the small map with a single source', () => {
+      const engine = TestBed.inject(SimEngineService);
+
+      expect(engine.state().grid).toEqual(STAGE1_GRID);
+      expect(engine.state().sources).toHaveLength(1);
+      expect(engine.state().appliedExpansions).toEqual([]);
+    });
+
+    it('grows the map and reveals the iron source once the gate opens', () => {
+      const engine = TestBed.inject(SimEngineService);
+      engine.state().flags.everPlacedTake = true;
+
+      engine.tick();
+
+      expect(engine.state().appliedExpansions).toContain(IRON_RIDGE_EXPANSION_ID);
+      expect(engine.state().grid.width).toBeGreaterThan(STAGE1_GRID.width);
+      expect(engine.state().sources).toHaveLength(2);
+    });
+
+    it('announces the new ground so the renderer refits the viewport', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const seen = vi.fn();
+      engine.layoutChanged.subscribe(seen);
+      engine.state().flags.everPlacedTake = true;
+
+      engine.tick();
+
+      expect(seen).toHaveBeenCalled();
+    });
+
+    it('does not keep re-adding the source on every later tick', () => {
+      const engine = TestBed.inject(SimEngineService);
+      engine.state().flags.everPlacedTake = true;
+      engine.tick();
+
+      engine.tick();
+      engine.tick();
+
+      expect(engine.state().sources).toHaveLength(2);
+      expect(engine.state().appliedExpansions).toEqual([IRON_RIDGE_EXPANSION_ID]);
+    });
+
+    it('leaves the map alone while no gate branch is satisfied', () => {
+      const engine = TestBed.inject(SimEngineService);
+
+      engine.tick();
+
+      expect(engine.state().grid).toEqual(STAGE1_GRID);
+      expect(engine.state().sources).toHaveLength(1);
     });
   });
 });

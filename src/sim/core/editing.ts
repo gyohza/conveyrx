@@ -301,6 +301,7 @@ export function place(state: SimState, request: BuildRequest, pos: GridPos): Pla
   } else {
     state.machines[id] = createMachineEntity(id, pos, request.kind, pipeDirection);
     if (request.kind === 'filter') state.flags.everPlacedFilter = true;
+    if (request.kind === 'take') state.flags.everPlacedTake = true;
   }
   state.economy.cash -= buildCost(request);
   state.evalOrder = computeEvalOrder(state);

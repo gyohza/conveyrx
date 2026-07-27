@@ -22,10 +22,16 @@ notes, not feature planning — once an idea is real enough to plan, it lives he
   call. Phases 2 (success/error/complete columns + function palette) and 3 (movable/multiple
   instances) remain, scoped below.
 - **Resource system**: the 11-material graph below (materials, sources, calibrated economy,
-  slag-driven filtering) replaced the original carbon/diamond/slag/ice set. Stage 1 ships with a
-  Sand Dune and an Iron Ridge; Coal Seam and Copper Mine are designed but deferred to Stage 2. `of`
-  slots are bought one at a time at an escalating cost, resolved against the source's odds; `from`
-  emits a fixed-length sample of the same odds.
+  slag-driven filtering) replaced the original carbon/diamond/slag/ice set. The map opens on one
+  source (Sand Dune, pure sand) and grows from there; Coal Seam and Copper Mine are designed but
+  unplaced. `of` slots are bought one at a time at an escalating cost, resolved against the source's
+  odds; `from` emits a fixed-length sample of the same odds.
+- **World expansions**: the map is not a fixed rectangle. A `WorldExpansion`
+  (`src/sim/core/expansion.ts`) is a gated parcel of extra grid plus the sources standing on it,
+  applied into the same save once its `GateCondition` opens — no stage files, no stage-select UI.
+  `iron-ridge` is the first: placing `take` (or banking enough cash to have moved past it) grows
+  the map from 7×5 to 11×7 and reveals the slag-byproducing Iron Ridge, which is what makes `filter`
+  worth unlocking.
 - **MarketService — per-material sell dispatch**: `MarketService` (`src/sim/content/market.ts`)
   has one static method per material (`sellSand`, `sellIron`, ... `sellRover`), each throwing if
   handed the wrong material. `SubscriberFunctionKind` is that same method-name union — the player
@@ -105,17 +111,16 @@ of values — separating "where you build" from "what gets produced."
 
 ### Sources — shipped
 
-Stage 1 has two source tiles: Sand Dune, feeding the "lay pipe" tutorial's straight run to the
-sink, and Iron Ridge, whose slag byproduct is what makes `filter` worth unlocking. Coal Seam and
-Copper Mine — and their recipes — are deferred to the Stage 2 layout (see BACKLOG.md's Stage 2
-prerequisite entry). "Mine" is a proper name here, never the category: see
-[GLOSSARY.md](./GLOSSARY.md).
+The map opens on exactly **one** source tile: Sand Dune, feeding the "lay pipe" tutorial's straight
+run to the sink. Iron Ridge arrives with the `iron-ridge` expansion once `take` has been placed.
+Coal Seam and Copper Mine — and their recipes — are designed but not yet placed behind a gate.
+"Mine" is a proper name here, never the category: see [GLOSSARY.md](./GLOSSARY.md).
 
-| Source     | Position (x,y) | Produces                                   |
-| ---------- | -------------- | ------------------------------------------ |
-| Sand Dune  | (1, 2)         | Sand — `sources[0]`, the tutorial's target |
-| Iron Ridge | (7, 4)         | Iron 80% / Slag 20%                        |
-| Sink       | (5, 2)         | —                                          |
+| Source     | Position (x,y) | Produces                                     |
+| ---------- | -------------- | -------------------------------------------- |
+| Sand Dune  | (1, 2)         | Sand — `sources[0]`, the tutorial's target   |
+| Sink       | (5, 2)         | —                                            |
+| Iron Ridge | (9, 5)         | Iron 80% / Slag 20% — `iron-ridge` expansion |
 
 ## Operator progression
 

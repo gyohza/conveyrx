@@ -256,6 +256,10 @@ describe('CoachMarkComponent', () => {
       );
       TestBed.flushEffects();
       onboarding.dismiss('operator-hallmark');
+      // The cash this helper grants also opens the take and expansion notices; they are not what
+      // these tests are about, so clear them out of the way first.
+      onboarding.dismiss('take-unlocked');
+      onboarding.dismiss('world-expanded');
       engine.place(
         { type: 'machine', kind: 'filter' },
         { x: observablePos.x + 2, y: observablePos.y },

@@ -27,6 +27,7 @@ export interface Economy {
  * (e.g. `everPlacedFilter` stays true after the filter itself is deleted). */
 export interface GateFlags {
   everPlacedFilter: boolean;
+  everPlacedTake: boolean;
 }
 
 export interface GridSize {
@@ -54,6 +55,9 @@ export interface SimState {
   sources: SourceSpec[];
   economy: Economy;
   flags: GateFlags;
+  /** Ids of the {@link WorldExpansion}s already folded into `grid`/`sources` — what keeps re-applying
+   * them idempotent across ticks and reloads. */
+  appliedExpansions: string[];
   evalOrder: EvalStep[];
   base: GridRect | null;
   /** The placed Subscriber's function columns — null exactly when `base` is null. */

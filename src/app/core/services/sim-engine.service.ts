@@ -42,7 +42,8 @@ import type {
 } from '@sim/core/subscriber';
 import { toggleSubscribe } from '@sim/core/subscription';
 import { activeEntityIds } from '@sim/core/routing';
-import { createStage1State } from '@sim/content/stage1-layout';
+import { applyExpansions } from '@sim/core/expansion';
+import { STAGE1_EXPANSIONS, createStage1State } from '@sim/content/stage1-layout';
 import { loadGame, saveGame } from './game-save';
 
 export interface SubscriptionChange {
@@ -287,9 +288,16 @@ export class SimEngineService {
     return box === null || isSubscriptionEmpty(box);
   }
 
+  /**
+   * Every state change funnels through here, so it is the one place an expansion gate can be
+   * re-checked without each caller having to remember to. `peakCash` is refreshed first because
+   * cash-branch gates read it, not the live balance.
+   */
   private publish(state: SimState): void {
     state.economy.peakCash = Math.max(state.economy.peakCash, state.economy.cash);
+    const expanded = applyExpansions(state, STAGE1_EXPANSIONS);
     this.stateSignal.set({ ...state });
     saveGame(state);
+    if (expanded.length > 0) this.layoutChanged.next();
   }
 }

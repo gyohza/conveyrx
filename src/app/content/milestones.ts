@@ -7,7 +7,7 @@ import type { SimState } from '@sim/core/state';
 import { danglingConveyorTarget } from '@sim/core/subscriber';
 import type { GridPos, GridRect } from '@sim/core/types';
 import { translate } from '@sim/core/types';
-import { STAGE1_SINK_POS } from '@sim/content/stage1-layout';
+import { IRON_RIDGE_EXPANSION_ID, STAGE1_SINK_POS } from '@sim/content/stage1-layout';
 import { unlockGateFor } from '@sim/content/unlock-gates';
 
 export interface MilestoneContext {
@@ -79,6 +79,14 @@ function observableAnchor(): SingleMilestoneAnchor {
   return {
     kind: 'grid',
     pos: ({ state }) => Object.values(state.observables)[0]?.position ?? null,
+  };
+}
+
+/** The source an expansion just brought in — expansions append, so the newest is always the last. */
+function newestSourceAnchor(): SingleMilestoneAnchor {
+  return {
+    kind: 'grid',
+    pos: ({ state }) => state.sources[state.sources.length - 1]?.position ?? null,
   };
 }
 
@@ -345,6 +353,22 @@ export const MILESTONES: readonly MilestoneDef[] = [
     intensity: 'walkthrough',
   },
   {
+    id: 'take-unlocked',
+    title: 'Auto-complete',
+    body: '`take()` unsubscribes itself after N packets — cleanup with no manual `.unsubscribe()`.',
+    isTriggered: ({ state }) => isGateSatisfied(state, unlockGateFor('take')),
+    anchor: domAnchor('[data-coachmark="tool-take"]'),
+    intensity: 'notice',
+  },
+  {
+    id: 'world-expanded',
+    title: 'The map just grew',
+    body: 'New ground opened up to the south-east, and there is an iron seam on it. Iron sells well — but this source comes with slag mixed in.',
+    isTriggered: ({ state }) => state.appliedExpansions.includes(IRON_RIDGE_EXPANSION_ID),
+    anchor: newestSourceAnchor(),
+    intensity: 'notice',
+  },
+  {
     id: 'slag-reaches-subscriber',
     title: 'That one was worthless',
     body: 'Slag sells for less than nothing — it just cost you cash. `filter()` can drop it before it ever reaches the Subscriber.',
@@ -367,14 +391,6 @@ export const MILESTONES: readonly MilestoneDef[] = [
     body: "`filter()` drops anything that doesn't match, instead of letting it flow through.",
     isTriggered: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'filter'),
     anchor: domAnchor('[data-coachmark="tool-filter"]'),
-    intensity: 'notice',
-  },
-  {
-    id: 'take-unlocked',
-    title: 'Auto-complete',
-    body: '`take()` unsubscribes itself after N packets — cleanup with no manual `.unsubscribe()`.',
-    isTriggered: ({ state }) => isGateSatisfied(state, unlockGateFor('take')),
-    anchor: domAnchor('[data-coachmark="tool-take"]'),
     intensity: 'notice',
   },
 ];
