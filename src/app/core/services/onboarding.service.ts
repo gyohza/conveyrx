@@ -16,7 +16,6 @@ import { isInsideBase } from '@sim/core/base';
 import { isSourceConnectedToBase } from '@sim/core/routing';
 import type { GridPos } from '@sim/core/types';
 import { clearSeenIds, loadSeenIds, saveSeenIds } from './onboarding-save';
-import { BuildToolService } from './build-tool.service';
 import { SimEngineService } from './sim-engine.service';
 
 export interface LoggedMilestone extends MilestoneDef {
@@ -26,7 +25,6 @@ export interface LoggedMilestone extends MilestoneDef {
 @Injectable({ providedIn: 'root' })
 export class OnboardingService {
   private readonly engine = inject(SimEngineService);
-  private readonly tools = inject(BuildToolService);
   private readonly seenSignal = signal<Set<string>>(loadSeenIds());
   private readonly hasLeaked = signal(false);
   private readonly hasUnsubscribedOnce = signal(false);
@@ -34,7 +32,6 @@ export class OnboardingService {
 
   readonly context = computed<MilestoneContext>(() => ({
     state: this.engine.state(),
-    tool: this.tools.tool(),
     hasLeakedBefore: this.hasLeaked(),
     hasUnsubscribedOnce: this.hasUnsubscribedOnce(),
     hasSlagReachedSubscriber: this.hasSlagReachedSubscriber(),

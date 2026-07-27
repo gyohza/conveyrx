@@ -202,7 +202,6 @@ export class ToolbarComponent {
 
   protected onSelectButton(id: ToolId | null): void {
     if (id === null) this.tools.deselect();
-    else this.tools.select(id);
   }
 
   protected dragLabel(kind: SourceKind | MachineKind | 'erase'): string {

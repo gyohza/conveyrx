@@ -86,7 +86,6 @@ describe('ToolbarComponent', () => {
   });
 
   it('ignores a click on a build-tool button — placing it is drag-only', () => {
-    const tools = TestBed.inject(BuildToolService);
     const fixture = TestBed.createComponent(ToolbarComponent);
     fixture.detectChanges();
 
@@ -94,12 +93,10 @@ describe('ToolbarComponent', () => {
     ofButton.click();
     fixture.detectChanges();
 
-    expect(tools.tool()).toBeNull();
     expect(ofButton.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('ignores a click on the erase button — erase is drag-only like build tools', () => {
-    const tools = TestBed.inject(BuildToolService);
     const fixture = TestBed.createComponent(ToolbarComponent);
     fixture.detectChanges();
 
@@ -107,7 +104,6 @@ describe('ToolbarComponent', () => {
     eraseButton.click();
     fixture.detectChanges();
 
-    expect(tools.tool()).toBeNull();
     expect(eraseButton.getAttribute('aria-pressed')).toBe('false');
   });
 
@@ -187,9 +183,8 @@ describe('ToolbarComponent', () => {
     });
   });
 
-  it('shows a docs link for an operator, opening in a new tab without also selecting the tool', () => {
+  it('shows a docs link for an operator, opening in a new tab', () => {
     const engine = TestBed.inject(SimEngineService);
-    const tools = TestBed.inject(BuildToolService);
     engine.state().economy.cash = 1000;
     engine.state().economy.peakCash = 1000;
     engine.state().economy.materialSaleCounts.slag = FILTER_UNLOCK_SLAG_SALE_COUNT;
@@ -200,33 +195,28 @@ describe('ToolbarComponent', () => {
     const link = filterHost.querySelector('a') as HTMLAnchorElement;
     expect(link.href).toContain('rxjs.dev');
     expect(link.target).toBe('_blank');
-
-    link.click();
-    expect(tools.tool()).toBeNull();
   });
 
   describe('keyboard shortcuts', () => {
-    it('only cursor responds to hotkeys, case-insensitively — all tools are drag-only', () => {
+    it('leaves the selected cell untouched for every build-tool hotkey — all tools are drag-only', () => {
       const tools = TestBed.inject(BuildToolService);
       const engine = TestBed.inject(SimEngineService);
       engine.state().economy.cash = 1000; // enough to afford every tool, including source
       engine.state().economy.peakCash = 100;
+      engine.place({ type: 'conveyor', direction: 'east' }, { x: 2, y: 2 });
+      tools.selectCell({ x: 2, y: 2 });
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
 
       pressKey('o');
-      expect(tools.tool()).toBeNull();
       pressKey('f');
-      expect(tools.tool()).toBeNull();
       pressKey('m');
-      expect(tools.tool()).toBeNull();
       pressKey('e');
-      expect(tools.tool()).toBeNull();
+
+      expect(tools.selectedCell()).toEqual({ x: 2, y: 2 });
 
       pressKey('c');
-      expect(tools.tool()).toBeNull();
-      pressKey('Escape');
-      expect(tools.tool()).toBeNull();
+      expect(tools.selectedCell()).toBeNull();
     });
 
     it('erases the selected cell with Delete or Backspace, and clears the selection', () => {
@@ -311,8 +301,7 @@ describe('ToolbarComponent', () => {
       fixture.detectChanges();
     }
 
-    it('a press-and-drag past the threshold starts a drag with a ghost, without selecting the tool', () => {
-      const tools = TestBed.inject(BuildToolService);
+    it('a press-and-drag past the threshold starts a drag with a ghost', () => {
       const ui = TestBed.inject(UiStateService);
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
@@ -320,7 +309,6 @@ describe('ToolbarComponent', () => {
       startDrag(fixture, SOURCE_KINDS.of.label);
 
       expect(ui.toolbarDrag()?.kind).toBe('of');
-      expect(tools.tool()).toBeNull();
       const ghost = (fixture.nativeElement as HTMLElement).querySelector(
         '.pointer-events-none.fixed',
       );
@@ -341,9 +329,8 @@ describe('ToolbarComponent', () => {
       expect(ui.toolbarDrag()).toBeNull();
     });
 
-    it('dropping on the mine builds the source there, still with no tool armed', () => {
+    it('dropping on the mine builds the source there', () => {
       const engine = TestBed.inject(SimEngineService);
-      const tools = TestBed.inject(BuildToolService);
       registerViewport(STAGE1_MINES[0].position);
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
@@ -354,10 +341,9 @@ describe('ToolbarComponent', () => {
       const sources = Object.values(engine.state().sources);
       expect(sources).toHaveLength(1);
       expect(sources[0].kind).toBe('of');
-      expect(tools.tool()).toBeNull();
     });
 
-    it('dropping of opens its value picker on the freshly-placed cell', () => {
+    it('dropping of opens its arg picker on the freshly-placed cell', () => {
       const tools = TestBed.inject(BuildToolService);
       registerViewport(STAGE1_MINES[0].position);
       const fixture = TestBed.createComponent(ToolbarComponent);
@@ -440,9 +426,8 @@ describe('ToolbarComponent', () => {
       fixture.detectChanges();
     }
 
-    it('a press-and-drag past the threshold starts a drag with a ghost, without selecting the tool', () => {
+    it('a press-and-drag past the threshold starts a drag with a ghost', () => {
       makeOperatorsAffordable();
-      const tools = TestBed.inject(BuildToolService);
       const ui = TestBed.inject(UiStateService);
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
@@ -450,18 +435,16 @@ describe('ToolbarComponent', () => {
       startDrag(fixture, MACHINE_DEFS.map.label);
 
       expect(ui.toolbarDrag()?.kind).toBe('map');
-      expect(tools.tool()).toBeNull();
       const ghost = (fixture.nativeElement as HTMLElement).querySelector(
         '.pointer-events-none.fixed',
       );
       expect(ghost?.textContent).toContain(MACHINE_DEFS.map.label);
     });
 
-    it('dropping on an existing pipe segment builds the operator there, still with no tool armed', () => {
+    it('dropping on an existing pipe segment builds the operator there', () => {
       makeOperatorsAffordable();
       layPipe();
       const engine = TestBed.inject(SimEngineService);
-      const tools = TestBed.inject(BuildToolService);
       registerViewport(PIPE_POS);
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
@@ -472,7 +455,6 @@ describe('ToolbarComponent', () => {
       const machines = Object.values(engine.state().machines);
       expect(machines).toHaveLength(1);
       expect(machines[0].kind).toBe('map');
-      expect(tools.tool()).toBeNull();
     });
 
     it('dropping an operator selects the freshly-placed cell, opening its arg picker', () => {

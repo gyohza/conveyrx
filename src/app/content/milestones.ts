@@ -9,11 +9,9 @@ import type { GridPos, GridRect } from '@sim/core/types';
 import { translate } from '@sim/core/types';
 import { STAGE1_SINK_POS } from '@sim/content/stage1-layout';
 import { unlockGateFor } from '@sim/content/unlock-gates';
-import type { ToolId } from '../core/services/build-tool.service';
 
 export interface MilestoneContext {
   state: SimState;
-  tool: ToolId | null;
   hasLeakedBefore: boolean;
   hasUnsubscribedOnce: boolean;
   hasSlagReachedSubscriber: boolean;

@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { OnboardingService } from './onboarding.service';
-import { BuildToolService } from './build-tool.service';
 import { SimEngineService } from './sim-engine.service';
 import { STAGE1_GRID, STAGE1_MINES, STAGE1_SINK_POS } from '@sim/content/stage1-layout';
 import { loadSeenIds } from './onboarding-save';
@@ -33,12 +32,10 @@ function placeSubscriber(engine: SimEngineService): void {
  * lingers instead of auto-completing. Connectable afterward by calling `connectSourceToSink(engine,
  * STRAY_SUBSCRIBER_POS.x)`.
  */
-function placeDisconnectedSubscriber(engine: SimEngineService, tools: BuildToolService): void {
+function placeDisconnectedSubscriber(engine: SimEngineService): void {
   const onboarding = TestBed.inject(OnboardingService);
   engine.state().economy.cash = 90;
   onboarding.dismiss('welcome');
-  tools.select('of');
-  TestBed.flushEffects();
   engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
   engine.buySourceSlot(SOURCE_POS);
   engine.buySourceSlot(SOURCE_POS);
@@ -57,12 +54,9 @@ function placeDisconnectedSubscriber(engine: SimEngineService, tools: BuildToolS
 /** Runs every step of the scripted setup arc up to (not including) subscribing. */
 function runUpToSubscribing(): void {
   const onboarding = TestBed.inject(OnboardingService);
-  const tools = TestBed.inject(BuildToolService);
   const engine = TestBed.inject(SimEngineService);
   engine.state().economy.cash = 40;
   onboarding.dismiss('welcome');
-  tools.select('of');
-  TestBed.flushEffects();
   engine.place({ type: 'source', kind: 'of' }, SOURCE_POS);
   engine.buySourceSlot(SOURCE_POS);
   engine.buySourceSlot(SOURCE_POS);
@@ -328,7 +322,6 @@ describe('OnboardingService', () => {
     runUpToSubscribing();
     subscribeSource();
     const onboarding = TestBed.inject(OnboardingService);
-    const tools = TestBed.inject(BuildToolService);
     const engine = TestBed.inject(SimEngineService);
     onboarding.dismiss('flowing');
 
@@ -344,7 +337,6 @@ describe('OnboardingService', () => {
     engine.place({ type: 'machine', kind: 'map' }, { x: SOURCE_POS.x + 1, y: SOURCE_POS.y });
     TestBed.flushEffects();
 
-    expect(tools.tool()).toBeNull();
     expect(onboarding.active()?.id).not.toBe('map-unlocked');
     expect(loadSeenIds().has('map-unlocked')).toBe(true);
   });
@@ -469,9 +461,8 @@ describe('OnboardingService', () => {
 
   it('does not skip "wire it up" just because the player subscribed before actually connecting a pipe', () => {
     const onboarding = TestBed.inject(OnboardingService);
-    const tools = TestBed.inject(BuildToolService);
     const engine = TestBed.inject(SimEngineService);
-    placeDisconnectedSubscriber(engine, tools);
+    placeDisconnectedSubscriber(engine);
 
     expect(onboarding.active()?.id).toBe('connect-source-to-subscriber');
 
@@ -608,9 +599,8 @@ describe('OnboardingService', () => {
 
   it('allows interaction everywhere for a milestone that opts out of spotlighting', () => {
     const onboarding = TestBed.inject(OnboardingService);
-    const tools = TestBed.inject(BuildToolService);
     const engine = TestBed.inject(SimEngineService);
-    placeDisconnectedSubscriber(engine, tools);
+    placeDisconnectedSubscriber(engine);
     expect(onboarding.active()?.id).toBe('connect-source-to-subscriber');
 
     expect(onboarding.isMapInteractionAllowed({ x: 0, y: 0 })).toBe(true);

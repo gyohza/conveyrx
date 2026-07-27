@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CoachMarkComponent } from './coach-mark.component';
-import { BuildToolService } from '@app/core/services/build-tool.service';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { OnboardingService } from '@app/core/services/onboarding.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
@@ -95,13 +94,10 @@ describe('CoachMarkComponent', () => {
     /** Drives the game to the player's first-ever unsubscribe, where `unsubscribe-hallmark` fires. */
     function reachUnsubscribeHallmark(): void {
       const onboarding = TestBed.inject(OnboardingService);
-      const tools = TestBed.inject(BuildToolService);
       const engine = TestBed.inject(SimEngineService);
       const sourcePos = STAGE1_MINES[0].position;
       engine.state().economy.cash = 40;
       onboarding.dismiss('welcome');
-      tools.select('of');
-      TestBed.flushEffects();
       engine.place({ type: 'source', kind: 'of' }, sourcePos);
       engine.buySourceSlot(sourcePos);
       engine.buySourceSlot(sourcePos);
@@ -184,12 +180,9 @@ describe('CoachMarkComponent', () => {
 
   it('does not block the grid for "place-subscriber" — the player must click the grid to place it', () => {
     const onboarding = TestBed.inject(OnboardingService);
-    const tools = TestBed.inject(BuildToolService);
     const engine = TestBed.inject(SimEngineService);
     const sourcePos = STAGE1_MINES[0].position;
     onboarding.dismiss('welcome');
-    tools.select('of');
-    TestBed.flushEffects();
     engine.place({ type: 'source', kind: 'of' }, sourcePos);
     engine.buySourceSlot(sourcePos);
     engine.buySourceSlot(sourcePos);
@@ -233,14 +226,11 @@ describe('CoachMarkComponent', () => {
     /** Drives the game to 'filter-placed', a notice-intensity milestone anchored on the filter tool button. */
     function reachFilterPlaced(): void {
       const onboarding = TestBed.inject(OnboardingService);
-      const tools = TestBed.inject(BuildToolService);
       const engine = TestBed.inject(SimEngineService);
       const sourcePos = STAGE1_MINES[0].position;
       engine.state().economy.cash = 500;
       engine.state().economy.peakCash = 500;
       onboarding.dismiss('welcome');
-      tools.select('of');
-      TestBed.flushEffects();
       engine.place({ type: 'source', kind: 'of' }, sourcePos);
       engine.buySourceSlot(sourcePos);
       engine.buySourceSlot(sourcePos);
@@ -297,7 +287,6 @@ describe('CoachMarkComponent', () => {
 
   it('renders no darkened bands for a { spotlight: false } milestone, even though its anchor resolves', () => {
     const onboarding = TestBed.inject(OnboardingService);
-    const tools = TestBed.inject(BuildToolService);
     const engine = TestBed.inject(SimEngineService);
     const viewport = TestBed.inject(GameViewportService);
     viewport.register({
@@ -305,8 +294,6 @@ describe('CoachMarkComponent', () => {
     } as unknown as PixiGameApp);
     engine.state().economy.cash = 40;
     onboarding.dismiss('welcome');
-    tools.select('of');
-    TestBed.flushEffects();
     engine.place({ type: 'source', kind: 'of' }, STAGE1_MINES[0].position);
     engine.buySourceSlot(STAGE1_MINES[0].position);
     engine.buySourceSlot(STAGE1_MINES[0].position);

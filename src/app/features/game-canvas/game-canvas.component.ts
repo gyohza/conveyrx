@@ -54,7 +54,6 @@ export class GameCanvasComponent {
     afterNextRender(() => void this.mount());
     inject(DestroyRef).onDestroy(() => this.teardown());
     effect(() => {
-      this.tools.tool();
       this.engine.state();
       this.refreshPreview();
     });
@@ -105,9 +104,7 @@ export class GameCanvasComponent {
       onSourceClick: (sourceId) => {
         const position = this.engine.state().sources[sourceId]?.position;
         if (!position) return;
-        if (this.tools.tool() === null) {
-          this.tools.selectCell(position);
-        }
+        this.tools.selectCell(position);
       },
       onSubscriberClick: (pos) => {
         if (this.engine.state().base === null) {
@@ -184,21 +181,16 @@ export class GameCanvasComponent {
       }
       return;
     }
-    const tool = this.tools.tool();
-    if (tool === null) {
-      const selected = this.canEraseAt(pos) ? pos : null;
-      this.tools.selectCell(selected);
-      this.pixiApp?.setSelection(selected);
-      return;
-    }
+    const selected = this.canEraseAt(pos) ? pos : null;
+    this.tools.selectCell(selected);
+    this.pixiApp?.setSelection(selected);
   }
 
   private isClickable(pos: GridPos): boolean {
-    return this.tools.tool() === null ? this.canEraseAt(pos) : true;
+    return this.canEraseAt(pos);
   }
 
   private canStartPipeDrag(pos: GridPos): boolean {
-    if (this.tools.tool() !== null) return false;
     // The entry conveyor plugged into the Subscriber is where a plain click toggles the
     // subscription — it must never be claimed as a drag-start cell, or that click can never land.
     if (this.engine.isSubscriberRegion(pos)) return false;

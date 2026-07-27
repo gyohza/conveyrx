@@ -12,7 +12,6 @@ function contextWith(cash: number, peakCash: number): MilestoneContext {
   state.economy.peakCash = peakCash;
   return {
     state,
-    tool: null,
     hasLeakedBefore: false,
     hasUnsubscribedOnce: false,
     hasSlagReachedSubscriber: false,
@@ -42,7 +41,6 @@ describe('operator unlock milestones', () => {
     expect(
       filterUnlocked.isTriggered({
         state: unaffordedState,
-        tool: null,
         hasLeakedBefore: false,
         hasUnsubscribedOnce: false,
         hasSlagReachedSubscriber: false,
@@ -54,7 +52,6 @@ describe('operator unlock milestones', () => {
     expect(
       filterUnlocked.isTriggered({
         state: soldState,
-        tool: null,
         hasLeakedBefore: false,
         hasUnsubscribedOnce: false,
         hasSlagReachedSubscriber: false,
@@ -66,7 +63,6 @@ describe('operator unlock milestones', () => {
     expect(
       filterUnlocked.autoCompleteWhen?.({
         state,
-        tool: null,
         hasLeakedBefore: false,
         hasUnsubscribedOnce: false,
         hasSlagReachedSubscriber: false,
@@ -104,7 +100,6 @@ describe('lay-pipe', () => {
     const source = addSource(state, { x: STAGE1_SINK_POS.x - 3, y: STAGE1_SINK_POS.y });
     const ctx: MilestoneContext = {
       state,
-      tool: null,
       hasLeakedBefore: false,
       hasUnsubscribedOnce: false,
       hasSlagReachedSubscriber: false,
@@ -122,7 +117,6 @@ describe('lay-pipe', () => {
     const layPipe = findMilestone('lay-pipe');
     const ctx: MilestoneContext = {
       state: emptyState(),
-      tool: null,
       hasLeakedBefore: false,
       hasUnsubscribedOnce: false,
       hasSlagReachedSubscriber: false,
@@ -145,7 +139,6 @@ describe('map-unlocked pipe-path anchor', () => {
   function ctx(state: ReturnType<typeof emptyState>): MilestoneContext {
     return {
       state,
-      tool: null,
       hasLeakedBefore: false,
       hasUnsubscribedOnce: false,
       hasSlagReachedSubscriber: false,
