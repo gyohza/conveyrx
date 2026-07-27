@@ -1,0 +1,109 @@
+# ConveyRx glossary
+
+The authoritative terminology for this project. Every identifier, comment, coach-mark, README
+sentence, and commit message uses these words with exactly these meanings.
+
+Two vocabularies coexist here, and keeping them apart is the entire point of this file:
+
+- **RxJS terms** are borrowed, not invented. They mean precisely what [rxjs.dev](https://rxjs.dev)
+  says they mean, and the game is wrong if it uses them any other way. Teaching them correctly is
+  the reason the game exists.
+- **Game terms** are ours. They name things the physical world of the game has that RxJS does not
+  — terrain, cash, cargo — and they are deliberately _not_ RxJS words, so a player never has to
+  guess which vocabulary a word belongs to.
+
+The one rule that governs both: **a word means exactly one thing.** If a game concept and an RxJS
+concept want the same word, the RxJS concept wins and the game concept gets renamed.
+
+---
+
+## RxJS terms
+
+Used exactly as RxJS uses them.
+
+| Term                  | Means                                                                                | In game                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| **Observable**        | The stream itself — what a creation operator returns, and what you subscribe to.     | The tile you place onto a source. `ObservableEntity`, `state.observables`.           |
+| **Creation operator** | A function that _builds_ an Observable: `of()`, `from()`, and later `interval()`.    | The toolbar's "Creation" section. `CreationKind`, `CREATION_KINDS`.                  |
+| **Operator**          | A function that transforms a stream inside `.pipe()`: `map()`, `filter()`, `take()`. | The toolbar's "Operators" section. Confusingly still called `MachineEntity` in code. |
+| **Subscriber**        | The consumer at the end of a chain, holding `next` / `error` / `complete` handlers.  | The sell block. `Subscription`, `SubscriberColumn`.                                  |
+| **Subscription**      | The live connection created by `.subscribe()`, torn down by `.unsubscribe()`.        | The one shared `state.subscribed` switch, and the sub/unsub control.                 |
+| **Emission**          | One value delivered by an Observable.                                                | One **packet** leaving an Observable tile.                                           |
+| **Completion**        | An Observable signalling it will emit nothing further.                               | An Observable that has emitted its full count and gone idle.                         |
+| **Error**             | A terminal notification — nothing flows after it, and the subscription is torn down. | A sell method handed a material it cannot sell. See `subscriptionErrored`.           |
+
+### Things RxJS does _not_ have
+
+`interval`, `debounceTime`, and friends aside, RxJS has no notion of where a stream physically
+lives, what it costs, or what it is made of. Everything in the next table is ours.
+
+---
+
+## Game terms
+
+| Term          | Means                                                                                                                    | In code                                      |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| **Source**    | A **terrain tile** that yields material. An Observable must be built on one. Not a machine, not an entity — just ground. | `SourceSpec`, `SourceYield`, `state.sources` |
+| **Packet**    | One unit of material moving through the network. The single player-facing word for it — never "item", never "value".     | `Packet`, `state.packets`                    |
+| **Material**  | What a packet is made of: sand, iron, glass, slag, …                                                                     | `MaterialId`, `MATERIALS`                    |
+| **Yield**     | A source's weighted odds of producing each material.                                                                     | `SourceYield { material, weight }`           |
+| **Byproduct** | The unwanted material in a multi-yield source — slag. What makes `filter()` worth having.                                | `hasByproduct()`                             |
+| **Pipe**      | A conveyor tile. Named for `.pipe()`, which is what a chain of them represents.                                          | `ConveyorEntity`, `state.conveyors`          |
+| **Sink**      | Where packets are sold. Lives inside the Subscriber's base.                                                              | `SinkEntity`, `state.sinks`                  |
+| **Base**      | The walled, resizable region the Subscriber occupies.                                                                    | `state.base`, `GridRect`                     |
+| **Upkeep**    | Cash drained every tick while subscribed — the cost of a leaked subscription.                                            | `SUBSCRIPTION_UPKEEP_PER_TICK`               |
+| **Expansion** | A gated parcel of new grid, plus the sources on it, folded into the same save.                                           | `WorldExpansion`, `state.appliedExpansions`  |
+| **Milestone** | A single onboarding beat: a coach-mark, notice, or achievement.                                                          | `MilestoneDef`, `MILESTONES`                 |
+| **Gate**      | The condition that unlocks something — cash, production count, flag, or `any` of those.                                  | `GateCondition`, `isGateSatisfied`           |
+
+### Named sources
+
+Individual sources have flavour names. **"Mine" is one of those names, not the category** — a dune
+is not a mine, and calling the category "mine" was the confusion this glossary exists to end.
+
+| Name        | Yields              | Arrives with               |
+| ----------- | ------------------- | -------------------------- |
+| Sand Dune   | Sand                | The starting map           |
+| Iron Ridge  | Iron 80% / Slag 20% | The `iron-ridge` expansion |
+| Coal Seam   | Carbon              | Designed, not yet placed   |
+| Copper Mine | Copper              | Designed, not yet placed   |
+
+---
+
+## Collisions, and how they were resolved
+
+**"Source" meant two things.** RxJS docs occasionally call `of`/`from` "source operators", and the
+codebase had taken `source` for the placed `of()`/`from()` tile — while _also_ calling the terrain
+under it a "mine". So the tile and the ground it stood on had unrelated names, and neither matched
+what a player would say.
+
+Resolved in favour of the physical world, because that is the half the player looks at:
+
+| Concept                       | Was          | Now                |
+| ----------------------------- | ------------ | ------------------ |
+| The terrain tile              | `mine`       | **`source`**       |
+| The placed `of()`/`from()`    | `source`     | **`observable`**   |
+| The set of creation functions | `SourceKind` | **`CreationKind`** |
+
+`of()` is therefore described as "a creation operator that builds an Observable", never as "a
+source operator" — that phrasing is technically defensible in RxJS but unusable here, since
+"source" now names the ground.
+
+**"Operator" is still overloaded.** In RxJS, `of()` is a creation operator and `map()` is a
+pipeable operator; the game's toolbar splits them into "Creation" and "Operators" sections, which
+is accurate but not obviously so. The code calls the second group `MachineEntity`, which is a game
+word for an RxJS thing — a genuine inconsistency, left alone for now because renaming it would
+collide with "operator" being the player's word for _any_ placed tile.
+
+---
+
+## Writing rules
+
+- **Callables read as callables.** Anything that is a function or method shows its parens in the
+  UI: `map()`, `of()`, `sellCarbon()`. A tile's sub-label carries its _arguments only_ — never its
+  own name again.
+- **Never say "mine" for the category.** Say "source". "Mine" is only ever part of a proper name.
+- **Never say "item" or "value" for a packet.** Say "packet".
+- **Never say "source" for an Observable**, or vice versa. They are a tile and the ground under it.
+- **Prefer the RxJS word when teaching, the game word when directing.** "Your subscription errored"
+  teaches; "drag `of()` onto the marked source" directs.
