@@ -23,6 +23,16 @@ describe('unlockGateFor', () => {
     expect(isGateSatisfied(state, unlockGateFor('from'))).toBe(true);
   });
 
+  it('interval is gated behind from, so the endless stream arrives after the finite one', () => {
+    const state = emptyState();
+    state.economy.peakCash = 100000;
+    state.flags.everPlacedFilter = true;
+    expect(isGateSatisfied(state, unlockGateFor('interval'))).toBe(false);
+
+    state.flags.everPlacedFrom = true;
+    expect(isGateSatisfied(state, unlockGateFor('interval'))).toBe(true);
+  });
+
   it('map and take are gated on peakCash reaching their build cost', () => {
     const state = emptyState();
     state.economy.peakCash = buildCost({ type: 'machine', kind: 'map' });

@@ -11,6 +11,7 @@ import {
   redirectConveyor,
   removeBase,
   removeObservableSlot,
+  setObservablePeriod,
 } from '@sim/core/editing';
 import type {
   BuildRequest,
@@ -20,6 +21,7 @@ import type {
   PlaceResult,
   ReconfigureResult,
   RemoveObservableSlotResult,
+  SetObservablePeriodResult,
 } from '@sim/core/editing';
 import { findEntityAt } from '@sim/core/grid';
 import type { SimEvent } from '@sim/core/events';
@@ -109,6 +111,14 @@ export class SimEngineService {
     return this.mutate(
       (state) => removeObservableSlot(state, pos),
       (result): result is Extract<RemoveObservableSlotResult, { ok: true }> => result.ok,
+      () => this.layoutChanged.next(),
+    );
+  }
+
+  setObservablePeriod(pos: GridPos, periodTicks: number): SetObservablePeriodResult {
+    return this.mutate(
+      (state) => setObservablePeriod(state, pos, periodTicks),
+      (result): result is Extract<SetObservablePeriodResult, { ok: true }> => result.ok,
       () => this.layoutChanged.next(),
     );
   }

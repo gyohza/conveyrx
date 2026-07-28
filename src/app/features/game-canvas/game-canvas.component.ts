@@ -143,6 +143,7 @@ export class GameCanvasComponent {
     this.thumbnails.set('take', tileThumbnails.take);
     this.thumbnails.set('of', tileThumbnails.of);
     this.thumbnails.set('from', tileThumbnails.from);
+    this.thumbnails.set('interval', tileThumbnails.interval);
   }
 
   private applyTool(

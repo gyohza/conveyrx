@@ -7,10 +7,17 @@ import { OnboardingService } from '@app/core/services/onboarding.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { skipMilestonesBefore } from '@app/testing/onboarding';
 import { STAGE1_SOURCES } from '@sim/content/stage1-layout';
-import { ofSlotCost } from '@sim/content/economy';
+import { intervalPeriodCost, ofSlotCost } from '@sim/content/economy';
+import { CREATION_KINDS, periodMs } from '@sim/content/creation-kinds';
 import type { PixiGameApp } from '@render/pixi-app';
 
 const PURE_MINE_POS = STAGE1_SOURCES[0].position;
+const PERIODS = CREATION_KINDS.interval.availablePeriodTicks!;
+
+function placeInterval(engine: SimEngineService, pos = PURE_MINE_POS): void {
+  engine.state().economy.cash = 5000;
+  engine.place({ type: 'observable', kind: 'interval' }, pos);
+}
 
 function placeOfObservable(
   engine: SimEngineService,
@@ -203,6 +210,82 @@ describe('ObservableArgPickerComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[role="group"]')).not.toBeNull();
+  });
+
+  it('renders nothing for a from observable, which has no argument to set', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const tools = TestBed.inject(BuildToolService);
+    engine.state().economy.cash = 5000;
+    engine.place({ type: 'observable', kind: 'from' }, PURE_MINE_POS);
+    tools.selectCell(PURE_MINE_POS);
+    const fixture = TestBed.createComponent(ObservableArgPickerComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="group"]')).toBeNull();
+  });
+
+  it('offers one priced chip per available period on an interval, and no slot-buy button', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const tools = TestBed.inject(BuildToolService);
+    placeInterval(engine);
+    tools.selectCell(PURE_MINE_POS);
+    const fixture = TestBed.createComponent(ObservableArgPickerComponent);
+    fixture.detectChanges();
+
+    const chips: HTMLButtonElement[] = [
+      ...fixture.nativeElement.querySelectorAll('[role="group"] button'),
+    ];
+    expect(chips).toHaveLength(PERIODS.length);
+    for (const [i, ticks] of PERIODS.entries()) {
+      expect(chips[i].textContent).toContain(`${periodMs(ticks)}ms`);
+      expect(chips[i].textContent).toContain(`Ƶ${intervalPeriodCost(ticks)}`);
+      expect(chips[i].getAttribute('aria-pressed')).toBe('false');
+    }
+  });
+
+  it('charges the period and marks the chosen chip pressed', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const tools = TestBed.inject(BuildToolService);
+    placeInterval(engine);
+    tools.selectCell(PURE_MINE_POS);
+    const fixture = TestBed.createComponent(ObservableArgPickerComponent);
+    fixture.detectChanges();
+    const cashBefore = engine.state().economy.cash;
+
+    const chips: HTMLButtonElement[] = [
+      ...fixture.nativeElement.querySelectorAll('[role="group"] button'),
+    ];
+    chips[1].click();
+    fixture.detectChanges();
+
+    expect(engine.state().economy.cash).toBeCloseTo(
+      cashBefore - intervalPeriodCost(PERIODS[1]),
+      10,
+    );
+    expect(Object.values(engine.state().observables)[0].periodTicks).toBe(PERIODS[1]);
+    const pressed = [
+      ...fixture.nativeElement.querySelectorAll('[role="group"] button'),
+    ] as HTMLButtonElement[];
+    expect(pressed[1].getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('disables a faster period the player cannot afford the upgrade to', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const tools = TestBed.inject(BuildToolService);
+    placeInterval(engine);
+    engine.setObservablePeriod(PURE_MINE_POS, Math.max(...PERIODS));
+    engine.state().economy.cash = 0;
+    tools.selectCell(PURE_MINE_POS);
+    const fixture = TestBed.createComponent(ObservableArgPickerComponent);
+    fixture.detectChanges();
+
+    const chips: HTMLButtonElement[] = [
+      ...fixture.nativeElement.querySelectorAll('[role="group"] button'),
+    ];
+    const fastest = chips[PERIODS.indexOf(Math.min(...PERIODS))];
+    const slowest = chips[PERIODS.indexOf(Math.max(...PERIODS))];
+    expect(fastest.disabled).toBe(true);
+    expect(slowest.disabled).toBe(false); // already paid for; re-picking it costs nothing
   });
 
   it('positions itself just to the right of the observable cell, once the viewport is ready', () => {

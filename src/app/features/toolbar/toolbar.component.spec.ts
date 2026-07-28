@@ -181,6 +181,22 @@ describe('ToolbarComponent', () => {
 
       expect(findButton(fixture, 'filter').disabled).toBe(true);
     });
+
+    it('hides interval until a from observable has been placed, however rich the player is', () => {
+      const engine = TestBed.inject(SimEngineService);
+      engine.state().economy.cash = 100000;
+      engine.state().economy.peakCash = 100000;
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('interval');
+
+      engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
+      engine.tick();
+      fixture.detectChanges();
+
+      expect(findButton(fixture, CREATION_KINDS.interval.label).disabled).toBe(false);
+    });
   });
 
   it('shows a docs link for an operator, opening in a new tab', () => {

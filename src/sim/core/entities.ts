@@ -72,8 +72,12 @@ export type MachineEntity = MapMachineEntity | FilterMachineEntity | TakeMachine
  * No `direction` field: like machines, an observable's output side is derived from adjacent conveyor
  * topology (see routing.ts's machinePorts), not player-chosen.
  *
- * `slotCosts` and `yields` are each populated for exactly one `kind`: `slotCosts` (refund basis)
- * only for `of`, `yields` (draw odds) only for `from` — always empty for the other kind.
+ * `slotCosts`, `yields`, and `periodTicks` are each populated for a single `kind`: `slotCosts`
+ * (refund basis) only for `of`, `yields` (draw odds) for `from` and `interval`, `periodTicks` only
+ * for `interval` — empty or null for the rest.
+ *
+ * `sequence` records what has actually been emitted, so `interval` deliberately never appends to
+ * it: an endless stream would grow the save without bound.
  */
 export interface ObservableEntity {
   id: EntityId;
@@ -82,6 +86,8 @@ export interface ObservableEntity {
   sequence: MaterialId[];
   slotCosts: number[];
   yields: SourceYield[];
+  /** Null until the player picks one — an `interval` is placed unconfigured and emits nothing until then. */
+  periodTicks: number | null;
   cursor: number;
   ticksSinceLastSpawn: number;
   output: Port;

@@ -35,6 +35,48 @@ describe('declareAllObservables', () => {
     );
   });
 
+  it('declares an interval by its period in milliseconds, mapping each index to a drawn material', () => {
+    const state = emptyState();
+    addObservable(
+      state,
+      { x: 0, y: 0 },
+      { kind: 'interval', periodTicks: 20, yields: [{ material: 'sand', weight: 1 }] },
+    );
+
+    expect(declareAllObservables(state)).toBe(
+      "const sandMaterials = sourceService.get('0,0').getMaterials();\n" +
+        'const sand$ = interval(3000).pipe(\n' +
+        '    map(i => sandMaterials.get(i))\n' +
+        ');',
+    );
+  });
+
+  it('shows a placeholder comment in place of an interval with no period picked yet', () => {
+    const state = emptyState();
+    addObservable(
+      state,
+      { x: 0, y: 0 },
+      { kind: 'interval', yields: [{ material: 'sand', weight: 1 }] },
+    );
+
+    expect(declareAllObservables(state)).toContain('interval(/* choose a period */)');
+  });
+
+  it('keeps downstream operators after an interval’s own index-to-material map', () => {
+    const state = emptyState();
+    addObservable(
+      state,
+      { x: 0, y: 0 },
+      { kind: 'interval', periodTicks: 20, yields: [{ material: 'sand', weight: 1 }] },
+    );
+    addConveyor(state, { x: 1, y: 0 }, 'east');
+    addMachine(state, 'map', { x: 2, y: 0 });
+
+    const code = declareAllObservables(state);
+
+    expect(code).toContain('map(i => sandMaterials.get(i)),\n    map(sand => new Glass(sand))');
+  });
+
   it('adds a .pipe(map(...)) stage for a machine encountered along the way', () => {
     const state = emptyState();
     addObservable(state, { x: 0, y: 0 }, { sequence: ['sand', 'sand'] });

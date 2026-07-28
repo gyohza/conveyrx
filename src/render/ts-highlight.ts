@@ -8,6 +8,7 @@ export interface CodeToken {
 const KEYWORDS = new Set(['const', 'let', 'new']);
 const FUNCTIONS = new Set([
   'from',
+  'interval',
   'pipe',
   'subscribe',
   'unsubscribe',

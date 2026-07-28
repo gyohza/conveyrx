@@ -4,6 +4,7 @@ import { RECIPES } from '@sim/content/recipes';
 import type { MachineEntity, SourceYield, SinkEntity, ObservableEntity } from '@sim/core/entities';
 import { traceObservableChain } from '@sim/core/routing';
 import { observableCap } from '@sim/core/observable';
+import { periodMs } from '@sim/content/creation-kinds';
 import type { SimState } from '@sim/core/state';
 
 const LINE_WIDTH = 40;
@@ -54,11 +55,9 @@ function sinkConsumer(sink: SinkEntity): string {
   return sink.sinkType === 'cash' ? 'subscriber.sell(value)' : 'research(value)';
 }
 
-/** `from`'s `sequence` is empty until it starts emitting, so naming reads `yields` instead. */
+/** `from`/`interval` have no settled `sequence` to name themselves after, so naming reads `yields` instead. */
 function observableMaterials(observable: ObservableEntity): MaterialId[] {
-  return observable.kind === 'from'
-    ? observable.yields.map((y) => y.material)
-    : observable.sequence;
+  return observable.kind === 'of' ? observable.sequence : observable.yields.map((y) => y.material);
 }
 
 function observableVarBase(materials: MaterialId[]): string {
@@ -127,28 +126,49 @@ export function declareObservable(
   varName: string,
 ): string {
   const { machines } = traceObservableChain(state, observable);
-  const pipe = (emission: string): string =>
-    machines.length === 0
-      ? `const ${varName} = ${emission};`
-      : `const ${varName} = ${emission}.pipe(\n${machines.map((machine) => `    ${operatorFor(machine)}`).join(',\n')}\n);`;
-
   const materialsVar = `${varName.replace('$', '')}Materials`;
+  const operators = [...leadingOperators(observable, materialsVar), ...machines.map(operatorFor)];
+  const pipe = (emission: string): string =>
+    operators.length === 0
+      ? `const ${varName} = ${emission};`
+      : `const ${varName} = ${emission}.pipe(\n${operators.map((operator) => `    ${operator}`).join(',\n')}\n);`;
+
   const values = slotValues(materialsVar, observable.sequence.length);
-  const emission =
-    observable.kind === 'of' ? wrapCallArgs('of', values) : `from(${wrapArray(values)})`;
-  const declaration = pipe(emission);
-  const statement =
-    observable.sequence.length === 0
-      ? declaration
-      : `${materialsLookup(observable, materialsVar)}\n${declaration}`;
+  const declaration = pipe(emissionFor(observable, values));
+  const statement = needsMaterialsLookup(observable)
+    ? `${materialsLookup(observable, materialsVar)}\n${declaration}`
+    : declaration;
 
   const showsOdds =
-    observable.kind === 'from' &&
+    observable.kind !== 'of' &&
     observable.yields.length > 1 &&
     observable.cursor < observableCap(observable);
   return showsOdds
     ? `${statement} // + weighted draws: ${oddsSummary(observable.yields)}`
     : statement;
+}
+
+function emissionFor(observable: ObservableEntity, values: string[]): string {
+  if (observable.kind === 'of') return wrapCallArgs('of', values);
+  if (observable.kind === 'from') return `from(${wrapArray(values)})`;
+  const period = observable.periodTicks;
+  return `interval(${period === null ? '/* choose a period */' : periodMs(period)})`;
+}
+
+/**
+ * `interval` emits an ascending index rather than a value, so the source draw it stands for has to
+ * be spelled out as a `map` of its own before any operator the player actually placed — every other
+ * creation kind gets its materials straight out of the emission itself.
+ */
+function leadingOperators(observable: ObservableEntity, materialsVar: string): string[] {
+  if (observable.kind !== 'interval' || observable.periodTicks === null) return [];
+  return [`map(i => ${materialsVar}.get(i))`];
+}
+
+function needsMaterialsLookup(observable: ObservableEntity): boolean {
+  return observable.kind === 'interval'
+    ? observable.periodTicks !== null
+    : observable.sequence.length > 0;
 }
 
 export function subscribeStatement(

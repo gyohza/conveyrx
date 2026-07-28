@@ -77,6 +77,7 @@ describe('RxLogService', () => {
       sequence: [],
       slotCosts: [],
       yields: [{ material: 'iron', weight: 1 }],
+      periodTicks: null,
       cursor: 0,
       ticksSinceLastSpawn: 0,
       output: createPort(1),

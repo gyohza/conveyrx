@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
-import { SLOT_REFUND_RATE, ofSlotCost } from '@sim/content/economy';
+import { SLOT_REFUND_RATE, intervalPeriodCost, ofSlotCost } from '@sim/content/economy';
+import { CREATION_KINDS, periodMs } from '@sim/content/creation-kinds';
 import type { ObservableEntity } from '@sim/core/entities';
 import { findEntityAt } from '@sim/core/grid';
 import type { GridPos } from '@sim/core/types';
@@ -8,6 +9,7 @@ import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { OnboardingService } from '@app/core/services/onboarding.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { MaterialIconComponent } from '@app/shared/material-icon.component';
+import { CHIP_BASE } from './arg-picker-chip';
 
 interface PickerTarget {
   pos: GridPos;
@@ -29,10 +31,28 @@ interface PickerTarget {
       <div
         class="pointer-events-auto fixed z-50 flex max-w-80 flex-wrap items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/95 p-2 shadow-xl"
         role="group"
-        aria-label="of arguments"
+        [attr.aria-label]="CREATION_KINDS[t.observable.kind].label + ' arguments'"
         [style.top.px]="placement().top"
         [style.left.px]="placement().left"
       >
+        @if (t.observable.kind === 'interval') {
+          @for (ticks of CREATION_KINDS.interval.availablePeriodTicks; track ticks) {
+            <button
+              type="button"
+              [class]="CHIP_BASE"
+              [class.border-emerald-500]="t.observable.periodTicks === ticks"
+              [class.bg-emerald-950]="t.observable.periodTicks === ticks"
+              [class.text-emerald-300]="t.observable.periodTicks === ticks"
+              [class.border-slate-700]="t.observable.periodTicks !== ticks"
+              [class.text-slate-300]="t.observable.periodTicks !== ticks"
+              [attr.aria-pressed]="t.observable.periodTicks === ticks"
+              [disabled]="!canAffordPeriod(t.observable, ticks)"
+              (click)="pickPeriod(t.pos, ticks)"
+            >
+              {{ periodMs(ticks) }}ms (Ƶ{{ intervalPeriodCost(ticks) }})
+            </button>
+          }
+        }
         @for (material of t.observable.sequence; track $index) {
           <span class="relative">
             <app-material-icon [material]="material" [size]="28" />
@@ -57,14 +77,16 @@ interface PickerTarget {
             }
           </span>
         }
-        <button
-          type="button"
-          class="flex h-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-emerald-600 px-2.5 text-[11px] font-bold text-emerald-50 hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
-          [disabled]="!canAfford()"
-          (click)="buyNextSlot()"
-        >
-          +Ƶ{{ t.nextCost }}
-        </button>
+        @if (t.observable.kind === 'of') {
+          <button
+            type="button"
+            class="flex h-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-emerald-600 px-2.5 text-[11px] font-bold text-emerald-50 hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
+            [disabled]="!canAfford()"
+            (click)="buyNextSlot()"
+          >
+            +Ƶ{{ t.nextCost }}
+          </button>
+        }
       </div>
     }
   `,
@@ -77,6 +99,10 @@ export class ObservableArgPickerComponent {
   private readonly engine = inject(SimEngineService);
   private readonly viewport = inject(GameViewportService);
   private readonly onboarding = inject(OnboardingService);
+  protected readonly CREATION_KINDS = CREATION_KINDS;
+  protected readonly CHIP_BASE = CHIP_BASE;
+  protected readonly periodMs = periodMs;
+  protected readonly intervalPeriodCost = intervalPeriodCost;
 
   /** A blocking onboarding splash takes precedence over this popover — see `isBlockingSplashActive`. */
   protected readonly target = computed<PickerTarget | null>(() => {
@@ -86,7 +112,8 @@ export class ObservableArgPickerComponent {
     const entity = findEntityAt(this.engine.state(), pos);
     if (!entity || entity.kind !== 'observable') return null;
     const observable = this.engine.state().observables[entity.id];
-    if (observable.kind !== 'of') return null;
+    // `from` takes no arguments the player can set, so it gets no popover at all.
+    if (observable.kind === 'from') return null;
     return { pos, observable, nextCost: ofSlotCost(observable.sequence.length) };
   });
 
@@ -104,6 +131,17 @@ export class ObservableArgPickerComponent {
     const rect = t ? this.viewport.gridCellRect(t.pos) : null;
     return rect ? { top: rect.top, left: rect.right + 4 } : { top: 0, left: 0 };
   });
+
+  protected canAffordPeriod(observable: ObservableEntity, periodTicks: number): boolean {
+    const current = observable.periodTicks;
+    const delta =
+      intervalPeriodCost(periodTicks) - (current === null ? 0 : intervalPeriodCost(current));
+    return delta <= 0 || this.engine.state().economy.cash >= delta;
+  }
+
+  protected pickPeriod(pos: GridPos, periodTicks: number): void {
+    this.engine.setObservablePeriod(pos, periodTicks);
+  }
 
   protected refundFor(index: number): number {
     return ofSlotCost(index) * SLOT_REFUND_RATE;

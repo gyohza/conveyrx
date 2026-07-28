@@ -19,10 +19,10 @@ describe('warmGameTextures', () => {
     const textures = warmGameTextures(renderer);
 
     expect(Object.keys(textures.machine)).toEqual(['map', 'filter', 'take']);
-    expect(Object.keys(textures.observable)).toEqual(['of', 'from']);
+    expect(Object.keys(textures.observable)).toEqual(['of', 'from', 'interval']);
     // 1 packet + 3 machines + conveyor + curve + glow + curve glow + stub + curve stub + plug
-    // + plugged plug + 2 observable kinds + source + source byproduct + highlight + omni ghost
-    expect(bakeCount()).toBe(18);
+    // + plugged plug + 3 observable kinds + source + source byproduct + highlight + omni ghost
+    expect(bakeCount()).toBe(19);
     expect(textures.packet).toBeDefined();
   });
 

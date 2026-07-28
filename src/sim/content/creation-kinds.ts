@@ -1,15 +1,18 @@
-import { FROM_COST, OF_PLACEMENT_COST } from './economy';
+import { FROM_COST, INTERVAL_COST, OF_PLACEMENT_COST } from './economy';
+import { TICK_MS } from './timing';
 
-/** interval is intentionally absent: it never completes on its own, so it's introduced later, after the subscription/leak lesson from `from` is established. */
-export type CreationKind = 'of' | 'from';
+export type CreationKind = 'of' | 'from' | 'interval';
 
 export interface CreationKindDef {
   kind: CreationKind;
   label: string;
   cost: number;
-  /** `from`-only: its fixed total emission count, independent of the source (see `observableCap`). `of` has no fixed length — it only grows via purchased slots. */
+  /** `from`-only: its fixed total emission count, independent of the source (see `observableCap`). `of` has no fixed length — it only grows via purchased slots, and `interval` has no length at all. */
   sequenceLength?: number;
-  rateTicks: number;
+  /** Absent for `interval`, whose rate is its own player-chosen argument — see `observableRateTicks`. */
+  rateTicks?: number;
+  /** `interval`-only: the periods on offer in its arg picker, each priced by {@link intervalPeriodCost}. */
+  availablePeriodTicks?: number[];
   description: string;
   expandedDescription: string;
   docsUrl: string;
@@ -37,4 +40,19 @@ export const CREATION_KINDS: Record<CreationKind, CreationKindDef> = {
       "A creation operator: it builds an Observable out of an iterable. Draws each packet live from the source's odds, one at a time, until it's produced its full count, then completes. Nothing is extracted until you subscribe, and a forgotten subscription keeps draining upkeep even once it's done producing.",
     docsUrl: 'https://rxjs.dev/api/index/function/from',
   },
+  interval: {
+    kind: 'interval',
+    label: 'interval()',
+    cost: INTERVAL_COST,
+    availablePeriodTicks: [10, 20, 40],
+    description: 'emits forever on a timer',
+    expandedDescription:
+      'A creation operator: it emits on a fixed period and never completes on its own. There is no last packet to wait for and no automatic teardown — the only ways out are `take()` or unsubscribing yourself, so upkeep runs until you stop it. A shorter period costs more, because the stream is endless either way.',
+    docsUrl: 'https://rxjs.dev/api/index/function/interval',
+  },
 };
+
+/** The period as `interval()`'s own argument reads it — real milliseconds, not sim ticks. */
+export function periodMs(periodTicks: number): number {
+  return periodTicks * TICK_MS;
+}

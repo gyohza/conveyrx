@@ -42,7 +42,11 @@ function buildTextures(): GameTextures {
     conveyorCurveGlow: distinctTexture(),
     conveyorStub: distinctTexture(),
     conveyorCurveStub: distinctTexture(),
-    observable: { of: distinctTexture(), from: distinctTexture() },
+    observable: {
+      of: distinctTexture(),
+      from: distinctTexture(),
+      interval: distinctTexture(),
+    },
     conveyorPlug: distinctTexture(),
     conveyorPlugPlugged: distinctTexture(),
     source: distinctTexture(),

@@ -83,6 +83,17 @@ function observableAnchor(): SingleMilestoneAnchor {
   };
 }
 
+/** The interval still waiting on a period — never {@link observableAnchor}, which always resolves to the player's first (`of`) observable. */
+function unconfiguredIntervalAnchor(): SingleMilestoneAnchor {
+  return {
+    kind: 'grid',
+    pos: ({ state }) =>
+      Object.values(state.observables).find(
+        (observable) => observable.kind === 'interval' && observable.periodTicks === null,
+      )?.position ?? null,
+  };
+}
+
 /** The source an expansion just brought in — expansions append, so the newest is always the last. */
 function newestSourceAnchor(): SingleMilestoneAnchor {
   return {
@@ -407,6 +418,29 @@ export const MILESTONES: readonly MilestoneDef[] = [
     anchor: domAnchor('[data-coachmark="tool-filter"]'),
     intensity: 'notice',
   },
+  {
+    id: 'interval-unlocked',
+    title: 'A stream that never ends',
+    body: '`interval()` emits forever on a timer — no last packet, no automatic teardown. Drag it onto a source, pick a period, and upkeep runs until `take()` or you stop it.',
+    isTriggered: ({ state }) => isGateSatisfied(state, unlockGateFor('interval')),
+    anchor: domAnchor('[data-coachmark="tool-interval"]'),
+    autoCompleteWhen: ({ state }) =>
+      Object.values(state.observables).some((observable) => observable.kind === 'interval'),
+    intensity: 'notice',
+  },
+  {
+    id: 'interval-placed',
+    title: 'Give it a period',
+    body: 'Pick how often it fires. A shorter period pays out faster but costs more up front — the stream is endless either way.',
+    isTriggered: ({ state }) =>
+      Object.values(state.observables).some((observable) => observable.kind === 'interval'),
+    anchor: unconfiguredIntervalAnchor(),
+    autoCompleteWhen: ({ state }) =>
+      Object.values(state.observables).some(
+        (observable) => observable.kind === 'interval' && observable.periodTicks !== null,
+      ),
+    intensity: 'notice',
+  },
 ];
 
 /**
@@ -431,7 +465,13 @@ export const SETUP_HALLMARK_ID = SETUP_GROUP[SETUP_GROUP.length - 1];
 
 export const FILTER_INTRO_GROUP = ['filter-unlocked', 'filter-placed'] as const;
 
-export const MILESTONE_GROUPS: readonly (readonly string[])[] = [SETUP_GROUP, FILTER_INTRO_GROUP];
+export const INTERVAL_INTRO_GROUP = ['interval-unlocked', 'interval-placed'] as const;
+
+export const MILESTONE_GROUPS: readonly (readonly string[])[] = [
+  SETUP_GROUP,
+  FILTER_INTRO_GROUP,
+  INTERVAL_INTRO_GROUP,
+];
 
 export function groupContaining(id: string): readonly string[] | null {
   return MILESTONE_GROUPS.find((group) => group.includes(id)) ?? null;

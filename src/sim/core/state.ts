@@ -28,6 +28,7 @@ export interface Economy {
 export interface GateFlags {
   everPlacedFilter: boolean;
   everPlacedTake: boolean;
+  everPlacedFrom: boolean;
 }
 
 export interface GridSize {

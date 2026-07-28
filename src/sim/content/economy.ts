@@ -22,6 +22,19 @@ export const CASH_FLOOR = 20;
 
 export const CASH_FLOOR_REGROWTH_PER_TICK = SUBSCRIPTION_UPKEEP_PER_TICK * 2;
 
+export const INTERVAL_COST = 220;
+
+/**
+ * An `interval` never completes, so its period is the only thing separating a trickle from a
+ * torrent while upkeep stays flat per tick. Pricing it inversely to the period is what stops the
+ * shortest one from being strictly the best pick.
+ */
+export const INTERVAL_PERIOD_COST_SCALE = 4000;
+
+export function intervalPeriodCost(periodTicks: number): number {
+  return INTERVAL_PERIOD_COST_SCALE / periodTicks;
+}
+
 export const TAKE_BASE_COST = 170;
 export const TAKE_COST_PER_UNIT = 5;
 

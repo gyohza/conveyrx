@@ -122,7 +122,7 @@ export class ToolbarComponent {
 
   protected readonly creationButtons = computed<ToolButton[]>(() => {
     const state = this.engine.state();
-    return (['of', 'from'] as const)
+    return (['of', 'from', 'interval'] as const)
       .map((kind) => {
         const def = CREATION_KINDS[kind];
         return {

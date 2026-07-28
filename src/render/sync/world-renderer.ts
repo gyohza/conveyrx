@@ -162,6 +162,25 @@ function machineSubLabel(machine: MachineEntity): string {
   return `n = ${machine.config.count}`;
 }
 
+/**
+ * How many packets are still coming. An unconfigured `interval` reports 0 so it blinks the same
+ * "this one has nothing left to give" warning a drained observable does — it really will never
+ * emit until a period is picked.
+ */
+function remainingOf(observable: ObservableEntity): number {
+  if (observable.kind === 'interval') return observable.periodTicks === null ? 0 : Infinity;
+  return observableCap(observable) - observable.cursor;
+}
+
+function isCreationKind(kind: CreationKind | MachineKind): kind is CreationKind {
+  return kind in CREATION_KINDS;
+}
+
+function observableCounterText(observable: ObservableEntity): string {
+  if (observable.kind !== 'interval') return String(remainingOf(observable));
+  return observable.periodTicks === null ? '?' : '∞';
+}
+
 /** Rasterized past the world container's 2.4x max zoom (see TILE_TEXTURE_RESOLUTION in game-textures.ts) to stay crisp. */
 const LABEL_RESOLUTION = 3;
 
@@ -420,6 +439,10 @@ export class WorldRenderer {
         outSide ?? 'east',
       );
       sprite.tint = state.subscribed ? SUBSCRIBED_TINT : UNSUBSCRIBED_TINT;
+      if (observable.kind === 'interval' && observable.periodTicks === null) {
+        sprite.alpha = STRANDED_ALPHA;
+        this.addStrandedMark(observable.position);
+      }
       this.observableSprites.set(observable.id, sprite);
       this.addCaption(CREATION_KINDS[observable.kind].label, observable.position, 0xbfdbfe);
       this.addObservableCounter(observable);
@@ -486,8 +509,7 @@ export class WorldRenderer {
     for (const [observableId, sprite] of this.observableSprites) {
       sprite.tint = subscribed ? SUBSCRIBED_TINT : UNSUBSCRIBED_TINT;
       const observable = state.observables[observableId];
-      if (observable)
-        this.updateObservableCounter(observableId, observableCap(observable) - observable.cursor);
+      if (observable) this.updateObservableCounter(observable);
     }
     this.updateGlowPower(state);
     this.updateSubscriptionCtaLabel(subscribed);
@@ -517,8 +539,7 @@ export class WorldRenderer {
           this.spawn(event.packetId, event.material, event.position);
           const ref = findEntityAt(state, event.position);
           if (ref?.kind === 'observable') {
-            const observable = state.observables[ref.id];
-            this.updateObservableCounter(ref.id, observableCap(observable) - observable.cursor);
+            this.updateObservableCounter(state.observables[ref.id]);
           }
           break;
         }
@@ -759,7 +780,7 @@ export class WorldRenderer {
 
   private ghostTexture(tool: 'conveyor' | CreationKind | MachineKind): GameTextures['conveyor'] {
     if (tool === 'conveyor') return this.textures.conveyor;
-    if (tool === 'of' || tool === 'from') return this.textures.observable[tool];
+    if (isCreationKind(tool)) return this.textures.observable[tool];
     return this.textures.machine[tool];
   }
 
@@ -795,21 +816,20 @@ export class WorldRenderer {
     this.entityLayer.addChild(caption);
   }
 
-  /** Sits in the gap between the tile's own bracket/paren glyphs (see shapes.ts's `drawObservableTile`), not floating above the tile. */
+  /** Sits in the gap between the tile's own bracket/paren/clock glyphs (see shapes.ts's `drawObservableTile`), not floating above the tile. */
   private addObservableCounter(observable: ObservableEntity): void {
-    const remaining = observableCap(observable) - observable.cursor;
-    const label = makeLabel(String(remaining), 10, COUNTER_COLOR, true);
+    const label = makeLabel(observableCounterText(observable), 10, COUNTER_COLOR, true);
     const center = cellCenter(observable.position);
     label.position.set(center.x, center.y);
     this.entityLayer.addChild(label);
-    this.observableCounters.set(observable.id, { label, remaining });
+    this.observableCounters.set(observable.id, { label, remaining: remainingOf(observable) });
   }
 
-  private updateObservableCounter(observableId: EntityId, remaining: number): void {
-    const counter = this.observableCounters.get(observableId);
+  private updateObservableCounter(observable: ObservableEntity): void {
+    const counter = this.observableCounters.get(observable.id);
     if (!counter) return;
-    counter.remaining = remaining;
-    counter.label.text = String(remaining);
+    counter.remaining = remainingOf(observable);
+    counter.label.text = observableCounterText(observable);
   }
 
   /**

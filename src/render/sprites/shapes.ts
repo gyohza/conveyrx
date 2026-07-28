@@ -231,8 +231,9 @@ export function drawMachineTile(kind: MachineKind): Graphics {
 
 /**
  * `of` draws parens `( )` (explicit, hand-picked values — no iterable involved); `from` draws
- * square brackets `[ ]` ("accepts an array/iterable", what `from` actually does). Both glyphs
- * share the same central gap, where the live remaining-packet counter sits (see world-renderer.ts's
+ * square brackets `[ ]` ("accepts an array/iterable", what `from` actually does); `interval` draws
+ * a clock face, the one creation operator whose argument is time rather than values. All three
+ * leave the same central gap, where the live remaining-packet counter sits (see world-renderer.ts's
  * `addObservableCounter`).
  */
 export function drawObservableTile(kind: CreationKind): Graphics {
@@ -243,9 +244,19 @@ export function drawObservableTile(kind: CreationKind): Graphics {
   if (kind === 'of') {
     g.moveTo(-4.5, -8).quadraticCurveTo(-9.5, 0, -4.5, 8).stroke(stroke);
     g.moveTo(4.5, -8).quadraticCurveTo(9.5, 0, 4.5, 8).stroke(stroke);
-  } else {
+  } else if (kind === 'from') {
     g.moveTo(-4.5, -8).lineTo(-9.5, -8).lineTo(-9.5, 8).lineTo(-4.5, 8).stroke(stroke);
     g.moveTo(4.5, -8).lineTo(9.5, -8).lineTo(9.5, 8).lineTo(4.5, 8).stroke(stroke);
+  } else {
+    g.circle(0, 0, 11).stroke({ color: 0xffffff, width: 2 });
+    for (const [x, y] of [
+      [0, -11],
+      [11, 0],
+      [0, 11],
+      [-11, 0],
+    ]) {
+      g.circle(x, y, 1.2).fill({ color: 0xffffff });
+    }
   }
   return g;
 }

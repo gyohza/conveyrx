@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stepObservable } from './observable';
+import { observableCap, observableRateTicks, stepObservable } from './observable';
 import { addConveyor, addObservable, emptyState } from '../testing/state-builder';
 import { CREATION_KINDS } from '../content/creation-kinds';
 import { SUBSCRIPTION_UPKEEP_PER_TICK } from '../content/economy';
@@ -11,7 +11,7 @@ describe('stepObservable', () => {
     state.subscribed = false;
     const observable = addObservable(state, { x: 0, y: 0 });
 
-    for (let i = 0; i < CREATION_KINDS.from.rateTicks + 5; i++) stepObservable(state, observable);
+    for (let i = 0; i < CREATION_KINDS.from.rateTicks! + 5; i++) stepObservable(state, observable);
 
     expect(observable.output.queue).toEqual([]);
     expect(state.economy.cash).toBe(100);
@@ -31,7 +31,7 @@ describe('stepObservable', () => {
     const state = emptyState();
     const observable = addObservable(state, { x: 0, y: 0 }, { sequence: ['carbon'] });
 
-    for (let i = 0; i < CREATION_KINDS.from.rateTicks; i++) stepObservable(state, observable);
+    for (let i = 0; i < CREATION_KINDS.from.rateTicks!; i++) stepObservable(state, observable);
 
     const packetId = observable.output.queue[0];
     expect(state.packets[packetId]).toMatchObject({ material: 'carbon' });
@@ -48,7 +48,7 @@ describe('stepObservable', () => {
       },
     );
 
-    const totalTicks = CREATION_KINDS.from.rateTicks * (CREATION_KINDS.from.sequenceLength! + 3);
+    const totalTicks = CREATION_KINDS.from.rateTicks! * (CREATION_KINDS.from.sequenceLength! + 3);
     let spawnCount = 0;
     for (let i = 0; i < totalTicks; i++) {
       spawnCount += stepObservable(state, observable).filter(
@@ -94,7 +94,7 @@ describe('stepObservable', () => {
     const state = emptyState();
     const observable = addObservable(state, { x: 0, y: 0 });
 
-    for (let i = 0; i < CREATION_KINDS.from.rateTicks; i++) stepObservable(state, observable); // spawns; output full
+    for (let i = 0; i < CREATION_KINDS.from.rateTicks!; i++) stepObservable(state, observable); // spawns; output full
     const events = stepObservable(state, observable);
 
     expect(events.filter((e) => e.type === 'packetSpawned')).toEqual([]);
@@ -106,7 +106,7 @@ describe('stepObservable', () => {
     const observable = addObservable(state, { x: 0, y: 0 });
     const conveyor = addConveyor(state, { x: 1, y: 0 }, 'east');
 
-    for (let i = 0; i < CREATION_KINDS.from.rateTicks; i++) stepObservable(state, observable); // spawn onto own output
+    for (let i = 0; i < CREATION_KINDS.from.rateTicks!; i++) stepObservable(state, observable); // spawn onto own output
     const events = stepObservable(state, observable); // drain to conveyor
 
     const movedEvent = events.find((e) => e.type === 'packetMoved');
@@ -122,7 +122,7 @@ describe('stepObservable', () => {
     const state = emptyState();
     const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', sequence: [] });
 
-    for (let i = 0; i < CREATION_KINDS.of.rateTicks * 3; i++) stepObservable(state, observable);
+    for (let i = 0; i < CREATION_KINDS.of.rateTicks! * 3; i++) stepObservable(state, observable);
 
     expect(observable.output.queue).toEqual([]);
   });
@@ -135,7 +135,7 @@ describe('stepObservable', () => {
       { kind: 'of', sequence: ['iron', 'carbon'], outputCapacity: 2 },
     );
 
-    const totalTicks = CREATION_KINDS.of.rateTicks * 5;
+    const totalTicks = CREATION_KINDS.of.rateTicks! * 5;
     const spawned: string[] = [];
     for (let i = 0; i < totalTicks; i++) {
       const events = stepObservable(state, observable);
@@ -164,7 +164,7 @@ describe('stepObservable', () => {
     let call = 0;
     const fakeRandom = () => rolls[call++];
 
-    const totalTicks = CREATION_KINDS.from.rateTicks * CREATION_KINDS.from.sequenceLength!;
+    const totalTicks = CREATION_KINDS.from.rateTicks! * CREATION_KINDS.from.sequenceLength!;
     const spawned: string[] = [];
     for (let i = 0; i < totalTicks; i++) {
       const events = stepObservable(state, observable, fakeRandom);
@@ -186,7 +186,7 @@ describe('stepObservable', () => {
         { yields: source.yields, outputCapacity: CREATION_KINDS.from.sequenceLength },
       );
 
-      const totalTicks = CREATION_KINDS.from.rateTicks * (CREATION_KINDS.from.sequenceLength! + 3);
+      const totalTicks = CREATION_KINDS.from.rateTicks! * (CREATION_KINDS.from.sequenceLength! + 3);
       let spawnCount = 0;
       for (let i = 0; i < totalTicks; i++) {
         spawnCount += stepObservable(state, observable).filter(
@@ -196,5 +196,111 @@ describe('stepObservable', () => {
 
       expect(spawnCount).toBe(CREATION_KINDS.from.sequenceLength);
     }
+  });
+
+  it('an interval with no period picked yet emits nothing, however long it stays subscribed', () => {
+    const state = emptyState(20, 4, 1000);
+    const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'interval' });
+
+    for (let i = 0; i < 500; i++) stepObservable(state, observable);
+
+    expect(observable.output.queue).toEqual([]);
+    expect(observable.cursor).toBe(0);
+  });
+
+  it('an interval keeps emitting past every finite creation kind, because it never completes', () => {
+    const state = emptyState(20, 4, 1000);
+    const periodTicks = 10;
+    const observable = addObservable(
+      state,
+      { x: 0, y: 0 },
+      { kind: 'interval', periodTicks, outputCapacity: 50 },
+    );
+
+    const emissions = 12;
+    let spawnCount = 0;
+    for (let i = 0; i < periodTicks * emissions; i++) {
+      spawnCount += stepObservable(state, observable).filter(
+        (e) => e.type === 'packetSpawned',
+      ).length;
+    }
+
+    expect(spawnCount).toBe(emissions);
+    expect(spawnCount).toBeGreaterThan(CREATION_KINDS.from.sequenceLength!);
+  });
+
+  it('an interval spawns on its own chosen period, not the shared creation-kind rate', () => {
+    const state = emptyState(20, 4, 1000);
+    const slow = addObservable(
+      state,
+      { x: 0, y: 0 },
+      { kind: 'interval', periodTicks: 40, outputCapacity: 50 },
+    );
+    const fast = addObservable(
+      state,
+      { x: 2, y: 0 },
+      { kind: 'interval', periodTicks: 10, outputCapacity: 50 },
+    );
+
+    for (let i = 0; i < 40; i++) {
+      stepObservable(state, slow);
+      stepObservable(state, fast);
+    }
+
+    expect(slow.cursor).toBe(1);
+    expect(fast.cursor).toBe(4);
+  });
+
+  it('an interval draws each packet from the source odds without ever recording a sequence', () => {
+    const state = emptyState(20, 4, 1000);
+    const observable = addObservable(
+      state,
+      { x: 0, y: 0 },
+      {
+        kind: 'interval',
+        periodTicks: 10,
+        yields: [
+          { material: 'iron', weight: 4 },
+          { material: 'slag', weight: 1 },
+        ],
+        outputCapacity: 50,
+      },
+    );
+    const rolls = [0, 0.999, 0.2];
+    let call = 0;
+    const fakeRandom = () => rolls[call++];
+
+    const spawned: string[] = [];
+    for (let i = 0; i < 30; i++) {
+      for (const event of stepObservable(state, observable, fakeRandom)) {
+        if (event.type === 'packetSpawned') spawned.push(event.material);
+      }
+    }
+
+    expect(spawned).toEqual(['iron', 'slag', 'iron']);
+    // An endless stream must never accumulate its own history — that would grow the save forever.
+    expect(observable.sequence).toEqual([]);
+  });
+});
+
+describe('observableCap', () => {
+  it('is unbounded for interval, so the cursor can never reach it', () => {
+    expect(observableCap({ kind: 'interval', sequence: [] })).toBe(Infinity);
+  });
+});
+
+describe('observableRateTicks', () => {
+  it('reads the shared kind rate for of and from, and the instance period for interval', () => {
+    expect(observableRateTicks({ kind: 'of', periodTicks: null })).toBe(
+      CREATION_KINDS.of.rateTicks,
+    );
+    expect(observableRateTicks({ kind: 'from', periodTicks: null })).toBe(
+      CREATION_KINDS.from.rateTicks,
+    );
+    expect(observableRateTicks({ kind: 'interval', periodTicks: 40 })).toBe(40);
+  });
+
+  it('is null for an interval with no period picked yet, marking it a no-op', () => {
+    expect(observableRateTicks({ kind: 'interval', periodTicks: null })).toBeNull();
   });
 });

@@ -4,7 +4,13 @@ import { STAGE1_SINK_POS } from '@sim/content/stage1-layout';
 import { FILTER_UNLOCK_SLAG_SALE_COUNT } from '@sim/content/unlock-gates';
 import { addConveyor, addMachine, addObservable, emptyState } from '@sim/testing/state-builder';
 import type { MilestoneContext } from './milestones';
-import { FILTER_INTRO_GROUP, MILESTONES, groupContaining, isGroupHallmark } from './milestones';
+import {
+  FILTER_INTRO_GROUP,
+  INTERVAL_INTRO_GROUP,
+  MILESTONES,
+  groupContaining,
+  isGroupHallmark,
+} from './milestones';
 
 function contextWith(cash: number, peakCash: number): MilestoneContext {
   const state = emptyState();
@@ -76,6 +82,40 @@ describe('operator unlock milestones', () => {
     expect(FILTER_INTRO_GROUP).toEqual(['filter-unlocked', 'filter-placed']);
     expect(groupContaining('filter-unlocked')).toEqual(FILTER_INTRO_GROUP);
     expect(isGroupHallmark('filter-placed')).toBe(true);
+  });
+
+  it('interval-unlocked triggers off a placed from, not cash, and chains to interval-placed', () => {
+    const intervalUnlocked = findMilestone('interval-unlocked');
+
+    const richState = contextWith(1000000, 1000000);
+    expect(intervalUnlocked.isTriggered(richState)).toBe(false);
+
+    richState.state.flags.everPlacedFrom = true;
+    expect(intervalUnlocked.isTriggered(richState)).toBe(true);
+
+    const placed = contextWith(0, 0);
+    addObservable(placed.state, { x: 0, y: 0 }, { kind: 'interval' });
+    expect(intervalUnlocked.autoCompleteWhen?.(placed)).toBe(true);
+
+    expect(INTERVAL_INTRO_GROUP).toEqual(['interval-unlocked', 'interval-placed']);
+    expect(groupContaining('interval-unlocked')).toEqual(INTERVAL_INTRO_GROUP);
+    expect(isGroupHallmark('interval-placed')).toBe(true);
+  });
+
+  it('interval-placed anchors on the interval still missing a period, not the first observable', () => {
+    const intervalPlaced = findMilestone('interval-placed');
+    const context = contextWith(0, 0);
+    addObservable(context.state, { x: 0, y: 0 }, { kind: 'of', sequence: ['sand'] });
+    const interval = addObservable(context.state, { x: 4, y: 1 }, { kind: 'interval' });
+
+    expect(intervalPlaced.isTriggered(context)).toBe(true);
+    expect(intervalPlaced.autoCompleteWhen?.(context)).toBe(false);
+    const anchor = intervalPlaced.anchor;
+    if (anchor.kind !== 'grid') throw new Error('expected a grid anchor');
+    expect(anchor.pos(context)).toEqual({ x: 4, y: 1 });
+
+    interval.periodTicks = 20;
+    expect(intervalPlaced.autoCompleteWhen?.(context)).toBe(true);
   });
 
   it('slag-reaches-subscriber triggers only once a slag packet has actually been sold', () => {
@@ -241,6 +281,8 @@ describe('milestone intensity', () => {
       'filter-unlocked',
       'filter-placed',
       'take-unlocked',
+      'interval-unlocked',
+      'interval-placed',
     ];
     for (const id of noticeIds) {
       expect(findMilestone(id).intensity).toBe('notice');

@@ -2,6 +2,7 @@ import {
   CONVEYOR_COST,
   SLOT_REFUND_RATE,
   SUBSCRIBER_COST,
+  intervalPeriodCost,
   ofSlotCost,
   takeCost,
 } from '../content/economy';
@@ -12,7 +13,7 @@ import type { RecipeId } from '../content/recipes';
 import { CREATION_KINDS } from '../content/creation-kinds';
 import type { CreationKind } from '../content/creation-kinds';
 import { findBaseEntryConveyor, isBaseEntryPoint, isInBaseBuffer, isInsideBase } from './base';
-import type { MachineEntity, MachineKind } from './entities';
+import type { MachineEntity, MachineKind, ObservableEntity } from './entities';
 import { computeEvalOrder } from './eval-order';
 import type { SimEvent } from './events';
 import { findEntityAt, findSource, inBounds } from './grid';
@@ -65,6 +66,13 @@ export type BuyObservableSlotResult =
 export type RemoveObservableSlotResult =
   | { ok: true; refund: number }
   | { ok: false; reason: 'not-a-observable' | 'kind-mismatch' | 'nothing-to-remove' };
+
+export type SetObservablePeriodResult =
+  | { ok: true; costDelta: number }
+  | {
+      ok: false;
+      reason: 'not-a-observable' | 'kind-mismatch' | 'unavailable-period' | 'insufficient-cash';
+    };
 
 export type EraseResult =
   { ok: true; refund: number; events: SimEvent[] } | { ok: false; reason: 'empty' | 'protected' };
@@ -172,6 +180,37 @@ export function removeObservableSlot(state: SimState, pos: GridPos): RemoveObser
   const refund = paid * SLOT_REFUND_RATE;
   state.economy.cash += refund;
   return { ok: true, refund };
+}
+
+/** What a placed observable is worth back: its tile, plus whatever the chosen period cost on top. */
+export function observableCost(observable: ObservableEntity): number {
+  const period = observable.periodTicks;
+  return CREATION_KINDS[observable.kind].cost + (period === null ? 0 : intervalPeriodCost(period));
+}
+
+/** A negative `costDelta` (stepping back to a slower, cheaper period) is refunded by the same
+ * arithmetic that charges a positive one — see {@link reconfigureMachine}. */
+export function setObservablePeriod(
+  state: SimState,
+  pos: GridPos,
+  periodTicks: number,
+): SetObservablePeriodResult {
+  const target = findEntityAt(state, pos);
+  if (!target || target.kind !== 'observable') return { ok: false, reason: 'not-a-observable' };
+  const observable = state.observables[target.id];
+  if (observable.kind !== 'interval') return { ok: false, reason: 'kind-mismatch' };
+  if (!CREATION_KINDS.interval.availablePeriodTicks!.includes(periodTicks)) {
+    return { ok: false, reason: 'unavailable-period' };
+  }
+
+  const current = observable.periodTicks;
+  const costDelta =
+    intervalPeriodCost(periodTicks) - (current === null ? 0 : intervalPeriodCost(current));
+  if (state.economy.cash < costDelta) return { ok: false, reason: 'insufficient-cash' };
+
+  observable.periodTicks = periodTicks;
+  state.economy.cash -= costDelta;
+  return { ok: true, costDelta };
 }
 
 function conveyorConflictsWithMachinePorts(
@@ -289,11 +328,13 @@ export function place(state: SimState, request: BuildRequest, pos: GridPos): Pla
       kind: request.kind,
       sequence: [],
       slotCosts: [],
-      yields: request.kind === 'from' ? source.yields.map((y) => ({ ...y })) : [],
+      yields: request.kind === 'of' ? [] : source.yields.map((y) => ({ ...y })),
+      periodTicks: null,
       cursor: 0,
       ticksSinceLastSpawn: 0,
       output: createPort(1),
     };
+    if (request.kind === 'from') state.flags.everPlacedFrom = true;
   } else if (request.type === 'subscriber') {
     state.sinks[id] = { id, position: pos, sinkType: 'cash', input: createPort(4) };
     state.base = { min: { ...pos }, max: { ...pos } };
@@ -366,7 +407,7 @@ function deleteEntity(state: SimState, pos: GridPos): EraseResult {
     const observable = state.observables[target.id];
     observable.output.queue.forEach(despawn);
     delete state.observables[target.id];
-    refund = CREATION_KINDS[observable.kind].cost;
+    refund = observableCost(observable);
   } else {
     const machine = state.machines[target.id];
     [...machine.inputs, ...machine.outputs].forEach((port) => port.queue.forEach(despawn));

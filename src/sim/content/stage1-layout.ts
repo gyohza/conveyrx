@@ -69,7 +69,7 @@ export function createStage1State(): SimState {
       saleCount: 0,
       materialSaleCounts: {},
     },
-    flags: { everPlacedFilter: false, everPlacedTake: false },
+    flags: { everPlacedFilter: false, everPlacedTake: false, everPlacedFrom: false },
     appliedExpansions: [],
     evalOrder: [],
     base: null,

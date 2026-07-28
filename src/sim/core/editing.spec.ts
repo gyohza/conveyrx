@@ -10,6 +10,7 @@ import {
   redirectConveyor,
   removeBase,
   removeObservableSlot,
+  setObservablePeriod,
 } from './editing';
 import {
   CONVEYOR_COST,
@@ -17,7 +18,9 @@ import {
   FROM_COST,
   START_CASH,
   SUBSCRIBER_COST,
+  intervalPeriodCost,
 } from '../content/economy';
+import { CREATION_KINDS } from '../content/creation-kinds';
 import { RECIPES } from '../content/recipes';
 import { STAGE1_SOURCES, STAGE1_SINK_POS, createStage1State } from '../content/stage1-layout';
 import { addConveyor, addPacket, addObservable, emptyState } from '../testing/state-builder';
@@ -111,6 +114,19 @@ describe('grid editing', () => {
       erase(state, CENTER);
 
       expect(state.flags.everPlacedFilter).toBe(true);
+    });
+
+    it('sets the everPlacedFrom flag when a from is placed, but not for other creation kinds', () => {
+      const state = createStage1State();
+      state.economy.cash = 1000;
+      const source = STAGE1_SOURCES[0];
+
+      place(state, SOURCE_OF, source.position);
+      expect(state.flags.everPlacedFrom).toBe(false);
+
+      erase(state, source.position);
+      place(state, SOURCE, source.position);
+      expect(state.flags.everPlacedFrom).toBe(true);
     });
 
     it('rejects placement outside the grid', () => {
@@ -980,6 +996,113 @@ describe('buyObservableSlot / removeObservableSlot', () => {
       ok: false,
       reason: 'kind-mismatch',
     });
+  });
+});
+
+describe('setObservablePeriod', () => {
+  const SOURCE_INTERVAL = { type: 'observable', kind: 'interval' } as const;
+  const PERIODS = CREATION_KINDS.interval.availablePeriodTicks!;
+
+  function intervalState(): ReturnType<typeof emptyState> {
+    const state = emptyState(8, 4, 5000);
+    state.base = null;
+    state.subscriber = null;
+    state.subscribed = false;
+    state.sources = [{ position: { x: 1, y: 0 }, yields: [{ material: 'sand', weight: 1 }] }];
+    return state;
+  }
+
+  const POS = { x: 1, y: 0 };
+
+  it('places an interval unconfigured, drawing its odds from the source underneath', () => {
+    const state = intervalState();
+
+    place(state, SOURCE_INTERVAL, POS);
+
+    expect(Object.values(state.observables)[0]).toMatchObject({
+      kind: 'interval',
+      periodTicks: null,
+      sequence: [],
+      yields: [{ material: 'sand', weight: 1 }],
+    });
+  });
+
+  it('charges the full period price on the first pick', () => {
+    const state = intervalState();
+    place(state, SOURCE_INTERVAL, POS);
+    const cashBefore = state.economy.cash;
+
+    const result = setObservablePeriod(state, POS, PERIODS[0]);
+
+    expect(result).toEqual({ ok: true, costDelta: intervalPeriodCost(PERIODS[0]) });
+    expect(state.economy.cash).toBe(cashBefore - intervalPeriodCost(PERIODS[0]));
+    expect(Object.values(state.observables)[0].periodTicks).toBe(PERIODS[0]);
+  });
+
+  it('refunds the difference when the player drops back to a slower period', () => {
+    const fast = Math.min(...PERIODS);
+    const slow = Math.max(...PERIODS);
+    const state = intervalState();
+    place(state, SOURCE_INTERVAL, POS);
+    setObservablePeriod(state, POS, fast);
+    const cashBefore = state.economy.cash;
+
+    const result = setObservablePeriod(state, POS, slow);
+
+    const delta = intervalPeriodCost(slow) - intervalPeriodCost(fast);
+    expect(result).toEqual({ ok: true, costDelta: delta });
+    expect(state.economy.cash).toBeCloseTo(cashBefore - delta, 10);
+  });
+
+  it('refuses an upgrade it cannot afford, leaving the period untouched', () => {
+    const fast = Math.min(...PERIODS);
+    const slow = Math.max(...PERIODS);
+    const state = intervalState();
+    place(state, SOURCE_INTERVAL, POS);
+    setObservablePeriod(state, POS, slow);
+    state.economy.cash = 0;
+
+    expect(setObservablePeriod(state, POS, fast)).toEqual({
+      ok: false,
+      reason: 'insufficient-cash',
+    });
+    expect(Object.values(state.observables)[0].periodTicks).toBe(slow);
+  });
+
+  it('refuses a period that is not on offer, so no unpriced rate can be smuggled in', () => {
+    const state = intervalState();
+    place(state, SOURCE_INTERVAL, POS);
+
+    expect(setObservablePeriod(state, POS, 3)).toEqual({ ok: false, reason: 'unavailable-period' });
+    expect(Object.values(state.observables)[0].periodTicks).toBeNull();
+  });
+
+  it('refuses on a non-observable cell or a non-interval observable', () => {
+    const state = intervalState();
+    place(state, SOURCE_OF, POS);
+
+    expect(setObservablePeriod(state, { x: 7, y: 3 }, PERIODS[0])).toEqual({
+      ok: false,
+      reason: 'not-a-observable',
+    });
+    expect(setObservablePeriod(state, POS, PERIODS[0])).toEqual({
+      ok: false,
+      reason: 'kind-mismatch',
+    });
+  });
+
+  it('refunds the tile and whatever the chosen period cost when erased', () => {
+    const period = Math.min(...PERIODS);
+    const state = intervalState();
+    place(state, SOURCE_INTERVAL, POS);
+    setObservablePeriod(state, POS, period);
+    const cashBefore = state.economy.cash;
+
+    const result = erase(state, POS);
+
+    const expected = CREATION_KINDS.interval.cost + intervalPeriodCost(period);
+    expect(result).toMatchObject({ ok: true, refund: expected });
+    expect(state.economy.cash).toBe(cashBefore + expected);
   });
 });
 

@@ -31,7 +31,7 @@ export function emptyState(width = 8, height = 4, cash = 100): SimState {
     packets: {},
     sources: [],
     economy: { cash, research: 0, peakCash: cash, saleCount: 0, materialSaleCounts: {} },
-    flags: { everPlacedFilter: false, everPlacedTake: false },
+    flags: { everPlacedFilter: false, everPlacedTake: false, everPlacedFrom: false },
     appliedExpansions: [],
     evalOrder: [],
     base: { min: { x: 0, y: 0 }, max: { x: 0, y: 0 } },
@@ -59,6 +59,7 @@ export function addObservable(
     kind?: CreationKind;
     sequence?: MaterialId[];
     yields?: SourceYield[];
+    periodTicks?: number;
     outputCapacity?: number;
   },
 ): ObservableEntity {
@@ -66,7 +67,7 @@ export function addObservable(
   const sequence = opts?.sequence ?? [];
   const yields =
     opts?.yields ??
-    (kind === 'from' ? (sequence.length > 0 ? deriveYields(sequence) : DEFAULT_FROM_YIELDS) : []);
+    (kind === 'of' ? [] : sequence.length > 0 ? deriveYields(sequence) : DEFAULT_FROM_YIELDS);
   const observable: ObservableEntity = {
     id: state.nextEntityId++,
     position: pos,
@@ -74,6 +75,7 @@ export function addObservable(
     sequence,
     slotCosts: [],
     yields,
+    periodTicks: opts?.periodTicks ?? null,
     cursor: 0,
     ticksSinceLastSpawn: 0,
     output: createPort(opts?.outputCapacity ?? 1),

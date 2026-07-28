@@ -6,7 +6,7 @@ import { CREATION_KINDS } from './creation-kinds';
  * `filter` arrives to fix it — one bad sale could be a fluke, two is a pattern. */
 export const FILTER_UNLOCK_SLAG_SALE_COUNT = 2;
 
-export type UnlockableToolKind = 'of' | 'from' | 'map' | 'filter' | 'take';
+export type UnlockableToolKind = 'of' | 'from' | 'interval' | 'map' | 'filter' | 'take';
 
 /**
  * The single source of truth for what unlocks each build-tool button — consumed by both the
@@ -19,6 +19,10 @@ export function unlockGateFor(toolKind: UnlockableToolKind): GateCondition {
       return { kind: 'cash', threshold: CREATION_KINDS.of.cost };
     case 'from':
       return { kind: 'flag', flag: 'everPlacedFilter' };
+    // Last of the creation operators on purpose: "never completes" only means something once the
+    // player has watched `of` and `from` both run dry.
+    case 'interval':
+      return { kind: 'flag', flag: 'everPlacedFrom' };
     case 'map':
       return { kind: 'cash', threshold: buildCost({ type: 'machine', kind: 'map' }) };
     case 'take':

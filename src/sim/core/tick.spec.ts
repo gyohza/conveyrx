@@ -41,7 +41,7 @@ describe('tick / stepN — full player-built pipeline', () => {
     const state = createStage1State(); // starts unsubscribed
     const cashBefore = state.economy.cash;
 
-    stepN(state, CREATION_KINDS.from.rateTicks * 2, { collectEvents: false });
+    stepN(state, CREATION_KINDS.from.rateTicks! * 2, { collectEvents: false });
 
     expect(state.economy.cash).toBe(cashBefore);
     expect(Object.keys(state.packets)).toHaveLength(0);
@@ -52,7 +52,7 @@ describe('tick / stepN — full player-built pipeline', () => {
     const cashBefore = state.economy.cash;
 
     // The from observable's full emission count plus enough ticks for the last one to transit.
-    stepN(state, CREATION_KINDS.from.rateTicks * CREATION_KINDS.from.sequenceLength! + 40, {
+    stepN(state, CREATION_KINDS.from.rateTicks! * CREATION_KINDS.from.sequenceLength! + 40, {
       collectEvents: false,
     });
     // Each sale is worth the glass price; the tiny upkeep drain is far smaller than the
@@ -65,7 +65,7 @@ describe('tick / stepN — full player-built pipeline', () => {
   it('emits a packetSpawned event exactly when the observable produces its first packet', () => {
     const state = buildWorkingLine();
 
-    const { events } = stepN(state, CREATION_KINDS.from.rateTicks);
+    const { events } = stepN(state, CREATION_KINDS.from.rateTicks!);
 
     expect(events.filter((e) => e.type === 'packetSpawned')).toHaveLength(1);
   });
@@ -82,7 +82,7 @@ describe('tick / stepN — full player-built pipeline', () => {
 
     // Past the second spawn (which jams in the observable's own output, since the dead-end
     // conveyor is already occupied by the first), well before a third would be attempted.
-    const ticks = CREATION_KINDS.from.rateTicks * 2 + 5;
+    const ticks = CREATION_KINDS.from.rateTicks! * 2 + 5;
     stepN(state, ticks, { collectEvents: false });
 
     // One packet stuck on the belt, one waiting in the observable output — no more spawns fit.
