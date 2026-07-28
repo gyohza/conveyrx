@@ -3,8 +3,8 @@ import { takeCost } from '@sim/content/economy';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
 import { MATERIALS } from '@sim/content/materials';
 import type { MaterialId } from '@sim/content/materials';
-import { RECIPES } from '@sim/content/recipes';
-import type { RecipeId } from '@sim/content/recipes';
+import { JOIN_RECIPES, RECIPES } from '@sim/content/recipes';
+import type { JoinRecipeId, RecipeId } from '@sim/content/recipes';
 import { machineCost } from '@sim/core/editing';
 import type { MachineEntity } from '@sim/core/entities';
 import { findEntityAt } from '@sim/core/grid';
@@ -81,6 +81,31 @@ interface PickerTarget {
             </button>
           }
         }
+        @if (t.machine.kind === 'zip') {
+          @for (id of MACHINE_DEFS.zip.availableJoinRecipes; track id) {
+            <button
+              type="button"
+              [class]="CHIP_BASE"
+              [class.border-emerald-500]="isSelectedJoin(t.machine, id)"
+              [class.bg-emerald-950]="isSelectedJoin(t.machine, id)"
+              [class.text-emerald-300]="isSelectedJoin(t.machine, id)"
+              [class.border-slate-700]="!isSelectedJoin(t.machine, id)"
+              [class.text-slate-300]="!isSelectedJoin(t.machine, id)"
+              [attr.aria-pressed]="isSelectedJoin(t.machine, id)"
+              [disabled]="!canAfford(joinCostDelta(t.machine, id))"
+              (click)="pickJoinRecipe(t.pos, id)"
+            >
+              <span class="inline-flex items-center gap-1 align-middle">
+                <app-material-icon [material]="JOIN_RECIPES[id].from[0]" [size]="16" />
+                +
+                <app-material-icon [material]="JOIN_RECIPES[id].from[1]" [size]="16" />
+                →
+                <app-material-icon [material]="JOIN_RECIPES[id].to" [size]="16" />
+              </span>
+              (Ƶ{{ JOIN_RECIPES[id].cost }})
+            </button>
+          }
+        }
         @if (t.machine.kind === 'take') {
           @for (n of MACHINE_DEFS.take.availableCounts; track n) {
             <button
@@ -114,6 +139,7 @@ export class MachineArgPickerComponent {
   protected readonly MACHINE_DEFS = MACHINE_DEFS;
   protected readonly MATERIALS = MATERIALS;
   protected readonly RECIPES = RECIPES;
+  protected readonly JOIN_RECIPES = JOIN_RECIPES;
   protected readonly takeCost = takeCost;
   protected readonly CHIP_BASE = CHIP_BASE;
 
@@ -140,6 +166,18 @@ export class MachineArgPickerComponent {
 
   protected isAllowed(machine: MachineEntity, material: MaterialId): boolean {
     return machine.kind === 'filter' && (machine.config?.allow.includes(material) ?? false);
+  }
+
+  protected isSelectedJoin(machine: MachineEntity, id: JoinRecipeId): boolean {
+    return machine.kind === 'zip' && machine.config?.recipeId === id;
+  }
+
+  protected joinCostDelta(machine: MachineEntity, id: JoinRecipeId): number {
+    return JOIN_RECIPES[id].cost - machineCost(machine);
+  }
+
+  protected pickJoinRecipe(pos: GridPos, recipeId: JoinRecipeId): void {
+    this.engine.reconfigureMachine(pos, { kind: 'zip', recipeId });
   }
 
   protected isSelectedCount(machine: MachineEntity, count: number): boolean {
