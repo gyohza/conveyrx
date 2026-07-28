@@ -219,6 +219,7 @@ export class GameCanvasComponent {
     await this.pixiApp.playDissolveOut();
     this.engine.resetGame();
     this.onboarding.reset();
+    this.pixiApp.resetView();
     await this.pixiApp.playDissolveIn();
   }
 

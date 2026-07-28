@@ -1,6 +1,8 @@
+import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { GameViewportService } from './game-viewport.service';
+import { MAX_ZOOM, MIN_ZOOM } from '@render/camera';
 import type { PixiGameApp } from '@render/pixi-app';
 
 describe('GameViewportService', () => {
@@ -78,5 +80,87 @@ describe('GameViewportService', () => {
     const viewport = TestBed.inject(GameViewportService);
 
     expect(viewport.cellAtClientPoint(120, 80)).toBeNull();
+  });
+
+  describe('camera', () => {
+    const fakeApp = () =>
+      ({
+        gridCellRect: vi.fn().mockReturnValue(new DOMRect()),
+        zoomIn: vi.fn(),
+        zoomOut: vi.fn(),
+        resetView: vi.fn(),
+      }) as unknown as PixiGameApp;
+
+    it('starts fitted to the whole grid', () => {
+      const viewport = TestBed.inject(GameViewportService);
+
+      expect(viewport.zoom()).toBe(1);
+      expect(viewport.isFitted()).toBe(true);
+    });
+
+    it('tracks what the app reports after a camera move', () => {
+      const app = fakeApp();
+      const viewport = TestBed.inject(GameViewportService);
+      viewport.register(app);
+
+      app.onCameraChange?.({ zoom: 2, panX: 10, panY: 0 });
+
+      expect(viewport.zoom()).toBe(2);
+      expect(viewport.isFitted()).toBe(false);
+    });
+
+    it('delegates the zoom controls to the app', () => {
+      const app = fakeApp();
+      const viewport = TestBed.inject(GameViewportService);
+      viewport.register(app);
+
+      viewport.zoomIn();
+      viewport.zoomOut();
+      viewport.resetView();
+
+      expect(app.zoomIn).toHaveBeenCalledOnce();
+      expect(app.zoomOut).toHaveBeenCalledOnce();
+      expect(app.resetView).toHaveBeenCalledOnce();
+    });
+
+    it('reports the zoom stops so the controls can disable themselves', () => {
+      const app = fakeApp();
+      const viewport = TestBed.inject(GameViewportService);
+      viewport.register(app);
+
+      app.onCameraChange?.({ zoom: MAX_ZOOM, panX: 0, panY: 0 });
+      expect(viewport.canZoomIn()).toBe(false);
+      expect(viewport.canZoomOut()).toBe(true);
+
+      app.onCameraChange?.({ zoom: MIN_ZOOM, panX: 0, panY: 0 });
+      expect(viewport.canZoomIn()).toBe(true);
+      expect(viewport.canZoomOut()).toBe(false);
+    });
+
+    it('goes back to fitted once the app is gone', () => {
+      const app = fakeApp();
+      const viewport = TestBed.inject(GameViewportService);
+      viewport.register(app);
+      app.onCameraChange?.({ zoom: 3, panX: 0, panY: 0 });
+
+      viewport.clear();
+
+      expect(viewport.isFitted()).toBe(true);
+    });
+
+    it('re-runs a grid-anchored placement when the camera moves, so overlays follow the map', () => {
+      const app = fakeApp();
+      const viewport = TestBed.inject(GameViewportService);
+      viewport.register(app);
+      const placement = TestBed.runInInjectionContext(() =>
+        computed(() => viewport.gridCellRect({ x: 1, y: 1 })),
+      );
+      placement();
+
+      app.onCameraChange?.({ zoom: 2, panX: 0, panY: 0 });
+      placement();
+
+      expect(app.gridCellRect).toHaveBeenCalledTimes(2);
+    });
   });
 });

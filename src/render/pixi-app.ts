@@ -19,6 +19,16 @@ import {
   hitWallAt,
   targetCellFromPoint,
 } from './pixi-app-geometry';
+import {
+  FIT_CAMERA,
+  ZOOM_STEP,
+  cameraOrigin,
+  clampCamera,
+  panCamera,
+  zoomCameraAt,
+  zoomCameraBy,
+} from './camera';
+import type { Camera, Size } from './camera';
 
 export interface InteractionHandlers {
   onHover(pos: GridPos | null): void;
@@ -72,6 +82,18 @@ export interface InteractionHandlers {
 
 const WALL_HIT_TOLERANCE = 8;
 
+/** Turns a wheel notch into a zoom factor; line-mode deltas are normalised to pixels first. */
+function wheelZoomFactor(event: WheelEvent): number {
+  const pixels = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+  return Math.exp(-pixels * 0.0015);
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  const element = target as HTMLElement | null;
+  if (!element?.tagName) return false;
+  return ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName) || element.isContentEditable;
+}
+
 export class PixiGameApp {
   private handlers?: InteractionHandlers;
   private gridSize = { width: 0, height: 0 };
@@ -85,6 +107,16 @@ export class PixiGameApp {
   private resizingEdge: Direction | null = null;
   private readonly backdrop = new Graphics();
   private resizeObserver: ResizeObserver | null = null;
+  private camera: Camera = FIT_CAMERA;
+  /** Grid size in screen pixels at `baseScale` alone — the reference the camera zooms relative to. */
+  private fittedSize: Size = { width: 0, height: 0 };
+  private spaceHeld = false;
+  private pointerOverCanvas = false;
+  private panFrom: { x: number; y: number } | null = null;
+  private readonly windowListeners: (() => void)[] = [];
+
+  /** Notified after every camera move, so grid-anchored DOM overlays can re-place themselves. */
+  onCameraChange?: (camera: Camera) => void;
 
   private constructor(
     private readonly app: Application,
@@ -110,6 +142,7 @@ export class PixiGameApp {
     app.stage.addChild(game.backdrop, world);
     game.rebuildStatic(initialState);
     game.bindPointerEvents();
+    game.bindCameraEvents();
     app.ticker.add((ticker) => renderer.update(ticker.deltaMS));
     app.renderer.on('resize', () => game.layout());
     game.resizeObserver = new ResizeObserver(() => {
@@ -222,6 +255,7 @@ export class PixiGameApp {
 
   destroy(): void {
     this.resizeObserver?.disconnect();
+    this.windowListeners.forEach((remove) => remove());
     this.app.destroy(true, { children: true });
   }
 
@@ -237,9 +271,35 @@ export class PixiGameApp {
       Math.max(0.4, Math.min((width - 24) / gridW, (height - 24) / gridH)),
     );
     this.baseScale = scale;
-    this.world.scale.set(scale);
-    this.world.position.set((width - gridW * scale) / 2, (height - gridH * scale) / 2);
+    this.fittedSize = { width: gridW * scale, height: gridH * scale };
+    this.applyCamera(this.camera);
     this.app.stage.hitArea = this.app.screen;
+  }
+
+  /** Clamps against the current viewport, moves the world to match, and announces the result. */
+  private applyCamera(camera: Camera): void {
+    this.camera = clampCamera(camera, this.fittedSize, this.app.screen);
+    this.world.scale.set(this.worldScale);
+    const origin = cameraOrigin(this.camera, this.fittedSize, this.app.screen);
+    this.world.position.set(origin.x, origin.y);
+    this.onCameraChange?.(this.camera);
+  }
+
+  private get worldScale(): number {
+    return this.baseScale * this.camera.zoom;
+  }
+
+  zoomIn(): void {
+    this.applyCamera(zoomCameraBy(this.camera, ZOOM_STEP, this.fittedSize, this.app.screen));
+  }
+
+  zoomOut(): void {
+    this.applyCamera(zoomCameraBy(this.camera, 1 / ZOOM_STEP, this.fittedSize, this.app.screen));
+  }
+
+  /** Back to the whole grid, centred — the view a player starts every session on. */
+  resetView(): void {
+    this.applyCamera(FIT_CAMERA);
   }
 
   /**
@@ -254,7 +314,7 @@ export class PixiGameApp {
   ): Promise<void> {
     return new Promise((resolve) => {
       const alphaFrom = this.world.alpha;
-      const scaleMultiplierFrom = this.baseScale > 0 ? this.world.scale.x / this.baseScale : 1;
+      const scaleMultiplierFrom = this.worldScale > 0 ? this.world.scale.x / this.worldScale : 1;
       let elapsed = 0;
       const tick = (ticker: { deltaMS: number }) => {
         elapsed += ticker.deltaMS;
@@ -263,7 +323,7 @@ export class PixiGameApp {
         this.world.alpha = alphaFrom + (alphaTo - alphaFrom) * eased;
         const scaleMultiplier =
           scaleMultiplierFrom + (scaleMultiplierTo - scaleMultiplierFrom) * eased;
-        this.world.scale.set(this.baseScale * scaleMultiplier);
+        this.world.scale.set(this.worldScale * scaleMultiplier);
         if (t >= 1) {
           this.app.ticker.remove(tick);
           resolve();
@@ -281,7 +341,7 @@ export class PixiGameApp {
   /** Reverses {@link playDissolveOut}, bringing the freshly-reset world back into view. */
   async playDissolveIn(): Promise<void> {
     this.world.alpha = 0;
-    this.world.scale.set(this.baseScale * 0.85);
+    this.world.scale.set(this.worldScale * 0.85);
     await this.animateWorld(1, 1, 350);
   }
 
@@ -331,11 +391,81 @@ export class PixiGameApp {
     }
   }
 
+  /**
+   * Wheel zooms about the cursor, and holding space turns any drag into a pan — the two gestures a
+   * player already expects from every canvas tool, and the only way to reach a grid that has grown
+   * past what the viewport can usefully show at once.
+   */
+  private bindCameraEvents(): void {
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const rect = this.app.canvas.getBoundingClientRect();
+      const anchor = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+      this.applyCamera(
+        zoomCameraAt(this.camera, wheelZoomFactor(event), anchor, this.fittedSize, this.app.screen),
+      );
+    };
+    this.app.canvas.addEventListener('wheel', onWheel, { passive: false });
+    this.windowListeners.push(() => this.app.canvas.removeEventListener('wheel', onWheel));
+
+    const onPointerEnter = () => (this.pointerOverCanvas = true);
+    const onPointerLeave = () => {
+      this.pointerOverCanvas = false;
+    };
+    this.app.canvas.addEventListener('pointerenter', onPointerEnter);
+    this.app.canvas.addEventListener('pointerleave', onPointerLeave);
+    this.windowListeners.push(
+      () => this.app.canvas.removeEventListener('pointerenter', onPointerEnter),
+      () => this.app.canvas.removeEventListener('pointerleave', onPointerLeave),
+    );
+
+    // Space only belongs to the camera while the pointer is actually over the map. Clicking a
+    // toolbar button leaves it focused, and a focused button owns Space as its activation key —
+    // without the pointer test, panning would silently stop working after every tool click.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== 'Space' || event.repeat) return;
+      if (!this.pointerOverCanvas || isTypingTarget(event.target)) return;
+      event.preventDefault();
+      this.spaceHeld = true;
+      this.updateCursor(this.lastHoveredCell, null);
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.code !== 'Space') return;
+      this.spaceHeld = false;
+      this.panFrom = null;
+      this.updateCursor(this.lastHoveredCell, null);
+    };
+    // A drag that leaves the window (or an alt-tab away) never delivers its keyup, which would
+    // otherwise strand the canvas in pan mode until space is pressed and released again.
+    const onBlur = () => onKeyUp(new KeyboardEvent('keyup', { code: 'Space' }));
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    this.windowListeners.push(
+      () => window.removeEventListener('keydown', onKeyDown),
+      () => window.removeEventListener('keyup', onKeyUp),
+      () => window.removeEventListener('blur', onBlur),
+    );
+  }
+
   private bindPointerEvents(): void {
     const stage = this.app.stage;
     stage.eventMode = 'static';
 
     stage.on('pointermove', (event) => {
+      if (this.panFrom) {
+        this.applyCamera(
+          panCamera(
+            this.camera,
+            event.global.x - this.panFrom.x,
+            event.global.y - this.panFrom.y,
+            this.fittedSize,
+            this.app.screen,
+          ),
+        );
+        this.panFrom = { x: event.global.x, y: event.global.y };
+        return;
+      }
       const point = this.toLocalPoint(event);
       if (this.resizingEdge) {
         this.updateBaseDrag(point);
@@ -358,6 +488,11 @@ export class PixiGameApp {
       }
     });
     stage.on('pointerdown', (event) => {
+      if (this.spaceHeld) {
+        this.panFrom = { x: event.global.x, y: event.global.y };
+        this.updateCursor(null, null);
+        return;
+      }
       const point = this.toLocalPoint(event);
       const rawPos = this.toGrid(event);
       const pos = rawPos && (this.handlers?.isInteractionAllowed(rawPos) ?? true) ? rawPos : null;
@@ -396,6 +531,11 @@ export class PixiGameApp {
       this.updateCursor(pos, null);
     });
     const stopPainting = () => {
+      if (this.panFrom) {
+        this.panFrom = null;
+        this.updateCursor(this.lastHoveredCell, null);
+        return;
+      }
       if (this.pendingPipeStart) {
         // The press never crossed into a new cell — resolve it as the plain click it turned out to be.
         const { pos, observableId } = this.pendingPipeStart;
@@ -424,6 +564,14 @@ export class PixiGameApp {
   }
 
   private updateCursor(pos: GridPos | null, hoveredWall: Direction | null): void {
+    if (this.panFrom) {
+      this.app.canvas.style.cursor = 'grabbing';
+      return;
+    }
+    if (this.spaceHeld) {
+      this.app.canvas.style.cursor = 'grab';
+      return;
+    }
     if (this.painting) {
       this.app.canvas.style.cursor = 'grabbing';
       return;

@@ -31,6 +31,7 @@ function buildFakeApp() {
       clearPackets: vi.fn(),
       playDissolveOut: vi.fn().mockResolvedValue(undefined),
       playDissolveIn: vi.fn().mockResolvedValue(undefined),
+      resetView: vi.fn(),
       extractThumbnails: vi.fn().mockResolvedValue({
         conveyor: 'data:conveyor',
         map: 'data:map',
@@ -152,6 +153,7 @@ describe('GameCanvasComponent', () => {
     expect(callOrder).toEqual(['out', 'in']);
     expect(Object.keys(engine.state().conveyors)).toHaveLength(0);
     expect(onboarding.active()?.id).toBe('welcome');
+    expect(app.resetView).toHaveBeenCalledOnce();
   });
 
   it('lays a conveyor when a pipe-lay drag paints a cell', async () => {

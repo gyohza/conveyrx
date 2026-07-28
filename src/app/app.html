@@ -2,9 +2,10 @@
   <app-top-bar />
   <main class="flex min-h-0 flex-1 flex-col-reverse landscape:flex-row">
     <app-toolbar />
-    <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+    <div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
       <app-status-strip />
       <app-game-canvas class="block h-full w-full min-h-0" />
+      <app-zoom-controls />
     </div>
     @if (ui.rxSidebarOpen()) {
       <app-rx-sidebar />
