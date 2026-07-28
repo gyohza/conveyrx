@@ -89,8 +89,8 @@ flowchart LR
   Sand --> Glass
   Sand --> Silicon
 
-  Iron -.->|deferred| Steel
-  Carbon -.->|deferred| Steel
+  Iron --> Steel
+  Carbon --> Steel
 
   Steel -.->|deferred| Motor
   Copper -.->|deferred| Motor
@@ -103,8 +103,8 @@ flowchart LR
   SolarPanel -.->|deferred| Rover
 ```
 
-Solid lines = shipped single-input recipes (`makeGlass`, `makeSilicon`, both `map` operators).
-Dashed lines = deferred until `combineLatest` (Tier 4) provides multi-input machine support.
+Solid lines = shipped recipes: `makeGlass`/`makeSilicon` on `map`, and `makeSteel` on `zip`.
+Dashed lines = deferred until a 3-input join exists, and until Copper Mine has a gate.
 
 ### `of` argument-slot mechanic
 
@@ -121,20 +121,75 @@ of values — separating "where you build" from "what gets produced."
 
 **Pedagogical sequence:** `of` single-element → `of` multi-element (needs filtering) → `filter` →
 `from` (the source's full yield, needs filter already learned) → `interval` (endless, needs both
-finite kinds already watched running dry).
+finite kinds already watched running dry) → `zip` (two streams paired, needs a second source and the
+felt cost of the belt merging them blindly — see _Source rollout_). All shipped.
 
 ### Sources — shipped
 
 The map opens on exactly **one** source tile: Sand Dune, feeding the "lay pipe" tutorial's straight
-run to the sink. Iron Ridge arrives with the `iron-ridge` expansion once `take` has been placed.
-Coal Seam and Copper Mine — and their recipes — are designed but not yet placed behind a gate.
-"Mine" is a proper name here, never the category: see [GLOSSARY.md](./GLOSSARY.md).
+run to the sink. Iron Ridge arrives with the `iron-ridge` expansion once `take` has been placed, and
+Coal Seam with the `coal-seam` expansion once iron has actually been sold. Copper Mine — and the
+3-input recipes — are designed but not yet placed behind a gate. "Mine" is a proper name here, never
+the category: see [GLOSSARY.md](./GLOSSARY.md).
 
 | Source     | Position (x,y) | Produces                                     |
 | ---------- | -------------- | -------------------------------------------- |
 | Sand Dune  | (1, 2)         | Sand — `sources[0]`, the tutorial's target   |
 | Sink       | (5, 2)         | —                                            |
 | Iron Ridge | (9, 5)         | Iron 80% / Slag 20% — `iron-ridge` expansion |
+| Coal Seam  | (11, 7)        | Carbon 100% — `coal-seam` expansion          |
+
+### Source rollout — one source, one mechanic
+
+Each source exists to make exactly one operator necessary, and lands one gate ahead of the operator
+it justifies, so the player owns the raw material before they are handed the tool that pairs it.
+Sources arriving early and operators arriving late is deliberate: the pain has to be felt on the
+board before the fix is sold.
+
+| Source      | Justifies                                        | Gate                     | Status  |
+| ----------- | ------------------------------------------------ | ------------------------ | ------- |
+| Sand Dune   | `of` — one predictable material                  | none (starting tile)     | shipped |
+| Iron Ridge  | `filter` — slag byproduct must be dropped        | `everPlacedTake` OR cash | shipped |
+| Coal Seam   | `zip` — a second pure material to pair with iron | iron sold ≥ 12 OR cash   | shipped |
+| Copper Mine | the 3-input recipes (Solar Panel, Motor)         | TBD, after Steel runs    | planned |
+
+**Coal Seam must precede `zip`, not follow it.** There are no splitters —
+`entityPortConflict` rejects `outCount > 1` — so a join can never be fed by one Observable branching
+in two. It needs two distinct Observables, hence two sources. Sand Dune + Iron Ridge is the only
+pair available today and no recipe joins sand and iron, so Steel (Iron + Carbon) is the first
+reachable join, and it is gated on Coal Seam existing.
+
+**The belt is already `merge()`, and the map forces it.** Conveyor-to-conveyor fan-in is
+unrestricted (`conveyorConflictsWithMachinePorts` only guards machine/observable neighbors), while
+exactly one base entry conveyor may exist (`base-entry-taken`). The moment a player owns a second
+Observable they are _obliged_ to converge both streams onto one belt, and the belt interleaves them
+first-come-first-served with no control and no pairing. That forced, meaningless merge is the setup;
+`zip` is the punchline. It also means **`merge` should never become its own operator tile** — the
+conveyor already is one.
+
+**Coal Seam's gate is `production` on iron sold, with a cash branch** — an `any` gate of
+`{ kind: 'production', material: 'iron', count: N }` OR `{ kind: 'cash', threshold: … }`, the
+threshold derived from a cost rather than hardcoded, the way `iron-ridge` derives from `takeCost(1)`.
+
+It cannot be a flag. Every flag in the chain is already spoken for: `from` fires on
+`everPlacedFilter` and `interval` fires on `everPlacedFrom` (`unlock-gates.ts`), so whichever flag
+Coal Seam reuses, it reveals _simultaneously_ with an operator — which breaks the standing "one gate
+→ one consequence → one achievement" rule. That, rather than lateness, is the real objection to
+`everPlacedInterval`.
+
+A `production` gate decouples Coal Seam from the operator ladder entirely, so it lands on the
+player's own schedule instead of on their next unlock click — which is what lets it arrive early
+without colliding with anything. It also inverts `filter`'s gate cleanly: `filter` unlocks at "you
+have felt this pain twice", Coal Seam at "you have run this line successfully N times, here is
+something to pair it with." Same vocabulary, opposite polarity. And it self-paces — a player
+speed-running unlocks without producing will not trip it early, which is correct, since Coal Seam is
+worthless to someone not yet running iron.
+
+`N` ships at **12** (`COAL_SEAM_IRON_SALE_COUNT`) and is expected to move. Iron accumulates far
+faster than slag did (an 80/20 yield split, and slag gets filtered out), so the "twice is a pattern"
+number that works for `FILTER_UNLOCK_SLAG_SALE_COUNT` does not transfer. It is a playtest value, not
+a derived one. The cash branch is `INTERVAL_COST * 1.5`, mirroring how `iron-ridge` derives its own
+from `takeCost(1)` — the priciest tool on offer by that point in the ladder.
 
 ## Operator progression
 
@@ -154,7 +209,87 @@ changes needed):
   "accumulator recipes" mirroring `map`'s `RECIPES` pattern, such as a streak counter that upgrades
   every Nth matching item) — resolve in that stage's own plan-mode session.
 
-**Tier 3 — time-windowed, still single-cell**. Unblocked now that `interval` has shipped — it is what
+**Tier 3 — multi-input single-cell — `zip` shipped.** It is the tier that pays off the entire dashed
+half of the dependency graph (Steel → Motor/Solar Panel → Rover) and the only thing that makes a
+second and third source worth owning. `combineLatest` and `forkJoin` remain.
+
+The joining operator is **`zip`**, not `combineLatest` and not `forkJoin`:
+
+- **`zip` (shipped)** — pairs inputs 1:1 and _consumes one from each_. That is a crafting machine:
+  one Iron + one Carbon become one Steel, and both are spent. Every factory game already implements
+  zip semantics without naming them, so the mechanic reads as obvious while the RxJS name does the
+  teaching. Its real-world footgun — an unbounded internal buffer when one input outpaces the other
+  — becomes literally visible as a backed-up belt, good company for the upkeep-drain leak lesson.
+- **`combineLatest` (later, as the contrast)** — emits on every arrival, reusing the _last_ value
+  from the other inputs, so the other input is never consumed. One carbon arrives once and every
+  iron thereafter becomes steel from that same lump: matter from nothing, which breaks the exact
+  thing Iron + Carbon → Steel exists to teach. Worth shipping _after_ `zip` precisely because it is
+  the wrong tool for crafting — the contrast is the lesson. Now that multi-port routing exists it is
+  near-free, differing from `zip` only in the handler's internal state. Its honest game use is an
+  input that _shouldn't_ be consumed (a control/recipe-selector stream), not a second ingredient.
+- **`forkJoin` (last)** — waits for every input to complete, then emits exactly one combined value
+  and completes: one Steel per subscription, economically dead as a production machine. It is also
+  the most expensive, because the engine has no downstream completion signal at all — completion is
+  implicit (`cursor >= sequence.length`) and only `take` acts on it, by unsubscribing. Building that
+  notification channel is the same unresolved design that blocks the Subscriber's `complete` column,
+  so `forkJoin` should land with Subscriber Phase 2, not before it.
+
+### How multi-input landed
+
+Port count is content, not structure: `MACHINE_DEFS.zip.inputs = 2`, read through `machineInputCount`.
+Everything downstream of that is generic, so `combineLatest` is a new def plus a new handler.
+
+- `machinePorts` gained `inSides: Direction[]` — every feeding side in compass order. That ordering
+  _is_ the side→port mapping, and `machineInputPort` is the single place it is applied.
+- `entityPortConflict`/`conveyorConflictsWithMachinePorts` (`editing.ts`) compare `inCount` against
+  `inputCapacityAt` instead of a hardcoded 1, and `canPlace` passes the kind being placed, since the
+  cell still holds a conveyor at that moment.
+- `tryDeliverTo` routes by arrival side rather than `machine.inputs[0]`, so two converging streams
+  stay separated instead of racing for whichever port is free.
+- `traceObservableChain` gained `joinedAt`: the stream on a join's _first_ port carries the pipe
+  onwards, the others end at the join. Downstream of a join there is one stream, not two, and this
+  is what keeps the generated code from duplicating everything below it.
+- `findUpstreamPath` and `traceReachableMaterials` still walk one branch. That is a real limitation
+  once the arg pickers need to narrow materials _through_ a join — pick it up with `combineLatest`.
+
+**Codegen reads as `zipWith`, not `zip(a$, b$)`.** On the board a join is a tile on a belt, exactly
+like `map`; `zipWith` is the form that keeps it inside the same `.pipe()`. The other stream is
+declared above and named, never inlined — and it is deliberately never `.subscribe()`d, because
+`zipWith` subscribes it internally (`feedsAnotherStream` is what suppresses that line).
+
+**`zip` gets no buffer and no buffer cap.** It is the first machine that legitimately parks packets
+while waiting for its partner, but `createPort(1)` already bounds it: `zip` gets two capacity-1
+input ports and there is no internal buffer to grow. When iron keeps arriving and carbon does not,
+`tryPushToPort` returns false, `tryDeliverTo` returns false, the packet stays on the belt and the
+belt backs up behind it — the existing mechanism, unchanged, no special case.
+
+That makes the lesson better for being bounded. `zip`'s unbounded-internal-buffer footgun is
+invisible in real code, which is exactly why it bites people; here it is a physical queue of packets
+stacked up the conveyor.
+
+It does **not** violate the standing backpressure rule. That rule forbids backpressure as the answer
+to "this handler can't cope" — a handler papering over a case it failed to handle. `zip` is not
+failing to cope: waiting for a partner _is_ its defined semantics, and the parked packet is neither
+dropped nor errored. Resolved as compatible; no change to the rule.
+
+**`zip` pairs content-blind, and that makes `filter` load-bearing.** RxJS `zip` pairs positionally
+and ignores content, so the faithful translation takes the head of each input, hands the pair to the
+recipe, and lets the recipe throw if it cannot consume that pair — terminal, exactly like the Sink's
+wrong-material throw (`joinProduct` in `recipes.ts`). Iron Ridge yields 20% slag, so a player _must_
+filter upstream of a join or the subscription dies. `filter` stops being a one-time tutorial and
+becomes permanent infrastructure at higher stakes. The alternative (hold until a _matching_ pair
+arrives) is unfaithful to RxJS and fails silently by deadlocking instead of loudly by erroring.
+
+Which physical side each half arrived on is _not_ content, though — input ports are ordered by an
+invisible compass sweep — so the pair is matched as an unordered multiset. Wiring carbon into the
+north side rather than the west must not be the difference between steel and a dead subscription.
+
+A `zip` with only one input wired holds forever, backs the belt up, and drains upkeep. That is not
+rejected at placement time — incremental building has to stay possible. `hasUnwiredInput` surfaces
+it as the same stranded-tile warning an unconfigured machine already gets, and the `zip-placed`
+milestone anchors on it.
+
+**Tier 4 — time-windowed, still single-cell**. Unblocked now that `interval` has shipped — it is what
 makes this tier compelling. **Prerequisite**: `arrivedTick` convention on
 `MachineEntityBase.internal` (see BACKLOG.md) — `debounceTime`/`throttleTime` need a countdown
 measured from arrival at the machine, not from packet birth.
@@ -163,13 +298,6 @@ measured from arrival at the machine, not from packet birth.
   arrival; emits only after N ticks of silence.
 - **`throttleTime`** (likely companion) — leading-edge pass-then-suppress, contrasting debounce's
   trailing-edge collapse. Add in the same tier once `debounceTime` ships.
-
-**Tier 4 — multi-input single-cell** (requires a scoped architecture change):
-
-- **`combineLatest`** — needs `machinePorts`/`entityPortConflict` reworked to allow 2+ distinct
-  inbound conveyors into one machine tile. A contained "N inputs, still 1 cell, still 1 output"
-  problem — the first target for solving multi-port routing generically. Worth its own dedicated
-  plan-mode session focused on `routing.ts`/`editing.ts`/rendering.
 
 **Tier 5 — higher-order flattening** (deliberately not scoped here):
 

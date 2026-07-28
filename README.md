@@ -68,7 +68,7 @@ flowchart LR
     Cash -. "funds more building" .-> S
 ```
 
-Five RxJS lessons are baked into the core loop:
+Six RxJS lessons are baked into the core loop:
 
 - **Backpressure**: every conveyor cell holds at most one packet, and a machine won't accept a new packet until
   it has produced its output — so if anything downstream is slow, unbuilt, or full, the jam propagates backward
@@ -85,11 +85,16 @@ Five RxJS lessons are baked into the core loop:
   the reason `filter()` matters before the packet ever arrives.
 - **Filtering**: once a multi-yield source introduces mixed output, `filter` drops unwanted materials —
   teaching that a downstream subscriber only sees what passes the allow-list.
+- **Joining two streams**: `zip()` takes one packet from each of its two inputs and emits them as a pair, so a
+  second source (Coal Seam) is what makes it worth owning. It waits — a partner that never arrives backs the
+  belt up behind it — and it pairs by arrival order without ever looking at what it is pairing, which is why
+  `filter()` upstream stops being optional: hand `zip()` a pair its recipe can't use and the subscription dies.
 
 `map` is deliberately _not_ an arbitrary math operator — it transforms a material using a recipe chosen at
 build time (Sand → Glass or Sand → Silicon). A first playthrough is normally: lay a plain conveyor from your
 Observable to the Subscriber and subscribe to get cash flowing, then place `map` once you can afford it to sell
-refined materials. Later stages introduce more operators (`scan`, `debounceTime`, `combineLatest`, `switchMap`, …), each
+refined materials. `zip` works the same way — Iron + Carbon → Steel, both spent.
+Later stages introduce more operators (`scan`, `debounceTime`, `combineLatest`, `switchMap`, …), each
 mirroring the real operator's semantics — see [ROADMAP.md](./ROADMAP.md) for the full progression.
 
 ## Project structure (developer's perspective)

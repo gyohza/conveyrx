@@ -21,16 +21,16 @@ concept want the same word, the RxJS concept wins and the game concept gets rena
 
 Used exactly as RxJS uses them.
 
-| Term                  | Means                                                                                | In game                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| **Observable**        | The stream itself — what a creation operator returns, and what you subscribe to.     | The tile you place onto a source. `ObservableEntity`, `state.observables`.           |
-| **Creation operator** | A function that _builds_ an Observable: `of()`, `from()`, `interval()`.              | The toolbar's "Creation" section. `CreationKind`, `CREATION_KINDS`.                  |
-| **Operator**          | A function that transforms a stream inside `.pipe()`: `map()`, `filter()`, `take()`. | The toolbar's "Operators" section. Confusingly still called `MachineEntity` in code. |
-| **Subscriber**        | The consumer at the end of a chain, holding `next` / `error` / `complete` handlers.  | The sell block. `Subscription`, `SubscriberColumn`.                                  |
-| **Subscription**      | The live connection created by `.subscribe()`, torn down by `.unsubscribe()`.        | The one shared `state.subscribed` switch, and the sub/unsub control.                 |
-| **Emission**          | One value delivered by an Observable.                                                | One **packet** leaving an Observable tile.                                           |
-| **Completion**        | An Observable signalling it will emit nothing further.                               | An Observable that has emitted its full count and gone idle.                         |
-| **Error**             | A terminal notification — nothing flows after it, and the subscription is torn down. | A sell method handed a material it cannot sell. See `subscriptionErrored`.           |
+| Term                  | Means                                                                                         | In game                                                                              |
+| --------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| **Observable**        | The stream itself — what a creation operator returns, and what you subscribe to.              | The tile you place onto a source. `ObservableEntity`, `state.observables`.           |
+| **Creation operator** | A function that _builds_ an Observable: `of()`, `from()`, `interval()`.                       | The toolbar's "Creation" section. `CreationKind`, `CREATION_KINDS`.                  |
+| **Operator**          | A function that transforms a stream inside `.pipe()`: `map()`, `filter()`, `take()`, `zip()`. | The toolbar's "Operators" section. Confusingly still called `MachineEntity` in code. |
+| **Subscriber**        | The consumer at the end of a chain, holding `next` / `error` / `complete` handlers.           | The sell block. `Subscription`, `SubscriberColumn`.                                  |
+| **Subscription**      | The live connection created by `.subscribe()`, torn down by `.unsubscribe()`.                 | The one shared `state.subscribed` switch, and the sub/unsub control.                 |
+| **Emission**          | One value delivered by an Observable.                                                         | One **packet** leaving an Observable tile.                                           |
+| **Completion**        | An Observable signalling it will emit nothing further.                                        | An Observable that has emitted its full count and gone idle.                         |
+| **Error**             | A terminal notification — nothing flows after it, and the subscription is torn down.          | A sell method handed a material it cannot sell. See `subscriptionErrored`.           |
 
 ### Things RxJS does _not_ have
 
@@ -55,6 +55,7 @@ lives, what it costs, or what it is made of. Everything in the next table is our
 | **Expansion** | A gated parcel of new grid, plus the sources on it, folded into the same save.                                           | `WorldExpansion`, `state.appliedExpansions`  |
 | **Milestone** | A single onboarding beat: a coach-mark, notice, or achievement.                                                          | `MilestoneDef`, `MILESTONES`                 |
 | **Gate**      | The condition that unlocks something — cash, production count, flag, or `any` of those.                                  | `GateCondition`, `isGateSatisfied`           |
+| **Join**      | An operator tile fed by two streams instead of one — `zip()` today. Its inputs are ports, one per feeding side.          | `machineInputCount`, `machineInputPort`      |
 
 ### Named sources
 
@@ -65,7 +66,7 @@ is not a mine, and calling the category "mine" was the confusion this glossary e
 | ----------- | ------------------- | -------------------------- |
 | Sand Dune   | Sand                | The starting map           |
 | Iron Ridge  | Iron 80% / Slag 20% | The `iron-ridge` expansion |
-| Coal Seam   | Carbon              | Designed, not yet placed   |
+| Coal Seam   | Carbon              | The `coal-seam` expansion  |
 | Copper Mine | Copper              | Designed, not yet placed   |
 
 ---
