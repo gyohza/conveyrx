@@ -14,14 +14,12 @@ import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { OnboardingService } from '@app/core/services/onboarding.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { MaterialIconComponent } from '@app/shared/material-icon.component';
+import { CHIP_BASE } from './arg-picker-chip';
 
 interface PickerTarget {
   pos: GridPos;
   machine: MachineEntity;
 }
-
-const CHIP_BASE =
-  'cursor-pointer rounded-full border px-2 py-1 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40';
 
 @Component({
   selector: 'app-machine-arg-picker',
