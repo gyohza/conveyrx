@@ -7,7 +7,11 @@ import type { SimState } from '@sim/core/state';
 import { danglingConveyorTarget } from '@sim/core/subscriber';
 import type { GridPos, GridRect } from '@sim/core/types';
 import { translate } from '@sim/core/types';
-import { IRON_RIDGE_EXPANSION_ID, STAGE1_SINK_POS } from '@sim/content/stage1-layout';
+import {
+  COAL_SEAM_EXPANSION_ID,
+  IRON_RIDGE_EXPANSION_ID,
+  STAGE1_SINK_POS,
+} from '@sim/content/stage1-layout';
 import { unlockGateFor } from '@sim/content/unlock-gates';
 
 export interface MilestoneContext {
@@ -439,6 +443,14 @@ export const MILESTONES: readonly MilestoneDef[] = [
       Object.values(state.observables).some(
         (observable) => observable.kind === 'interval' && observable.periodTicks !== null,
       ),
+    intensity: 'notice',
+  },
+  {
+    id: 'coal-seam-arrived',
+    title: 'A second seam',
+    body: 'More ground, and a coal seam on it — pure carbon, nothing to filter out. Run it alongside your iron and both streams have to share one pipe into the Subscriber, arriving in whatever order they happen to turn up.',
+    isTriggered: ({ state }) => state.appliedExpansions.includes(COAL_SEAM_EXPANSION_ID),
+    anchor: newestSourceAnchor(),
     intensity: 'notice',
   },
 ];

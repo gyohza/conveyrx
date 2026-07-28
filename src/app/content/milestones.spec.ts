@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCost } from '@sim/core/editing';
-import { STAGE1_SINK_POS } from '@sim/content/stage1-layout';
+import { COAL_SEAM_EXPANSION_ID, STAGE1_SINK_POS } from '@sim/content/stage1-layout';
 import { FILTER_UNLOCK_SLAG_SALE_COUNT } from '@sim/content/unlock-gates';
 import { addConveyor, addMachine, addObservable, emptyState } from '@sim/testing/state-builder';
 import type { MilestoneContext } from './milestones';
@@ -283,10 +283,21 @@ describe('milestone intensity', () => {
       'take-unlocked',
       'interval-unlocked',
       'interval-placed',
+      'coal-seam-arrived',
     ];
     for (const id of noticeIds) {
       expect(findMilestone(id).intensity).toBe('notice');
     }
+  });
+
+  it('announces Coal Seam only once the expansion has actually landed on the map', () => {
+    const coalSeam = findMilestone('coal-seam-arrived');
+    const ctx = contextWith(0, 0);
+
+    expect(coalSeam.isTriggered(ctx)).toBe(false);
+
+    ctx.state.appliedExpansions.push(COAL_SEAM_EXPANSION_ID);
+    expect(coalSeam.isTriggered(ctx)).toBe(true);
   });
 
   it('has no walkthrough milestone after operator-hallmark, matching the design spec exactly', () => {
