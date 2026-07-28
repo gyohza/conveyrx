@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TopBarComponent } from './top-bar.component';
+import { DEBUG_MODE_AVAILABLE, DebugModeService } from '@app/core/services/debug-mode.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
 import { START_CASH } from '@sim/content/economy';
@@ -152,6 +153,51 @@ describe('TopBarComponent', () => {
       findButton(fixture, 'Reset').click();
 
       expect(requested).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('debug toggle', () => {
+    it('turns debug mode on and back off', () => {
+      const debug = TestBed.inject(DebugModeService);
+      const fixture = TestBed.createComponent(TopBarComponent);
+      fixture.detectChanges();
+
+      findButton(fixture, 'Debug').click();
+      expect(debug.enabled()).toBe(true);
+
+      fixture.detectChanges();
+      findButton(fixture, 'Debug').click();
+      expect(debug.enabled()).toBe(false);
+    });
+
+    it('reports its state to assistive tech', () => {
+      const fixture = TestBed.createComponent(TopBarComponent);
+      fixture.detectChanges();
+
+      expect(findButton(fixture, 'Debug').getAttribute('aria-pressed')).toBe('false');
+
+      findButton(fixture, 'Debug').click();
+      fixture.detectChanges();
+
+      expect(findButton(fixture, 'Debug').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('stays reachable above a blocking onboarding splash, which is exactly when it is needed', () => {
+      const fixture = TestBed.createComponent(TopBarComponent);
+      fixture.detectChanges();
+
+      // The coach-mark backdrop is `fixed inset-0 z-40`; anything below that is unclickable.
+      expect(findButton(fixture, 'Debug').className).toContain('z-50');
+    });
+
+    it('is absent outside a dev build', () => {
+      TestBed.configureTestingModule({
+        providers: [{ provide: DEBUG_MODE_AVAILABLE, useValue: false }],
+      });
+      const fixture = TestBed.createComponent(TopBarComponent);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).not.toContain('Debug');
     });
   });
 

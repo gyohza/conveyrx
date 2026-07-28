@@ -1,4 +1,5 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import type { WritableSignal } from '@angular/core';
 import {
   MILESTONES,
   SETUP_HALLMARK_ID,
@@ -15,6 +16,7 @@ import type {
 import { isInsideBase } from '@sim/core/base';
 import { isObservableConnectedToBase } from '@sim/core/routing';
 import type { GridPos } from '@sim/core/types';
+import { DebugModeService } from './debug-mode.service';
 import { clearSeenIds, loadSeenIds, saveSeenIds } from './onboarding-save';
 import { SimEngineService } from './sim-engine.service';
 
@@ -25,6 +27,7 @@ export interface LoggedMilestone extends MilestoneDef {
 @Injectable({ providedIn: 'root' })
 export class OnboardingService {
   private readonly engine = inject(SimEngineService);
+  private readonly debug = inject(DebugModeService);
   private readonly seenSignal = signal<Set<string>>(loadSeenIds());
   private readonly hasLeaked = signal(false);
   private readonly hasUnsubscribedOnce = signal(false);
@@ -45,10 +48,14 @@ export class OnboardingService {
     return MILESTONES.filter((m) => !seen.has(m.id) && m.isTriggered(ctx));
   });
 
-  readonly active = computed<MilestoneDef | null>(() => this.pending()[0] ?? null);
+  readonly active = computed<MilestoneDef | null>(() =>
+    this.debug.enabled() ? null : (this.pending()[0] ?? null),
+  );
 
   /** True once the scripted setup arc (pick tool -> place -> pipe -> connect -> subscribe) is done. */
-  readonly isSetupComplete = computed(() => this.seenSignal().has(SETUP_HALLMARK_ID));
+  readonly isSetupComplete = computed(
+    () => this.debug.enabled() || this.seenSignal().has(SETUP_HALLMARK_ID),
+  );
 
   /**
    * Only a `walkthrough`-intensity milestone pauses the sim — it owns the map/spotlight lockout,
@@ -84,28 +91,35 @@ export class OnboardingService {
 
   constructor() {
     effect(() => {
-      if (hasFullyDrainedObservable(this.engine.state())) this.hasLeaked.set(true);
+      if (hasFullyDrainedObservable(this.engine.state())) this.record(this.hasLeaked);
     });
     this.engine.subscriptionChanged.subscribe(({ subscribed }) => {
-      if (!subscribed) this.hasUnsubscribedOnce.set(true);
+      if (!subscribed) this.record(this.hasUnsubscribedOnce);
     });
     this.engine.events.subscribe((events) => {
       if (events.some((e) => e.type === 'packetSold' && e.material === 'slag')) {
-        this.hasSlagReachedSubscriber.set(true);
+        this.record(this.hasSlagReachedSubscriber);
       }
       if (events.some((e) => e.type === 'subscriptionErrored')) {
-        this.hasSubscriptionErrored.set(true);
+        this.record(this.hasSubscriptionErrored);
       }
     });
     effect(() => {
       const ctx = this.context();
       const seen = this.seenSignal();
+      if (this.debug.enabled()) return;
       for (const milestone of MILESTONES) {
         if (!seen.has(milestone.id) && isMilestoneComplete(milestone, ctx)) {
           this.dismiss(milestone.id);
         }
       }
     });
+  }
+
+  /** Debug mode is a scratch space on a fully-unlocked map: nothing played out in it may count as
+   * onboarding the player has actually lived through. */
+  private record(happened: WritableSignal<boolean>): void {
+    if (!this.debug.enabled()) happened.set(true);
   }
 
   /** The observable is fixed in place while the scripted setup arc is still in progress. */

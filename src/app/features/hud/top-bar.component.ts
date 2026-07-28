@@ -1,4 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
+import { DebugModeService } from '@app/core/services/debug-mode.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
 
@@ -62,6 +63,17 @@ import { UiStateService } from '@app/core/services/ui-state.service';
         <button type="button" [class]="BUTTON_CLASS" (click)="ui.tutorialLogOpen.set(true)">
           Tutorials
         </button>
+        @if (debug.available) {
+          <button
+            type="button"
+            [class]="debug.enabled() ? DEBUG_ON_CLASS : DEBUG_OFF_CLASS"
+            [attr.aria-pressed]="debug.enabled()"
+            [attr.title]="'Dev only: unlock the whole map and every operator on a scratch save'"
+            (click)="debug.toggle()"
+          >
+            Debug
+          </button>
+        }
       </div>
     </header>
   `,
@@ -72,7 +84,14 @@ import { UiStateService } from '@app/core/services/ui-state.service';
 export class TopBarComponent {
   protected readonly BUTTON_CLASS =
     'cursor-pointer rounded-md border border-slate-700 bg-slate-800 px-3 py-1 text-sm text-slate-200 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-slate-800';
+  /** `relative z-50` keeps the toggle clickable over the onboarding backdrop (`z-40`) — a fresh save
+   * opens straight into a blocking splash, which is the very state debug mode exists to skip. */
+  private readonly DEBUG_BASE_CLASS =
+    'relative z-50 cursor-pointer rounded-md border px-3 py-1 text-sm';
+  protected readonly DEBUG_OFF_CLASS = `${this.DEBUG_BASE_CLASS} border-amber-900/60 bg-amber-950/30 text-amber-400/80 hover:bg-amber-900/40`;
+  protected readonly DEBUG_ON_CLASS = `${this.DEBUG_BASE_CLASS} border-amber-400 bg-amber-500/20 font-semibold text-amber-200 hover:bg-amber-500/30`;
   protected readonly engine = inject(SimEngineService);
+  protected readonly debug = inject(DebugModeService);
   protected readonly ui = inject(UiStateService);
   protected readonly cash = computed(() => this.engine.state().economy.cash);
 

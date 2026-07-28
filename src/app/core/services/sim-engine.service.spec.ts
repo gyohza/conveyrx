@@ -4,7 +4,12 @@ import { SimEngineService } from './sim-engine.service';
 import { SAVE_KEY } from './game-save';
 import { CONVEYOR_COST, SLOT_REFUND_RATE, START_CASH, ofSlotCost } from '@sim/content/economy';
 import { RECIPES } from '@sim/content/recipes';
-import { IRON_RIDGE_EXPANSION_ID, STAGE1_GRID, STAGE1_SOURCES } from '@sim/content/stage1-layout';
+import {
+  IRON_RIDGE_EXPANSION_ID,
+  STAGE1_GRID,
+  STAGE1_SOURCES,
+  createStage1State,
+} from '@sim/content/stage1-layout';
 import type { GridPos } from '@sim/core/types';
 
 const CONVEYOR_EAST = { type: 'conveyor', direction: 'east' } as const;
@@ -747,6 +752,127 @@ describe('SimEngineService', () => {
 
       expect(engine.state().grid).toEqual(STAGE1_GRID);
       expect(engine.state().sources).toHaveLength(1);
+    });
+  });
+
+  describe('sandbox', () => {
+    const sandboxState = () => {
+      const state = createStage1State();
+      state.economy.cash = 4242;
+      return state;
+    };
+
+    it('is off to begin with', () => {
+      const engine = TestBed.inject(SimEngineService);
+
+      expect(engine.sandboxed()).toBe(false);
+    });
+
+    it('swaps the live state for the one the factory builds', () => {
+      const engine = TestBed.inject(SimEngineService);
+
+      engine.enterSandbox(sandboxState);
+
+      expect(engine.sandboxed()).toBe(true);
+      expect(engine.state().economy.cash).toBe(4242);
+    });
+
+    it('gives the real game back untouched on exit', () => {
+      const engine = TestBed.inject(SimEngineService);
+      engine.place(CONVEYOR_EAST, { x: 3, y: 1 });
+      const cashBefore = engine.state().economy.cash;
+
+      engine.enterSandbox(sandboxState);
+      engine.place(CONVEYOR_EAST, { x: 4, y: 3 });
+      engine.exitSandbox();
+
+      expect(engine.sandboxed()).toBe(false);
+      expect(engine.state().economy.cash).toBe(cashBefore);
+      expect(Object.keys(engine.state().conveyors)).toHaveLength(1);
+    });
+
+    it('leaves the autosave holding the real game while sandboxed', () => {
+      const engine = TestBed.inject(SimEngineService);
+      engine.place(CONVEYOR_EAST, { x: 3, y: 1 });
+
+      engine.enterSandbox(sandboxState);
+      engine.place(CONVEYOR_EAST, { x: 4, y: 3 });
+
+      const saved = JSON.parse(localStorage.getItem(SAVE_KEY) as string);
+      expect(saved.state.economy.cash).not.toBe(4242);
+      expect(Object.keys(saved.state.conveyors)).toHaveLength(1);
+    });
+
+    it('keeps undo history separate on each side of the sandbox', () => {
+      const engine = TestBed.inject(SimEngineService);
+      engine.place(CONVEYOR_EAST, { x: 3, y: 1 });
+
+      engine.enterSandbox(sandboxState);
+      expect(engine.canUndo()).toBe(false);
+
+      engine.place(CONVEYOR_EAST, { x: 4, y: 3 });
+      expect(engine.canUndo()).toBe(true);
+
+      engine.exitSandbox();
+      expect(engine.canUndo()).toBe(true);
+      engine.undo();
+      expect(Object.keys(engine.state().conveyors)).toHaveLength(0);
+    });
+
+    it('resets back into a fresh sandbox rather than the real starting layout', () => {
+      const engine = TestBed.inject(SimEngineService);
+
+      engine.enterSandbox(sandboxState);
+      engine.place(CONVEYOR_EAST, { x: 4, y: 3 });
+      engine.resetGame();
+
+      expect(engine.state().economy.cash).toBe(4242);
+      expect(Object.keys(engine.state().conveyors)).toHaveLength(0);
+    });
+
+    it('never writes the sandbox over the autosave, not even on reset', () => {
+      const engine = TestBed.inject(SimEngineService);
+      engine.place(CONVEYOR_EAST, { x: 3, y: 1 });
+
+      engine.enterSandbox(sandboxState);
+      engine.resetGame();
+
+      const saved = JSON.parse(localStorage.getItem(SAVE_KEY) as string);
+      expect(Object.keys(saved.state.conveyors)).toHaveLength(1);
+    });
+
+    it('announces both entry and exit as a layout change and a history restore', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const layoutSpy = vi.fn();
+      const restoredSpy = vi.fn();
+      engine.layoutChanged.subscribe(layoutSpy);
+      engine.historyRestored.subscribe(restoredSpy);
+
+      engine.enterSandbox(sandboxState);
+      engine.exitSandbox();
+
+      expect(layoutSpy).toHaveBeenCalledTimes(2);
+      expect(restoredSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('persists the real game again once the sandbox is gone', () => {
+      const engine = TestBed.inject(SimEngineService);
+      engine.enterSandbox(sandboxState);
+      engine.exitSandbox();
+
+      engine.place(CONVEYOR_EAST, { x: 3, y: 1 });
+
+      const saved = JSON.parse(localStorage.getItem(SAVE_KEY) as string);
+      expect(Object.keys(saved.state.conveyors)).toHaveLength(1);
+    });
+
+    it('ignores an exit that was never entered', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const cashBefore = engine.state().economy.cash;
+
+      engine.exitSandbox();
+
+      expect(engine.state().economy.cash).toBe(cashBefore);
     });
   });
 });

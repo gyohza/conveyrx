@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { DebugModeService } from './debug-mode.service';
 import { OnboardingService } from './onboarding.service';
 import { SimEngineService } from './sim-engine.service';
 import { STAGE1_GRID, STAGE1_SOURCES, STAGE1_SINK_POS } from '@sim/content/stage1-layout';
@@ -666,5 +667,50 @@ describe('OnboardingService', () => {
 
     expect(onboarding.active()?.id).toBe('welcome');
     expect(loadSeenIds()).toEqual(new Set());
+  });
+
+  describe('under debug mode', () => {
+    it('surfaces no milestone at all', () => {
+      const onboarding = TestBed.inject(OnboardingService);
+      expect(onboarding.active()?.id).toBe('welcome');
+
+      TestBed.inject(DebugModeService).toggle();
+
+      expect(onboarding.active()).toBeNull();
+      expect(onboarding.shouldPauseSim()).toBe(false);
+      expect(onboarding.isBlockingSplashActive()).toBe(false);
+    });
+
+    it('lifts the scripted-arc restrictions on erasing and subscribing', () => {
+      const onboarding = TestBed.inject(OnboardingService);
+
+      TestBed.inject(DebugModeService).toggle();
+
+      expect(onboarding.isSetupComplete()).toBe(true);
+      expect(onboarding.canEraseObservable()).toBe(true);
+      expect(onboarding.canSubscribe()).toBe(true);
+      expect(onboarding.isMapInteractionAllowed({ x: 0, y: 0 })).toBe(true);
+    });
+
+    it('does not burn through the real onboarding progress on the unlocked state', () => {
+      TestBed.inject(OnboardingService);
+
+      TestBed.inject(DebugModeService).toggle();
+      TestBed.flushEffects();
+
+      expect(loadSeenIds()).toEqual(new Set());
+    });
+
+    it('restores the real onboarding position on the way out', () => {
+      const onboarding = TestBed.inject(OnboardingService);
+      const debug = TestBed.inject(DebugModeService);
+
+      debug.toggle();
+      TestBed.flushEffects();
+      debug.toggle();
+      TestBed.flushEffects();
+
+      expect(onboarding.active()?.id).toBe('welcome');
+    });
   });
 });

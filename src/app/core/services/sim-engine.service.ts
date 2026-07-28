@@ -71,6 +71,11 @@ export class SimEngineService {
   readonly canUndo = computed(() => this.undoStack().length > 0);
   readonly canRedo = computed(() => this.redoStack().length > 0);
 
+  private readonly sandboxFactory = signal<(() => SimState) | null>(null);
+  /** True while the live state is a throwaway one and the autosave still holds the real game. */
+  readonly sandboxed = computed(() => this.sandboxFactory() !== null);
+  private parked: { state: SimState; undoStack: SimState[]; redoStack: SimState[] } | null = null;
+
   tick(): void {
     const { state, events } = tickSim(this.stateSignal());
     this.publish(state);
@@ -204,11 +209,44 @@ export class SimEngineService {
   }
 
   resetGame(): void {
-    const fresh = createStage1State();
+    const fresh = (this.sandboxFactory() ?? createStage1State)();
     this.stateSignal.set(fresh);
     this.undoStack.set([]);
     this.redoStack.set([]);
-    saveGame(fresh);
+    this.persist(fresh);
+    this.layoutChanged.next();
+    this.historyRestored.next();
+  }
+
+  /**
+   * Parks the real game — state and history both — behind a throwaway one built by `factory`, whose
+   * edits never reach the autosave. What lets debug mode hand out a fully-unlocked map without the
+   * player's own save being the thing it writes over.
+   */
+  enterSandbox(factory: () => SimState): void {
+    if (this.sandboxFactory()) return;
+    this.parked = {
+      state: this.stateSignal(),
+      undoStack: this.undoStack(),
+      redoStack: this.redoStack(),
+    };
+    this.sandboxFactory.set(factory);
+    this.swapIn(factory(), [], []);
+  }
+
+  /** Puts the parked game back exactly as {@link enterSandbox} found it. */
+  exitSandbox(): void {
+    const parked = this.parked;
+    if (!parked) return;
+    this.parked = null;
+    this.sandboxFactory.set(null);
+    this.swapIn(parked.state, parked.undoStack, parked.redoStack);
+  }
+
+  private swapIn(state: SimState, undoStack: SimState[], redoStack: SimState[]): void {
+    this.stateSignal.set(state);
+    this.undoStack.set(undoStack);
+    this.redoStack.set(redoStack);
     this.layoutChanged.next();
     this.historyRestored.next();
   }
@@ -255,7 +293,7 @@ export class SimEngineService {
     this.undoStack.set(stack.slice(0, -1));
     this.redoStack.update((redo) => [...redo, structuredClone(this.stateSignal())]);
     this.stateSignal.set(previous);
-    saveGame(previous);
+    this.persist(previous);
     this.layoutChanged.next();
     this.historyRestored.next();
   }
@@ -269,7 +307,7 @@ export class SimEngineService {
       this.capHistory([...undo, structuredClone(this.stateSignal())]),
     );
     this.stateSignal.set(next);
-    saveGame(next);
+    this.persist(next);
     this.layoutChanged.next();
     this.historyRestored.next();
   }
@@ -325,7 +363,12 @@ export class SimEngineService {
     state.economy.peakCash = Math.max(state.economy.peakCash, state.economy.cash);
     const expanded = applyExpansions(state, STAGE1_EXPANSIONS);
     this.stateSignal.set({ ...state });
-    saveGame(state);
+    this.persist(state);
     if (expanded.length > 0) this.layoutChanged.next();
+  }
+
+  /** The autosave belongs to the real game alone — a sandbox lives and dies in memory. */
+  private persist(state: SimState): void {
+    if (!this.sandboxFactory()) saveGame(state);
   }
 }
