@@ -6,7 +6,14 @@ import { CREATION_KINDS } from './creation-kinds';
  * `filter` arrives to fix it — one bad sale could be a fluke, two is a pattern. */
 export const FILTER_UNLOCK_SLAG_SALE_COUNT = 2;
 
-export type UnlockableToolKind = 'of' | 'from' | 'interval' | 'map' | 'filter' | 'take';
+/**
+ * Chosen so the merge actually has to have been felt: running carbon to the Subscriber at all means
+ * both streams are live and sharing one pipe, which is the pain `zip` answers. The cash branch keeps
+ * a player who never sells raw carbon from stalling out.
+ */
+export const ZIP_UNLOCK_CARBON_SALE_COUNT = 4;
+
+export type UnlockableToolKind = 'of' | 'from' | 'interval' | 'map' | 'filter' | 'take' | 'zip';
 
 /**
  * The single source of truth for what unlocks each build-tool button — consumed by both the
@@ -29,5 +36,13 @@ export function unlockGateFor(toolKind: UnlockableToolKind): GateCondition {
       return { kind: 'cash', threshold: buildCost({ type: 'machine', kind: 'take' }) };
     case 'filter':
       return { kind: 'production', material: 'slag', count: FILTER_UNLOCK_SLAG_SALE_COUNT };
+    case 'zip':
+      return {
+        kind: 'any',
+        conditions: [
+          { kind: 'production', material: 'carbon', count: ZIP_UNLOCK_CARBON_SALE_COUNT },
+          { kind: 'cash', threshold: buildCost({ type: 'machine', kind: 'zip' }) },
+        ],
+      };
   }
 }

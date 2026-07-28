@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { buildCost } from '../core/editing';
 import { isGateSatisfied } from '../core/gate-condition';
 import { emptyState } from '../testing/state-builder';
-import { FILTER_UNLOCK_SLAG_SALE_COUNT, unlockGateFor } from './unlock-gates';
+import {
+  FILTER_UNLOCK_SLAG_SALE_COUNT,
+  ZIP_UNLOCK_CARBON_SALE_COUNT,
+  unlockGateFor,
+} from './unlock-gates';
 import { CREATION_KINDS } from './creation-kinds';
 
 describe('unlockGateFor', () => {
@@ -49,5 +53,25 @@ describe('unlockGateFor', () => {
 
     state.economy.materialSaleCounts.slag = FILTER_UNLOCK_SLAG_SALE_COUNT;
     expect(isGateSatisfied(state, unlockGateFor('filter'))).toBe(true);
+  });
+});
+
+describe('zip unlock', () => {
+  it('opens once carbon has actually been sold, meaning both streams are live', () => {
+    const state = emptyState();
+    state.economy.peakCash = 0;
+    const gate = unlockGateFor('zip');
+
+    expect(isGateSatisfied(state, gate)).toBe(false);
+
+    state.economy.materialSaleCounts.carbon = ZIP_UNLOCK_CARBON_SALE_COUNT;
+    expect(isGateSatisfied(state, gate)).toBe(true);
+  });
+
+  it('also opens on cash alone, so never selling raw carbon only delays it', () => {
+    const state = emptyState();
+    state.economy.peakCash = buildCost({ type: 'machine', kind: 'zip' });
+
+    expect(isGateSatisfied(state, unlockGateFor('zip'))).toBe(true);
   });
 });
