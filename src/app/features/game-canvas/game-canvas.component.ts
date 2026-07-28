@@ -17,6 +17,7 @@ import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { TileThumbnailService } from '@app/core/services/tile-thumbnail.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
 import type { PixiGameApp } from '@render/pixi-app';
+import { TILE_CREATION_KINDS, TILE_MACHINE_KINDS } from '@render/sprites/tile-registry';
 import type { Preview } from '@render/sync/world-renderer';
 import { findBaseEntryConveyor } from '@sim/core/base';
 import { findEntityAt } from '@sim/core/grid';
@@ -138,12 +139,11 @@ export class GameCanvasComponent {
       this.ui.resetRequested.subscribe(() => void this.playResetTransition()),
     );
     const tileThumbnails = await app.extractThumbnails();
-    this.thumbnails.set('map', tileThumbnails.map);
-    this.thumbnails.set('filter', tileThumbnails.filter);
-    this.thumbnails.set('take', tileThumbnails.take);
-    this.thumbnails.set('of', tileThumbnails.of);
-    this.thumbnails.set('from', tileThumbnails.from);
-    this.thumbnails.set('interval', tileThumbnails.interval);
+    // Driven off the tile registry rather than a hand-written list: a kind added to
+    // `MACHINE_DEFS`/`CREATION_KINDS` gets its toolbar thumbnail with no second edit here.
+    for (const kind of [...TILE_MACHINE_KINDS, ...TILE_CREATION_KINDS]) {
+      this.thumbnails.set(kind, tileThumbnails[kind]);
+    }
   }
 
   private applyTool(

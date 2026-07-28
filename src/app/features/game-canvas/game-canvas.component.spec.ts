@@ -36,8 +36,10 @@ function buildFakeApp() {
         map: 'data:map',
         filter: 'data:filter',
         take: 'data:take',
+        zip: 'data:zip',
         of: 'data:of',
         from: 'data:from',
+        interval: 'data:interval',
       }),
       setInteractionHandlers: vi.fn((h: InteractionHandlers) => (handlers.current = h)),
       gridCellRect: vi.fn().mockReturnValue(null),
@@ -91,7 +93,7 @@ describe('GameCanvasComponent', () => {
     expect(viewport.gridCellRect({ x: 0, y: 0 })).toBeNull();
   });
 
-  it('publishes extracted tile thumbnails once mounted', async () => {
+  it('publishes a thumbnail for every tile kind there is, so no toolbar button renders blank', async () => {
     await mount();
     const thumbnails = TestBed.inject(TileThumbnailService);
 
@@ -99,8 +101,10 @@ describe('GameCanvasComponent', () => {
       map: 'data:map',
       filter: 'data:filter',
       take: 'data:take',
+      zip: 'data:zip',
       of: 'data:of',
       from: 'data:from',
+      interval: 'data:interval',
     });
   });
 
