@@ -52,6 +52,19 @@ notes, not feature planning — once an idea is real enough to plan, it lives he
   `FunctionPickerComponent` surfaces this as `MarketService` → method submenu. The
   success/error/complete-column-aware half of selling is still unbuilt — blocked on Subscriber
   Phase 2's packet-classification design.
+- **Map camera**: the grid is no longer locked to fit-the-viewport. `src/render/camera.ts` holds the
+  pure zoom/pan math (`zoom` is a multiplier on the fit scale, so `1` always means "the whole grid"),
+  driven by wheel-to-cursor, `+`/`-`/`0`, the on-canvas zoom cluster, and hold-Space-to-drag. Pan is
+  clamped to off-screen ground only, so a fitted view has nothing to drag and cannot be lost.
+  `GameViewportService.gridCellRect` reads the camera signal, which is what keeps the DOM overlays
+  (arg pickers, coach-mark spotlight) pinned to their tiles as the map moves underneath.
+- **Debug mode (dev builds only)**: a top-bar toggle that parks the real save and swaps in a
+  sandbox — full map, every operator, `999,999,999`, no onboarding — so an operator can be checked
+  directly instead of played up to. Not a set of bypass flags: `createDebugState`
+  (`src/sim/content/debug-state.ts`) saturates the three things every gate actually reads (peak cash,
+  `GateFlags`, per-material sale counts), so the gating code stays free of `if (debug)`. The sandbox
+  never touches `localStorage` and never advances real onboarding progress; exiting restores the
+  parked game and its undo history intact. Gated behind `DEBUG_MODE_AVAILABLE` (`isDevMode()`).
 
 ## Resource system
 
