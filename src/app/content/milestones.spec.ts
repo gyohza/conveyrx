@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { buildCost } from '@sim/core/editing';
 import { COAL_SEAM_EXPANSION_ID, STAGE1_SINK_POS } from '@sim/content/stage1-layout';
-import { FILTER_UNLOCK_SLAG_SALE_COUNT } from '@sim/content/unlock-gates';
+import {
+  FILTER_UNLOCK_SLAG_SALE_COUNT,
+  ZIP_UNLOCK_CARBON_SALE_COUNT,
+} from '@sim/content/unlock-gates';
 import { addConveyor, addMachine, addObservable, emptyState } from '@sim/testing/state-builder';
 import type { MilestoneContext } from './milestones';
 import {
   FILTER_INTRO_GROUP,
   INTERVAL_INTRO_GROUP,
   MILESTONES,
+  ZIP_INTRO_GROUP,
   groupContaining,
   isGroupHallmark,
 } from './milestones';
@@ -284,6 +288,8 @@ describe('milestone intensity', () => {
       'interval-unlocked',
       'interval-placed',
       'coal-seam-arrived',
+      'zip-unlocked',
+      'zip-placed',
     ];
     for (const id of noticeIds) {
       expect(findMilestone(id).intensity).toBe('notice');
@@ -330,5 +336,37 @@ describe('milestone groups', () => {
       expect(isGroupHallmark(id)).toBe(false);
     }
     expect(isGroupHallmark(group![group!.length - 1])).toBe(true);
+  });
+});
+
+describe('join milestones', () => {
+  it('nudges toward zip() only once its gate is open', () => {
+    const zipUnlocked = findMilestone('zip-unlocked');
+    const ctx = contextWith(0, 0);
+
+    expect(zipUnlocked.isTriggered(ctx)).toBe(false);
+
+    ctx.state.economy.materialSaleCounts.carbon = ZIP_UNLOCK_CARBON_SALE_COUNT;
+    expect(zipUnlocked.isTriggered(ctx)).toBe(true);
+  });
+
+  it('keeps the "it needs both halves" step up until both streams are wired in', () => {
+    const zipPlaced = findMilestone('zip-placed');
+    const ctx = contextWith(0, 0);
+    const machine = addMachine(ctx.state, 'zip', { x: 3, y: 2 }, undefined, 'east');
+    addConveyor(ctx.state, { x: 2, y: 2 }, 'east');
+
+    expect(zipPlaced.isTriggered(ctx)).toBe(true);
+    expect(zipPlaced.autoCompleteWhen?.(ctx)).toBe(false);
+    expect(zipPlaced.anchor).toMatchObject({ kind: 'grid' });
+
+    addConveyor(ctx.state, { x: 3, y: 1 }, 'south');
+    expect(zipPlaced.autoCompleteWhen?.(ctx)).toBe(true);
+    expect(machine.inputs).toHaveLength(2);
+  });
+
+  it('groups the two join steps so a mid-group reload restarts them together', () => {
+    expect(groupContaining('zip-unlocked')).toEqual(ZIP_INTRO_GROUP);
+    expect(isGroupHallmark('zip-placed')).toBe(true);
   });
 });

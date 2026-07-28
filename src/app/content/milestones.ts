@@ -1,7 +1,7 @@
 import { findBaseEntryConveyor } from '@sim/core/base';
 import { isGateSatisfied } from '@sim/core/gate-condition';
 import { findEntityAt } from '@sim/core/grid';
-import { isObservableConnectedToBase, machinePorts } from '@sim/core/routing';
+import { hasUnwiredInput, isObservableConnectedToBase, machinePorts } from '@sim/core/routing';
 import { observableCap } from '@sim/core/observable';
 import type { SimState } from '@sim/core/state';
 import { danglingConveyorTarget } from '@sim/core/subscriber';
@@ -94,6 +94,17 @@ function unconfiguredIntervalAnchor(): SingleMilestoneAnchor {
     pos: ({ state }) =>
       Object.values(state.observables).find(
         (observable) => observable.kind === 'interval' && observable.periodTicks === null,
+      )?.position ?? null,
+  };
+}
+
+/** The join still missing a stream on one of its inputs — the one the "wire both sides" step is about. */
+function unwiredZipAnchor(): SingleMilestoneAnchor {
+  return {
+    kind: 'grid',
+    pos: ({ state }) =>
+      Object.values(state.machines).find(
+        (machine) => machine.kind === 'zip' && hasUnwiredInput(state, machine),
       )?.position ?? null,
   };
 }
@@ -453,6 +464,27 @@ export const MILESTONES: readonly MilestoneDef[] = [
     anchor: newestSourceAnchor(),
     intensity: 'notice',
   },
+  {
+    id: 'zip-unlocked',
+    title: 'Pair them up',
+    body: '`zip()` waits for a packet on each of its two inputs, then emits them as one. Drop it on a pipe and run a second pipe into its free side.',
+    isTriggered: ({ state }) => isGateSatisfied(state, unlockGateFor('zip')),
+    anchor: multiAnchor(domAnchor('[data-coachmark="tool-zip"]'), pipePathAnchor()),
+    autoCompleteWhen: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'zip'),
+    intensity: 'notice',
+  },
+  {
+    id: 'zip-placed',
+    title: 'It needs both halves',
+    body: 'Until a packet is waiting on each input, `zip()` holds what it has and the pipe backs up behind it. It never checks what it is pairing either — feed it something the recipe cannot use and the subscription errors out, so `filter()` upstream first.',
+    isTriggered: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'zip'),
+    anchor: unwiredZipAnchor(),
+    autoCompleteWhen: ({ state }) =>
+      Object.values(state.machines).some(
+        (machine) => machine.kind === 'zip' && !hasUnwiredInput(state, machine),
+      ),
+    intensity: 'notice',
+  },
 ];
 
 /**
@@ -479,10 +511,13 @@ export const FILTER_INTRO_GROUP = ['filter-unlocked', 'filter-placed'] as const;
 
 export const INTERVAL_INTRO_GROUP = ['interval-unlocked', 'interval-placed'] as const;
 
+export const ZIP_INTRO_GROUP = ['zip-unlocked', 'zip-placed'] as const;
+
 export const MILESTONE_GROUPS: readonly (readonly string[])[] = [
   SETUP_GROUP,
   FILTER_INTRO_GROUP,
   INTERVAL_INTRO_GROUP,
+  ZIP_INTRO_GROUP,
 ];
 
 export function groupContaining(id: string): readonly string[] | null {
