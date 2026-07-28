@@ -11,7 +11,7 @@
 
 A browser game about running an automated mineral-extraction rig on a carbon-rich asteroid, that teaches
 [RxJS](https://rxjs.dev) by turning its operators into buildable machines. You build **Observables**
-(`of()`, `from()`) onto **sources** — the terrain tiles that yield material — then lay conveyors and
+(`of()`, `from()`, `interval()`) onto **sources** — the terrain tiles that yield material — then lay conveyors and
 operator-machines to wire them to a **Subscriber** (sell block); packets (events) flow through the network
 exactly the way values flow through an Observable pipeline — including backpressure (a literal clogged belt
 when a downstream machine can't keep up) and subscription lifecycle (nothing is extracted, and nothing costs
@@ -25,7 +25,7 @@ Rendering is [PixiJS](https://pixijs.com) (procedurally-drawn sprites, no extern
 core — see [Project structure](#project-structure).
 
 This repository implements **Stage 1**: a buildable map that starts with 1 source and grows, 11 materials in
-a dependency graph, 3 operator types (`map`, `filter`, `take`), 2 creation operators (`of`, `from`), a placed
+a dependency graph, 3 operator types (`map`, `filter`, `take`), 3 creation operators (`of`, `from`, `interval`), a placed
 Subscriber, drag-to-place conveyors, a cost economy, and milestone-driven onboarding — enough to prove the tick
 engine, the editing/backpressure model, the Pixi rendering pipeline, and the Angular integration all work
 end-to-end before more RxJS operators are layered on. See [ROADMAP.md](./ROADMAP.md) for the full operator
@@ -68,7 +68,7 @@ flowchart LR
     Cash -. "funds more building" .-> S
 ```
 
-Four RxJS lessons are baked into the core loop:
+Five RxJS lessons are baked into the core loop:
 
 - **Backpressure**: every conveyor cell holds at most one packet, and a machine won't accept a new packet until
   it has produced its output — so if anything downstream is slow, unbuilt, or full, the jam propagates backward
@@ -77,6 +77,9 @@ Four RxJS lessons are baked into the core loop:
   it just sits there, still subscribed, still costing a tiny upkeep, producing nothing. That's a real memory leak:
   forgetting to unsubscribe from a finished/idle Observable still costs you. Unsubscribing and subscribing again
   is what actually restarts it, exactly like calling `.subscribe()` a second time on a cold Observable.
+- **Streams that never complete**: `interval()` is the counterexample to `of()` — it emits on a period you pay
+  for and has no last packet, so nothing ever tears it down on its own. `take(n)` or your own `.unsubscribe()`
+  are the only exits, which is what makes the upkeep drain a choice rather than an accident.
 - **Errors are terminal**: a sell method is written for one material and throws on anything else. An unhandled
   throw in the Subscriber tears the whole subscription down and stops the line — the same thing RxJS does, and
   the reason `filter()` matters before the packet ever arrives.
@@ -86,9 +89,8 @@ Four RxJS lessons are baked into the core loop:
 `map` is deliberately _not_ an arbitrary math operator — it transforms a material using a recipe chosen at
 build time (Sand → Glass or Sand → Silicon). A first playthrough is normally: lay a plain conveyor from your
 Observable to the Subscriber and subscribe to get cash flowing, then place `map` once you can afford it to sell
-refined materials. Later stages introduce more operators (`scan`, `debounceTime`, `combineLatest`,
-`switchMap`, …) and `interval` as a third creation operator, each mirroring the real operator's semantics — see
-[ROADMAP.md](./ROADMAP.md) for the full progression.
+refined materials. Later stages introduce more operators (`scan`, `debounceTime`, `combineLatest`, `switchMap`, …), each
+mirroring the real operator's semantics — see [ROADMAP.md](./ROADMAP.md) for the full progression.
 
 ## Project structure (developer's perspective)
 

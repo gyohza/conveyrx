@@ -24,7 +24,7 @@ Used exactly as RxJS uses them.
 | Term                  | Means                                                                                | In game                                                                              |
 | --------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
 | **Observable**        | The stream itself — what a creation operator returns, and what you subscribe to.     | The tile you place onto a source. `ObservableEntity`, `state.observables`.           |
-| **Creation operator** | A function that _builds_ an Observable: `of()`, `from()`, and later `interval()`.    | The toolbar's "Creation" section. `CreationKind`, `CREATION_KINDS`.                  |
+| **Creation operator** | A function that _builds_ an Observable: `of()`, `from()`, `interval()`.              | The toolbar's "Creation" section. `CreationKind`, `CREATION_KINDS`.                  |
 | **Operator**          | A function that transforms a stream inside `.pipe()`: `map()`, `filter()`, `take()`. | The toolbar's "Operators" section. Confusingly still called `MachineEntity` in code. |
 | **Subscriber**        | The consumer at the end of a chain, holding `next` / `error` / `complete` handlers.  | The sell block. `Subscription`, `SubscriberColumn`.                                  |
 | **Subscription**      | The live connection created by `.subscribe()`, torn down by `.unsubscribe()`.        | The one shared `state.subscribed` switch, and the sub/unsub control.                 |

@@ -7,8 +7,17 @@ notes, not feature planning — once an idea is real enough to plan, it lives he
 ## Shipped
 
 - **Creation operators**: `of` (argument-slot Observable — player fills empty circular slots with
-  specific material types) and `from` (source-yield Observable — draws live from the source's odds).
-  Both are subscribe-gated and drain a flat upkeep while subscribed-but-idle (the "memory leak" lesson).
+  specific material types), `from` (source-yield Observable — draws live from the source's odds), and
+  `interval` (endless — emits on a player-bought period and never completes). All three are
+  subscribe-gated and drain a flat upkeep while subscribed-but-idle (the "memory leak" lesson).
+- **`interval` — the stream that never completes.** Placed unconfigured like a machine and a no-op
+  until the player buys a period from its adjacent arg picker; `intervalPeriodCost` scales inversely
+  with the period, so a faster stream is never simply better against flat per-tick upkeep. Its
+  `observableCap` is `Infinity` and it deliberately never appends to `sequence` (an endless stream
+  recording its own history would grow the save without bound), so its counter reads `∞` rather than
+  a remaining count. Gated on `everPlacedFrom` — last of the creation operators, because "never
+  completes" only means something once `of` and `from` have both been watched running dry. `take` is
+  the in-game exit, which is what pairs the two.
 - **Machines**: `map` (recipe-based transform), `filter` (material allow-list, drops non-matching
   packets), `take` (count-based, auto-unsubscribes the upstream Observable after N items, resets per
   fresh subscription).
@@ -111,7 +120,8 @@ The source tile is a placement constraint (you must build an Observable on a sou
 of values — separating "where you build" from "what gets produced."
 
 **Pedagogical sequence:** `of` single-element → `of` multi-element (needs filtering) → `filter` →
-`from` (the source's full yield, needs filter already learned).
+`from` (the source's full yield, needs filter already learned) → `interval` (endless, needs both
+finite kinds already watched running dry).
 
 ### Sources — shipped
 
@@ -134,7 +144,8 @@ inferred input side and one output side (`src/sim/core/routing.ts`'s `machinePor
 `src/sim/core/editing.ts`'s `entityPortConflict` actively rejects `inCount > 1 || outCount > 1` —
 multi-input and multi-cell machines are currently disallowed by a placement check, not just unbuilt.
 
-**Tier 2 — next up, no architecture changes needed** (single-cell, single-in, single-out):
+**Tier 2 — `interval` shipped, `scan` remains** (single-cell, single-in, single-out; no architecture
+changes needed):
 
 - **`scan`** — a new machine kind whose teachable trait is _statefulness_: unlike `map`/`filter`
   (pure per-item), `scan` carries an accumulator forward across emissions. Fits the same shape as
@@ -142,11 +153,8 @@ multi-input and multi-cell machines are currently disallowed by a placement chec
   arbitrary number, so the accumulator needs a game-native framing (e.g. a small selectable set of
   "accumulator recipes" mirroring `map`'s `RECIPES` pattern, such as a streak counter that upgrades
   every Nth matching item) — resolve in that stage's own plan-mode session.
-- **`interval`** — third creation operator, never completes on its own. Low risk: the
-  `CreationKind` union and `CREATION_KINDS` map already have the extension point. Implementation
-  details in BACKLOG.md. Pairs naturally with `take` (the only way to stop it) and sets up Tier 3.
 
-**Tier 3 — time-windowed, still single-cell**. Don't start before `interval` ships — it's what
+**Tier 3 — time-windowed, still single-cell**. Unblocked now that `interval` has shipped — it is what
 makes this tier compelling. **Prerequisite**: `arrivedTick` convention on
 `MachineEntityBase.internal` (see BACKLOG.md) — `debounceTime`/`throttleTime` need a countdown
 measured from arrival at the machine, not from packet birth.
