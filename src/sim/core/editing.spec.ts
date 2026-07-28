@@ -41,6 +41,7 @@ const CONVEYOR_EAST = { type: 'conveyor', direction: 'east' } as const;
 const CONVEYOR_WEST = { type: 'conveyor', direction: 'west' } as const;
 const CONVEYOR_SOUTH = { type: 'conveyor', direction: 'south' } as const;
 const MAP = { type: 'machine', kind: 'map' } as const;
+const ZIP = { type: 'machine', kind: 'zip' } as const;
 const FILTER = { type: 'machine', kind: 'filter' } as const;
 const SOURCE = { type: 'observable', kind: 'from' } as const;
 const SOURCE_OF = { type: 'observable', kind: 'of' } as const;
@@ -503,6 +504,40 @@ describe('grid editing', () => {
         ok: false,
         reason: 'machine-port-taken',
       });
+    });
+
+    it('lets a join take a second feeding neighbor, which every other machine refuses', () => {
+      const state = createStage1State();
+      state.economy.cash = 1000;
+      place(state, CONVEYOR_EAST, CENTER);
+      place(state, ZIP, CENTER);
+      place(state, CONVEYOR_EAST, CENTER_WEST); // first stream, from the west
+
+      expect(place(state, CONVEYOR_SOUTH, CENTER_NORTH)).toEqual({ ok: true });
+    });
+
+    it('rejects a third stream into a join, which only has two input ports', () => {
+      const state = createStage1State();
+      state.economy.cash = 1000;
+      place(state, CONVEYOR_EAST, CENTER);
+      place(state, ZIP, CENTER);
+      place(state, CONVEYOR_EAST, CENTER_WEST);
+      place(state, CONVEYOR_SOUTH, CENTER_NORTH);
+
+      expect(place(state, CONVEYOR_WEST, CENTER_EAST)).toEqual({
+        ok: false,
+        reason: 'machine-port-taken',
+      });
+    });
+
+    it('lets a join be dropped onto a pipe that already has two feeders', () => {
+      const state = createStage1State();
+      state.economy.cash = 1000;
+      place(state, CONVEYOR_EAST, CENTER);
+      place(state, CONVEYOR_EAST, CENTER_WEST);
+      place(state, CONVEYOR_SOUTH, CENTER_NORTH);
+
+      expect(place(state, ZIP, CENTER)).toEqual({ ok: true });
     });
 
     it('rejects placing a machine into a spot already surrounded by two feeding neighbors', () => {

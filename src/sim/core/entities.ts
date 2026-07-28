@@ -1,10 +1,10 @@
 import type { MaterialId } from '../content/materials';
-import type { RecipeId } from '../content/recipes';
+import type { JoinRecipeId, RecipeId } from '../content/recipes';
 import type { CreationKind } from '../content/creation-kinds';
 import type { Direction, EntityId, GridPos, PacketId } from './types';
 import type { Port } from './port';
 
-export type MachineKind = 'map' | 'filter' | 'take';
+export type MachineKind = 'map' | 'filter' | 'take' | 'zip';
 
 export interface SourceYield {
   material: MaterialId;
@@ -26,6 +26,10 @@ export interface FilterConfig {
 
 export interface TakeConfig {
   count: number;
+}
+
+export interface ZipConfig {
+  recipeId: JoinRecipeId;
 }
 
 export interface TakeInternal {
@@ -66,7 +70,18 @@ export interface TakeMachineEntity extends Omit<MachineEntityBase, 'internal'> {
   internal: TakeInternal;
 }
 
-export type MachineEntity = MapMachineEntity | FilterMachineEntity | TakeMachineEntity;
+/**
+ * The one machine with more than one input port. Its ports stay capacity-1 like every other
+ * machine's, so a partner that never arrives backs packets up the conveyor rather than growing an
+ * unbounded internal buffer — RxJS `zip`'s real footgun made physical instead of invisible.
+ */
+export interface ZipMachineEntity extends MachineEntityBase {
+  kind: 'zip';
+  config: ZipConfig | null;
+}
+
+export type MachineEntity =
+  MapMachineEntity | FilterMachineEntity | TakeMachineEntity | ZipMachineEntity;
 
 /**
  * No `direction` field: like machines, an observable's output side is derived from adjacent conveyor

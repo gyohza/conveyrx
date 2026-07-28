@@ -11,6 +11,8 @@ import {
   poweredConveyors,
   reachableFromObservables,
   traceReachableMaterials,
+  hasUnwiredInput,
+  observableAtInput,
   traceObservableChain,
   traceUpstreamObservable,
 } from './routing';
@@ -31,6 +33,7 @@ describe('machinePorts', () => {
 
     expect(machinePorts(state, POS)).toEqual({
       inSide: null,
+      inSides: [],
       outSide: null,
       inCount: 0,
       outCount: 0,
@@ -43,6 +46,7 @@ describe('machinePorts', () => {
 
     expect(machinePorts(state, POS)).toEqual({
       inSide: 'west',
+      inSides: ['west'],
       outSide: null,
       inCount: 1,
       outCount: 0,
@@ -55,6 +59,7 @@ describe('machinePorts', () => {
 
     expect(machinePorts(state, POS)).toEqual({
       inSide: null,
+      inSides: [],
       outSide: 'east',
       inCount: 0,
       outCount: 1,
@@ -67,6 +72,7 @@ describe('machinePorts', () => {
 
     expect(machinePorts(state, POS)).toEqual({
       inSide: 'east',
+      inSides: ['east'],
       outSide: null,
       inCount: 1,
       outCount: 0,
@@ -80,6 +86,7 @@ describe('machinePorts', () => {
 
     expect(machinePorts(state, POS)).toEqual({
       inSide: 'west',
+      inSides: ['west'],
       outSide: 'east',
       inCount: 1,
       outCount: 1,
@@ -92,6 +99,7 @@ describe('machinePorts', () => {
 
     expect(machinePorts(state, POS)).toEqual({
       inSide: null,
+      inSides: [],
       outSide: null,
       inCount: 0,
       outCount: 0,
@@ -125,6 +133,7 @@ describe('machinePorts', () => {
 
     expect(machinePorts(state, POS)).toEqual({
       inSide: null,
+      inSides: [],
       outSide: null,
       inCount: 0,
       outCount: 0,
@@ -137,6 +146,7 @@ describe('machinePorts', () => {
 
     expect(machinePorts(state, POS)).toEqual({
       inSide: 'west',
+      inSides: ['west'],
       outSide: null,
       inCount: 1,
       outCount: 0,
@@ -149,6 +159,7 @@ describe('machinePorts', () => {
 
     expect(machinePorts(state, POS)).toEqual({
       inSide: null,
+      inSides: [],
       outSide: 'east',
       inCount: 0,
       outCount: 1,
@@ -162,6 +173,7 @@ describe('machinePorts', () => {
 
     expect(machinePorts(state, POS)).toEqual({
       inSide: 'west',
+      inSides: ['west'],
       outSide: 'east',
       inCount: 1,
       outCount: 1,
@@ -533,7 +545,11 @@ describe('traceObservableChain', () => {
     const state = emptyState();
     const observable = addObservable(state, { x: 0, y: 3 });
 
-    expect(traceObservableChain(state, observable)).toEqual({ machines: [], sink: null });
+    expect(traceObservableChain(state, observable)).toEqual({
+      machines: [],
+      sink: null,
+      joinedAt: null,
+    });
   });
 
   it('finds the sink directly, with no machines, over a plain conveyor run', () => {
@@ -542,7 +558,7 @@ describe('traceObservableChain', () => {
     addConveyor(state, { x: 1, y: 3 }, 'east');
     const sink = addSink(state, { x: 2, y: 3 });
 
-    expect(traceObservableChain(state, observable)).toEqual({ machines: [], sink });
+    expect(traceObservableChain(state, observable)).toEqual({ machines: [], sink, joinedAt: null });
   });
 
   it('collects a machine encountered along the way, then the sink', () => {
@@ -553,7 +569,11 @@ describe('traceObservableChain', () => {
     addConveyor(state, { x: 3, y: 3 }, 'east');
     const sink = addSink(state, { x: 4, y: 3 });
 
-    expect(traceObservableChain(state, observable)).toEqual({ machines: [machine], sink });
+    expect(traceObservableChain(state, observable)).toEqual({
+      machines: [machine],
+      sink,
+      joinedAt: null,
+    });
   });
 
   it('reports the machine but no sink when the chain dead-ends after it', () => {
@@ -562,7 +582,11 @@ describe('traceObservableChain', () => {
     addConveyor(state, { x: 1, y: 3 }, 'east');
     const machine = addMachine(state, 'map', { x: 2, y: 3 });
 
-    expect(traceObservableChain(state, observable)).toEqual({ machines: [machine], sink: null });
+    expect(traceObservableChain(state, observable)).toEqual({
+      machines: [machine],
+      sink: null,
+      joinedAt: null,
+    });
   });
 });
 
@@ -765,5 +789,59 @@ describe('reachableFromObservables', () => {
 
     expect(reachableFromObservables(state).size).toBeGreaterThan(0);
     expect(activeEntityIds(state).size).toBe(0);
+  });
+});
+
+describe('multi-input machines', () => {
+  function zipWithBothStreams() {
+    const state = emptyState();
+    const machine = addMachine(state, 'zip', { x: 3, y: 2 }, undefined, 'east');
+    const north = addObservable(state, { x: 3, y: 0 }, { sequence: ['iron'] });
+    addConveyor(state, { x: 3, y: 1 }, 'south');
+    const west = addObservable(state, { x: 1, y: 2 }, { sequence: ['carbon'] });
+    addConveyor(state, { x: 2, y: 2 }, 'east');
+    return { state, machine, north, west };
+  }
+
+  it('lists every feeding side in compass order, so ports map to sides predictably', () => {
+    const { state, machine } = zipWithBothStreams();
+
+    expect(machinePorts(state, machine.position).inSides).toEqual(['north', 'west']);
+  });
+
+  it('resolves the observable behind each input port', () => {
+    const { state, machine, north, west } = zipWithBothStreams();
+
+    expect(observableAtInput(state, machine, 0)).toBe(north);
+    expect(observableAtInput(state, machine, 1)).toBe(west);
+    expect(observableAtInput(state, machine, 2)).toBeUndefined();
+  });
+
+  it('ends the secondary stream at the join instead of duplicating everything downstream', () => {
+    const { state, machine, north, west } = zipWithBothStreams();
+    addConveyor(state, { x: 4, y: 2 }, 'east');
+    const sink = addSink(state, { x: 5, y: 2 });
+
+    expect(traceObservableChain(state, north)).toEqual({
+      machines: [machine],
+      sink,
+      joinedAt: null,
+    });
+    expect(traceObservableChain(state, west)).toEqual({
+      machines: [],
+      sink: null,
+      joinedAt: machine,
+    });
+  });
+
+  it('flags a join still missing one of its streams', () => {
+    const { state, machine } = zipWithBothStreams();
+    expect(hasUnwiredInput(state, machine)).toBe(false);
+
+    const halfWired = emptyState();
+    const lonely = addMachine(halfWired, 'zip', { x: 3, y: 2 }, undefined, 'east');
+    addConveyor(halfWired, { x: 2, y: 2 }, 'east');
+
+    expect(hasUnwiredInput(halfWired, lonely)).toBe(true);
   });
 });

@@ -6,10 +6,10 @@ import {
   ofSlotCost,
   takeCost,
 } from '../content/economy';
-import { MACHINE_DEFS } from '../content/machine-defs';
+import { MACHINE_DEFS, machineInputCount } from '../content/machine-defs';
 import type { MaterialId } from '../content/materials';
-import { RECIPES } from '../content/recipes';
-import type { RecipeId } from '../content/recipes';
+import { JOIN_RECIPES, RECIPES } from '../content/recipes';
+import type { JoinRecipeId, RecipeId } from '../content/recipes';
 import { CREATION_KINDS } from '../content/creation-kinds';
 import type { CreationKind } from '../content/creation-kinds';
 import { findBaseEntryConveyor, isBaseEntryPoint, isInBaseBuffer, isInsideBase } from './base';
@@ -53,7 +53,8 @@ export type PlaceResult =
 export type ConfigUpdate =
   | { kind: 'map'; recipeId: RecipeId }
   | { kind: 'filter'; allow: MaterialId[] }
-  | { kind: 'take'; count: number };
+  | { kind: 'take'; count: number }
+  | { kind: 'zip'; recipeId: JoinRecipeId };
 
 export type ReconfigureResult =
   | { ok: true; costDelta: number }
@@ -78,12 +79,16 @@ export type EraseResult =
   { ok: true; refund: number; events: SimEvent[] } | { ok: false; reason: 'empty' | 'protected' };
 
 type MachineCostInput =
-  { kind: 'map'; recipeId: RecipeId } | { kind: 'filter' } | { kind: 'take'; count: number };
+  | { kind: 'map'; recipeId: RecipeId }
+  | { kind: 'filter' }
+  | { kind: 'take'; count: number }
+  | { kind: 'zip'; recipeId: JoinRecipeId };
 
 /** Single source of truth for pricing a machine kind — by its default config, a placed entity's own
  * config, or a pending {@link ConfigUpdate} — since all three only ever vary in `kind`/`recipeId`/`count`. */
 function costFor(input: MachineCostInput): number {
   if (input.kind === 'map') return RECIPES[input.recipeId].cost;
+  if (input.kind === 'zip') return JOIN_RECIPES[input.recipeId].cost;
   if (input.kind === 'take') return takeCost(input.count);
   return MACHINE_DEFS[input.kind].cost!;
 }
@@ -96,6 +101,7 @@ function costFor(input: MachineCostInput): number {
  */
 function unconfiguredMachineCost(kind: MachineKind): number {
   if (kind === 'map') return costFor({ kind, recipeId: MACHINE_DEFS.map.availableRecipes![0] });
+  if (kind === 'zip') return costFor({ kind, recipeId: MACHINE_DEFS.zip.availableJoinRecipes![0] });
   if (kind === 'take') return costFor({ kind, count: MACHINE_DEFS.take.availableCounts![0] });
   return costFor({ kind });
 }
@@ -112,6 +118,11 @@ export function machineCost(machine: MachineEntity): number {
     return machine.config
       ? costFor({ kind: machine.kind, recipeId: machine.config.recipeId })
       : unconfiguredMachineCost('map');
+  }
+  if (machine.kind === 'zip') {
+    return machine.config
+      ? costFor({ kind: machine.kind, recipeId: machine.config.recipeId })
+      : unconfiguredMachineCost('zip');
   }
   if (machine.kind === 'take') {
     return machine.config
@@ -137,6 +148,7 @@ export function reconfigureMachine(
   if (state.economy.cash < costDelta) return { ok: false, reason: 'insufficient-cash' };
 
   if (update.kind === 'map') machine.config = { recipeId: update.recipeId };
+  else if (update.kind === 'zip') machine.config = { recipeId: update.recipeId };
   else if (update.kind === 'filter') machine.config = { allow: update.allow };
   else machine.config = { count: update.count };
 
@@ -213,6 +225,17 @@ export function setObservablePeriod(
   return { ok: true, costDelta };
 }
 
+/**
+ * How many streams may feed the entity at `pos`. Only a machine can take more than one, and only
+ * `zip` is one today; an observable is a stream's origin and never accepts an input at all, which
+ * the existing "already has a feeder" check below covers.
+ */
+function inputCapacityAt(state: SimState, pos: GridPos, placingKind?: MachineKind): number {
+  if (placingKind) return machineInputCount(placingKind);
+  const entity = findEntityAt(state, pos);
+  return entity?.kind === 'machine' ? machineInputCount(state.machines[entity.id].kind) : 1;
+}
+
 function conveyorConflictsWithMachinePorts(
   state: SimState,
   pos: GridPos,
@@ -225,14 +248,15 @@ function conveyorConflictsWithMachinePorts(
 
     const pointsAtMachine = dir === direction;
     const ports = machinePorts(state, neighborPos);
-    if (pointsAtMachine ? ports.inCount > 0 : ports.outCount > 0) return true;
+    const capacity = neighbor.kind === 'machine' ? inputCapacityAt(state, neighborPos) : 1;
+    if (pointsAtMachine ? ports.inCount >= capacity : ports.outCount > 0) return true;
   }
   return false;
 }
 
-function entityPortConflict(state: SimState, pos: GridPos): boolean {
+function entityPortConflict(state: SimState, pos: GridPos, placingKind?: MachineKind): boolean {
   const { inCount, outCount } = machinePorts(state, pos);
-  return inCount > 1 || outCount > 1;
+  return inCount > inputCapacityAt(state, pos, placingKind) || outCount > 1;
 }
 
 export function canPlace(state: SimState, request: BuildRequest, pos: GridPos): PlaceResult {
@@ -264,7 +288,7 @@ export function canPlace(state: SimState, request: BuildRequest, pos: GridPos): 
   if (
     request.type === 'conveyor'
       ? conveyorConflictsWithMachinePorts(state, pos, request.direction)
-      : entityPortConflict(state, pos)
+      : entityPortConflict(state, pos, request.type === 'machine' ? request.kind : undefined)
   ) {
     return { ok: false, reason: 'machine-port-taken' };
   }
@@ -284,11 +308,14 @@ function createMachineEntity(
   kind: MachineKind,
   pipeDirection: Direction | undefined,
 ): MachineEntity {
-  const base = { id, position, inputs: [createPort(1)], outputs: [createPort(1)], pipeDirection };
-  if (kind === 'map') {
-    return { ...base, internal: undefined, kind, config: null };
-  }
-  if (kind === 'filter') {
+  const base = {
+    id,
+    position,
+    inputs: Array.from({ length: machineInputCount(kind) }, () => createPort(1)),
+    outputs: [createPort(1)],
+    pipeDirection,
+  };
+  if (kind === 'map' || kind === 'filter' || kind === 'zip') {
     return { ...base, internal: undefined, kind, config: null };
   }
   return {

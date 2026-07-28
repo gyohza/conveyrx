@@ -3,12 +3,15 @@ import { RECIPES } from '../content/recipes';
 import { findBaseEntryConveyor } from './base';
 import { findEntityAt } from './grid';
 import type { ConveyorEntity, MachineEntity, SinkEntity, ObservableEntity } from './entities';
+import type { Port } from './port';
 import type { SimState } from './state';
 import { DIRECTIONS, samePos, translate } from './types';
 import type { Direction, EntityId, GridPos } from './types';
 
 export interface MachinePorts {
   inSide: Direction | null;
+  /** Every feeding side, in compass sweep order — the index a multi-input machine maps to its input ports. */
+  inSides: Direction[];
   outSide: Direction | null;
   inCount: number;
   outCount: number;
@@ -23,7 +26,7 @@ export interface MachinePorts {
 export function machinePorts(state: SimState, position: GridPos): MachinePorts {
   let inSide: Direction | null = null;
   let outSide: Direction | null = null;
-  let inCount = 0;
+  const inSides: Direction[] = [];
   let outCount = 0;
 
   for (const dir of DIRECTIONS) {
@@ -42,14 +45,49 @@ export function machinePorts(state: SimState, position: GridPos): MachinePorts {
     const feedsIn = samePos(translate(neighborPos, neighborDirection), position);
     if (feedsIn) {
       inSide = dir;
-      inCount++;
+      inSides.push(dir);
     } else {
       outSide = dir;
       outCount++;
     }
   }
 
-  return { inSide, outSide, inCount, outCount };
+  return { inSide, inSides, outSide, inCount: inSides.length, outCount };
+}
+
+/**
+ * Which input port the stream arriving from `fromPos` lands in: a machine's feeding sides are
+ * ordered by the compass sweep, and that order *is* the port order. -1 when nothing on that side
+ * feeds this machine.
+ */
+function inputIndexFrom(state: SimState, machine: MachineEntity, fromPos: GridPos): number {
+  const { inSides } = machinePorts(state, machine.position);
+  return inSides.findIndex((dir) => samePos(translate(machine.position, dir), fromPos));
+}
+
+/**
+ * The port a packet arriving from `fromPos` belongs in. Single-input machines ignore the question
+ * entirely; on a multi-input one this is what keeps two streams converging on the same tile
+ * separated, instead of racing for whichever port happens to be free.
+ */
+export function machineInputPort(
+  state: SimState,
+  machine: MachineEntity,
+  fromPos: GridPos | undefined,
+): Port | undefined {
+  if (machine.inputs.length <= 1) return machine.inputs[0];
+  if (!fromPos) return undefined;
+  const index = inputIndexFrom(state, machine, fromPos);
+  return index === -1 ? undefined : machine.inputs[index];
+}
+
+/**
+ * A join with only one stream wired holds its packets forever, backs the belt up behind it, and
+ * keeps draining upkeep — but rejecting it at placement time would make incremental building
+ * impossible, so it is surfaced as a warning instead (the renderer's stranded mark).
+ */
+export function hasUnwiredInput(state: SimState, machine: MachineEntity): boolean {
+  return machinePorts(state, machine.position).inCount < machine.inputs.length;
 }
 
 const DEFAULT_DIRECTION: Direction = 'east';
@@ -242,13 +280,19 @@ export function isObservableConnectedToBase(
 export interface ObservableChain {
   machines: MachineEntity[];
   sink: SinkEntity | null;
+  /**
+   * The multi-input machine this stream is folded into rather than flowing through. Only the
+   * stream on the join's first input port carries the pipe onwards; the others end here, because
+   * downstream of a join there is one stream, not two.
+   */
+  joinedAt: MachineEntity | null;
 }
 
 function followChain(
   state: SimState,
   pos: GridPos,
   dir: Direction,
-  machines: MachineEntity[],
+  chain: ObservableChain,
   visited: Set<string>,
 ): SinkEntity | null {
   const nextPos = translate(pos, dir);
@@ -262,13 +306,17 @@ function followChain(
   if (target.kind === 'sink') return state.sinks[target.id];
   if (target.kind === 'conveyor') {
     const conveyor = state.conveyors[target.id];
-    return followChain(state, conveyor.position, conveyor.direction, machines, visited);
+    return followChain(state, conveyor.position, conveyor.direction, chain, visited);
   }
   if (target.kind === 'machine') {
     const machine = state.machines[target.id];
-    machines.push(machine);
+    if (machine.inputs.length > 1 && inputIndexFrom(state, machine, pos) > 0) {
+      chain.joinedAt = machine;
+      return null;
+    }
+    chain.machines.push(machine);
     const { outSide } = machinePorts(state, machine.position);
-    return outSide ? followChain(state, machine.position, outSide, machines, visited) : null;
+    return outSide ? followChain(state, machine.position, outSide, chain, visited) : null;
   }
   return null;
 }
@@ -277,12 +325,31 @@ export function traceObservableChain(
   state: SimState,
   observable: ObservableEntity,
 ): ObservableChain {
-  const machines: MachineEntity[] = [];
+  const chain: ObservableChain = { machines: [], sink: null, joinedAt: null };
   const { outSide } = machinePorts(state, observable.position);
-  const sink = outSide
-    ? followChain(state, observable.position, outSide, machines, new Set())
-    : null;
-  return { machines, sink };
+  if (outSide) {
+    chain.sink = followChain(state, observable.position, outSide, chain, new Set());
+  }
+  return chain;
+}
+
+/**
+ * The observable feeding one specific input port of a machine — the piece `traceObservableChain`
+ * cannot give you, since it only ever walks downstream. Used to name a join's other stream.
+ */
+export function observableAtInput(
+  state: SimState,
+  machine: MachineEntity,
+  portIndex: number,
+): ObservableEntity | undefined {
+  const { inSides } = machinePorts(state, machine.position);
+  const dir = inSides[portIndex];
+  if (!dir) return undefined;
+  const neighborPos = translate(machine.position, dir);
+  const neighbor = findEntityAt(state, neighborPos);
+  if (!neighbor) return undefined;
+  if (neighbor.kind === 'observable') return state.observables[neighbor.id];
+  return findUpstreamPath(state, neighborPos, new Set())?.observable;
 }
 
 function feedsInto(

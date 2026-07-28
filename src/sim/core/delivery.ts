@@ -2,6 +2,7 @@ import { findBaseEntryConveyor, isInsideBase } from './base';
 import { findEntityAt } from './grid';
 import type { SimEvent } from './events';
 import { tryPushToPort } from './port';
+import { machineInputPort } from './routing';
 import type { SimState } from './state';
 import type { GridPos, PacketId } from './types';
 
@@ -41,7 +42,8 @@ export function tryDeliverTo(
     }
     case 'machine': {
       const machine = state.machines[target.id];
-      if (!tryPushToPort(machine.inputs[0], packetId)) return false;
+      const port = machineInputPort(state, machine, fromPos);
+      if (!port || !tryPushToPort(port, packetId)) return false;
       events.push({ type: 'packetMoved', packetId, position: machine.position });
       return true;
     }

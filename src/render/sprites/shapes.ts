@@ -220,9 +220,22 @@ function drawTakeTile(): Graphics {
   return g;
 }
 
+/** Two strands running in and leaving as one — the only tile whose art has to read as a merge. */
+function drawZipTile(): Graphics {
+  const g = new Graphics();
+  drawBaseTile(g, 0xa16207, 0x713f12);
+  drawOutputNotch(g, 0xfde68a);
+  const stroke = { color: 0xfef3c7, width: 2.5 };
+  g.moveTo(-10, -8).lineTo(-1, -8).lineTo(5, 0).stroke(stroke);
+  g.moveTo(-10, 8).lineTo(-1, 8).lineTo(5, 0).stroke(stroke);
+  g.moveTo(5, 0).lineTo(11, 0).stroke(stroke);
+  return g;
+}
+
 export function drawMachineTile(kind: MachineKind): Graphics {
   if (kind === 'filter') return drawFilterTile();
   if (kind === 'take') return drawTakeTile();
+  if (kind === 'zip') return drawZipTile();
   const g = new Graphics();
   drawBaseTile(g, 0x4f46e5, 0x3730a3);
   drawOutputNotch(g, 0xa5b4fc);

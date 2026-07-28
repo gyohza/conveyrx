@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   declareAllObservables,
   declareObservable,
+  feedsAnotherStream,
   observableVarName,
   subVarName,
   subscribeStatement,
@@ -285,5 +286,62 @@ describe('declareObservable', () => {
         .slice(1)
         .every((line) => line.length <= 60),
     ).toBe(true);
+  });
+});
+
+describe('joins', () => {
+  function boardWithJoin(configured = true) {
+    const state = emptyState(8, 5);
+    const iron = addObservable(state, { x: 3, y: 0 }, { kind: 'from', sequence: ['iron'] });
+    addConveyor(state, { x: 3, y: 1 }, 'south');
+    const carbon = addObservable(state, { x: 1, y: 2 }, { kind: 'from', sequence: ['carbon'] });
+    addConveyor(state, { x: 2, y: 2 }, 'east');
+    addMachine(state, 'zip', { x: 3, y: 2 }, configured ? undefined : null, 'east');
+    addConveyor(state, { x: 4, y: 2 }, 'east');
+    addSink(state, { x: 5, y: 2 });
+    return { state, iron, carbon };
+  }
+
+  it('reads as zipWith on the pipe, naming the other stream rather than inlining it', () => {
+    const { state, iron } = boardWithJoin();
+
+    const code = declareObservable(state, iron, observableVarName(state, iron));
+
+    expect(code).toContain('zipWith(carbon2$)');
+    expect(code).toContain('map(([iron, carbon]) => new Steel(iron, carbon))');
+  });
+
+  it('says what is missing when only one stream is wired in', () => {
+    const state = emptyState(8, 5);
+    const iron = addObservable(state, { x: 3, y: 0 }, { kind: 'from', sequence: ['iron'] });
+    addConveyor(state, { x: 3, y: 1 }, 'south');
+    addMachine(state, 'zip', { x: 3, y: 2 }, undefined, 'east');
+
+    expect(declareObservable(state, iron, observableVarName(state, iron))).toContain(
+      'zipWith(/* connect a second stream */)',
+    );
+  });
+
+  it('leaves the recipe as a to-do while the join is unconfigured', () => {
+    const { state, iron } = boardWithJoin(false);
+
+    expect(declareObservable(state, iron, observableVarName(state, iron))).toContain(
+      'map(/* choose a recipe */)',
+    );
+  });
+
+  it('declares the joined-in stream first, so it exists by the time it is named', () => {
+    const { state } = boardWithJoin();
+
+    const code = declareAllObservables(state);
+
+    expect(code.indexOf('const carbon2$')).toBeLessThan(code.indexOf('const iron1$'));
+  });
+
+  it('marks the joined-in stream as one nothing subscribes to directly', () => {
+    const { state, iron, carbon } = boardWithJoin();
+
+    expect(feedsAnotherStream(state, carbon)).toBe(true);
+    expect(feedsAnotherStream(state, iron)).toBe(false);
   });
 });

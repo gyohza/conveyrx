@@ -2,7 +2,7 @@ import type { MachineKind } from '../core/entities';
 import { FILTER_COST } from './economy';
 import { MATERIALS } from './materials';
 import type { MaterialId } from './materials';
-import type { RecipeId } from './recipes';
+import type { JoinRecipeId, RecipeId } from './recipes';
 
 export interface MachineDef {
   kind: MachineKind;
@@ -13,8 +13,11 @@ export interface MachineDef {
   expandedDescription: string;
   docsUrl: string;
   availableRecipes?: RecipeId[];
+  availableJoinRecipes?: JoinRecipeId[];
   filterableMaterials?: MaterialId[];
   availableCounts?: number[];
+  /** Defaults to 1 — see {@link machineInputCount}. */
+  inputs?: number;
 }
 
 export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
@@ -46,4 +49,22 @@ export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
     docsUrl: 'https://rxjs.dev/api/index/function/take',
     availableCounts: [1, 2, 3, 4, 5, 6, 7, 8, 9],
   },
+  zip: {
+    kind: 'zip',
+    label: 'zip()',
+    description: 'pairs two streams into one',
+    expandedDescription:
+      'Waits until both of its inputs have a packet, then emits them as one pair and consumes both. It pairs strictly by arrival order and never looks at what it is pairing — feed it something its recipe cannot use and the whole subscription errors out, so filter upstream of it.',
+    docsUrl: 'https://rxjs.dev/api/index/function/zip',
+    availableJoinRecipes: ['makeSteel'],
+    inputs: 2,
+  },
 };
+
+/**
+ * How many input ports a machine of this kind gets. Every port is capacity-1 regardless, so this is
+ * only ever about how many distinct streams may feed the tile — see {@link ZipMachineEntity}.
+ */
+export function machineInputCount(kind: MachineKind): number {
+  return MACHINE_DEFS[kind].inputs ?? 1;
+}

@@ -35,7 +35,12 @@ function distinctTexture(): Texture {
 function buildTextures(): GameTextures {
   return {
     packet: distinctTexture(),
-    machine: { map: distinctTexture(), filter: distinctTexture(), take: distinctTexture() },
+    machine: {
+      map: distinctTexture(),
+      filter: distinctTexture(),
+      take: distinctTexture(),
+      zip: distinctTexture(),
+    },
     conveyor: distinctTexture(),
     conveyorCurve: distinctTexture(),
     conveyorGlow: distinctTexture(),

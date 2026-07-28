@@ -1,8 +1,14 @@
 import { MATERIALS } from '@sim/content/materials';
 import type { MaterialId } from '@sim/content/materials';
-import { RECIPES } from '@sim/content/recipes';
-import type { MachineEntity, SourceYield, SinkEntity, ObservableEntity } from '@sim/core/entities';
-import { traceObservableChain } from '@sim/core/routing';
+import { JOIN_RECIPES, RECIPES } from '@sim/content/recipes';
+import type {
+  MachineEntity,
+  SourceYield,
+  SinkEntity,
+  ObservableEntity,
+  ZipMachineEntity,
+} from '@sim/core/entities';
+import { observableAtInput, traceObservableChain } from '@sim/core/routing';
 import { observableCap } from '@sim/core/observable';
 import { periodMs } from '@sim/content/creation-kinds';
 import type { SimState } from '@sim/core/state';
@@ -33,7 +39,33 @@ function wrapCallArgs(fnName: string, items: string[]): string {
   return `${fnName}(\n${inner}\n)`;
 }
 
-function operatorFor(machine: MachineEntity): string {
+/**
+ * A join reads as `zipWith` rather than the standalone `zip(a$, b$)` for one reason: on the board it
+ * is a tile sitting on a belt, exactly like `map` and `filter`, and `zipWith` is the form that keeps
+ * it inside the same `.pipe()`. The stream on the join's other input is named, not inlined — it is a
+ * real observable declared above, and `zipWith` subscribes to it internally, which is why nothing
+ * ever calls `.subscribe()` on it directly.
+ */
+function joinOperators(state: SimState, machine: MachineEntity): string[] {
+  if (machine.kind !== 'zip') return [];
+  const partner = observableAtInput(state, machine, 1);
+  const partnerVar = partner ? observableVarName(state, partner) : '/* connect a second stream */';
+  if (!machine.config) return [`zipWith(${partnerVar})`, 'map(/* choose a recipe */)'];
+
+  const recipe = JOIN_RECIPES[machine.config.recipeId];
+  const [left, right] = recipe.from.map(materialIdentifier);
+  const product = MATERIALS[recipe.to].label;
+  return [
+    `zipWith(${partnerVar})`,
+    `map(([${left}, ${right}]) => new ${product}(${left}, ${right}))`,
+  ];
+}
+
+function operatorsFor(state: SimState, machine: MachineEntity): string[] {
+  return machine.kind === 'zip' ? joinOperators(state, machine) : [operatorFor(machine)];
+}
+
+function operatorFor(machine: Exclude<MachineEntity, ZipMachineEntity>): string {
   if (machine.kind === 'map') {
     if (!machine.config) return 'map(/* choose a recipe */)';
     const recipe = RECIPES[machine.config.recipeId];
@@ -127,7 +159,10 @@ export function declareObservable(
 ): string {
   const { machines } = traceObservableChain(state, observable);
   const materialsVar = `${varName.replace('$', '')}Materials`;
-  const operators = [...leadingOperators(observable, materialsVar), ...machines.map(operatorFor)];
+  const operators = [
+    ...leadingOperators(observable, materialsVar),
+    ...machines.flatMap((machine) => operatorsFor(state, machine)),
+  ];
   const pipe = (emission: string): string =>
     operators.length === 0
       ? `const ${varName} = ${emission};`
@@ -188,10 +223,23 @@ export function unsubscribeStatement(subName: string): string {
   return `${subName}.unsubscribe();`;
 }
 
+/**
+ * True for a stream that ends by being folded into a join rather than by reaching a subscriber.
+ * `zipWith` subscribes it internally, so it is declared but never subscribed to in its own right —
+ * and it has to be declared *before* the stream that names it.
+ */
+export function feedsAnotherStream(state: SimState, observable: ObservableEntity): boolean {
+  return traceObservableChain(state, observable).joinedAt !== null;
+}
+
 export function declareAllObservables(state: SimState): string {
   const observables = Object.values(state.observables);
   if (observables.length === 0) return '// build an `of` observable onto a source to get started';
-  return observables
+  const joinedFirst = [
+    ...observables.filter((observable) => feedsAnotherStream(state, observable)),
+    ...observables.filter((observable) => !feedsAnotherStream(state, observable)),
+  ];
+  return joinedFirst
     .map((observable) => declareObservable(state, observable, observableVarName(state, observable)))
     .join('\n\n');
 }

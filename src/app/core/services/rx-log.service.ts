@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
   declareAllObservables,
+  feedsAnotherStream,
   observableVarName,
   subVarName,
   subscribeStatement,
@@ -34,23 +35,28 @@ export class RxLogService {
     this.everSubscribed.clear();
   }
 
-  /** One shared `.subscribe()`/`.unsubscribe()` call fans out to every observable currently on the board. */
+  /**
+   * One shared `.subscribe()`/`.unsubscribe()` call fans out to every observable currently on the
+   * board — except one folded into a join, which `zipWith` subscribes to internally.
+   */
   private logToggle(subscribed: boolean): void {
     const state = this.engine.state();
-    const lines = Object.values(state.observables).map((observable) => {
-      if (subscribed) {
-        const line = subscribeStatement(
-          state,
-          observable,
-          observableVarName(state, observable),
-          subVarName(state, observable),
-          !this.everSubscribed.has(observable.id),
-        );
-        this.everSubscribed.add(observable.id);
-        return line;
-      }
-      return unsubscribeStatement(subVarName(state, observable));
-    });
+    const lines = Object.values(state.observables)
+      .filter((observable) => !feedsAnotherStream(state, observable))
+      .map((observable) => {
+        if (subscribed) {
+          const line = subscribeStatement(
+            state,
+            observable,
+            observableVarName(state, observable),
+            subVarName(state, observable),
+            !this.everSubscribed.has(observable.id),
+          );
+          this.everSubscribed.add(observable.id);
+          return line;
+        }
+        return unsubscribeStatement(subVarName(state, observable));
+      });
 
     this.activitySignal.update((prev) => [...prev, ...lines]);
   }

@@ -7,12 +7,19 @@ describe('handler registry', () => {
     const mapHandler: MachineHandler = { kind: 'map', step: () => [] };
     const filterHandler: MachineHandler = { kind: 'filter', step: () => [] };
     const takeHandler: MachineHandler = { kind: 'take', step: () => [] };
+    const zipHandler: MachineHandler = { kind: 'zip', step: () => [] };
 
-    registerHandlers({ map: mapHandler, filter: filterHandler, take: takeHandler });
+    registerHandlers({
+      map: mapHandler,
+      filter: filterHandler,
+      take: takeHandler,
+      zip: zipHandler,
+    });
 
     expect(getHandler('map')).toBe(mapHandler);
     expect(getHandler('filter')).toBe(filterHandler);
     expect(getHandler('take')).toBe(takeHandler);
+    expect(getHandler('zip')).toBe(zipHandler);
   });
 
   it('throws a clear error when no handler is registered for a machine kind', () => {

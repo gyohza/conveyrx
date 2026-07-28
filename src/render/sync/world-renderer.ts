@@ -2,7 +2,7 @@ import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
 import { MATERIALS } from '@sim/content/materials';
 import type { MaterialId } from '@sim/content/materials';
-import { RECIPES } from '@sim/content/recipes';
+import { JOIN_RECIPES, RECIPES } from '@sim/content/recipes';
 import { TICK_MS } from '@sim/content/timing';
 import { SUBSCRIBER_COST } from '@sim/content/economy';
 import type { CreationKind } from '@sim/content/creation-kinds';
@@ -19,6 +19,7 @@ import { findEntityAt } from '@sim/core/grid';
 import {
   conveyorInSide,
   conveyorLanes,
+  hasUnwiredInput,
   isBasePowered,
   machinePorts,
   poweredConveyors,
@@ -158,6 +159,11 @@ function machineSubLabel(machine: MachineEntity): string {
   }
   if (machine.kind === 'filter') {
     return `pass ${machine.config.allow.map((m) => MATERIALS[m].shortLabel).join('')}`;
+  }
+  if (machine.kind === 'zip') {
+    const recipe = JOIN_RECIPES[machine.config.recipeId];
+    const inputs = recipe.from.map((m) => MATERIALS[m].shortLabel).join('+');
+    return `${inputs}→${MATERIALS[recipe.to].shortLabel}`;
   }
   return `n = ${machine.config.count}`;
 }
@@ -463,7 +469,7 @@ export class WorldRenderer {
         machine.position,
         outSide ?? 'east',
       );
-      if (!reachable.has(machine.id) || !machine.config) {
+      if (!reachable.has(machine.id) || !machine.config || hasUnwiredInput(state, machine)) {
         tile.alpha = STRANDED_ALPHA;
         this.addStrandedMark(machine.position);
       }
