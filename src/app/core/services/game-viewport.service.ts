@@ -1,6 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { FIT_CAMERA, MAX_ZOOM, MIN_ZOOM, isFitted } from '@render/camera';
-import type { Camera } from '@render/camera';
+import { DEFAULT_CAMERA_VIEW, canZoomIn, canZoomOut, isFitted } from '@render/camera';
+import type { CameraView } from '@render/camera';
 import type { PixiGameApp } from '@render/pixi-app';
 import type { GridPos, GridRect } from '@sim/core/types';
 
@@ -10,21 +10,21 @@ export class GameViewportService {
   /** True once the Pixi canvas has mounted and registered — grid-anchored UI can't position before this. */
   readonly ready = signal(false);
 
-  private readonly cameraSignal = signal<Camera>(FIT_CAMERA);
-  readonly zoom = computed(() => this.cameraSignal().zoom);
-  readonly isFitted = computed(() => isFitted(this.cameraSignal()));
-  readonly canZoomIn = computed(() => this.cameraSignal().zoom < MAX_ZOOM);
-  readonly canZoomOut = computed(() => this.cameraSignal().zoom > MIN_ZOOM);
+  private readonly viewSignal = signal<CameraView>(DEFAULT_CAMERA_VIEW);
+  readonly zoom = computed(() => this.viewSignal().camera.zoom);
+  readonly isFitted = computed(() => isFitted(this.viewSignal()));
+  readonly canZoomIn = computed(() => canZoomIn(this.viewSignal()));
+  readonly canZoomOut = computed(() => canZoomOut(this.viewSignal()));
 
   register(app: PixiGameApp): void {
     this.app = app;
-    app.onCameraChange = (camera) => this.cameraSignal.set(camera);
+    app.onCameraChange = (view) => this.viewSignal.set(view);
     this.ready.set(true);
   }
 
   clear(): void {
     this.app = null;
-    this.cameraSignal.set(FIT_CAMERA);
+    this.viewSignal.set(DEFAULT_CAMERA_VIEW);
     this.ready.set(false);
   }
 
@@ -34,7 +34,7 @@ export class GameViewportService {
    * it those overlays would stay pinned to stale screen coordinates while the world slid underneath.
    */
   gridCellRect(pos: GridPos): DOMRect | null {
-    this.cameraSignal();
+    this.viewSignal();
     return this.app?.gridCellRect(pos) ?? null;
   }
 

@@ -20,15 +20,18 @@ import {
   targetCellFromPoint,
 } from './pixi-app-geometry';
 import {
-  FIT_CAMERA,
+  DEFAULT_CAMERA_VIEW,
   ZOOM_STEP,
   cameraOrigin,
   clampCamera,
+  fitCamera,
+  fitZoom,
+  isFitted,
   panCamera,
   zoomCameraAt,
   zoomCameraBy,
 } from './camera';
-import type { Camera, Size } from './camera';
+import type { Camera, CameraView, Size } from './camera';
 
 export interface InteractionHandlers {
   onHover(pos: GridPos | null): void;
@@ -99,7 +102,6 @@ export class PixiGameApp {
   private gridSize = { width: 0, height: 0 };
   private observablePositions = new Map<string, EntityId>();
   private baseRect: GridRect | null = null;
-  private baseScale = 1;
   private painting = false;
   private lastPaintedCell: GridPos | null = null;
   private pendingPipeStart: { pos: GridPos; observableId?: EntityId } | null = null;
@@ -107,16 +109,22 @@ export class PixiGameApp {
   private resizingEdge: Direction | null = null;
   private readonly backdrop = new Graphics();
   private resizeObserver: ResizeObserver | null = null;
-  private camera: Camera = FIT_CAMERA;
-  /** Grid size in screen pixels at `baseScale` alone — the reference the camera zooms relative to. */
-  private fittedSize: Size = { width: 0, height: 0 };
+  private camera: Camera = DEFAULT_CAMERA_VIEW.camera;
+  /** Grid size in unscaled world pixels — what the camera's absolute zoom multiplies. */
+  private gridPixels: Size = { width: 0, height: 0 };
+  /**
+   * Whether the view is still tracking "show me everything". Stays true until the player zooms or
+   * pans, so a landing expansion pulls the camera back to reveal the new ground, and stays false
+   * afterwards so the same expansion never yanks a player out of the corner they were working in.
+   */
+  private followingFit = true;
   private spaceHeld = false;
   private pointerOverCanvas = false;
   private panFrom: { x: number; y: number } | null = null;
   private readonly windowListeners: (() => void)[] = [];
 
   /** Notified after every camera move, so grid-anchored DOM overlays can re-place themselves. */
-  onCameraChange?: (camera: Camera) => void;
+  onCameraChange?: (view: CameraView) => void;
 
   private constructor(
     private readonly app: Application,
@@ -266,46 +274,51 @@ export class PixiGameApp {
     const gridW = this.gridSize.width * CELL_SIZE;
     const gridH = this.gridSize.height * CELL_SIZE;
     if (gridW === 0 || gridH === 0) return;
-    const scale = Math.min(
-      2.4,
-      Math.max(0.4, Math.min((width - 24) / gridW, (height - 24) / gridH)),
-    );
-    this.baseScale = scale;
-    this.fittedSize = { width: gridW * scale, height: gridH * scale };
-    this.applyCamera(this.camera);
+    this.gridPixels = { width: gridW, height: gridH };
+    this.applyCamera(this.followingFit ? this.fitCamera() : this.camera);
     this.app.stage.hitArea = this.app.screen;
+  }
+
+  private fitCamera(): Camera {
+    return fitCamera(this.gridPixels, this.app.screen);
+  }
+
+  private cameraView(): CameraView {
+    return { camera: this.camera, fitZoom: fitZoom(this.gridPixels, this.app.screen) };
   }
 
   /** Clamps against the current viewport, moves the world to match, and announces the result. */
   private applyCamera(camera: Camera): void {
-    this.camera = clampCamera(camera, this.fittedSize, this.app.screen);
+    this.camera = clampCamera(camera, this.gridPixels, this.app.screen);
     this.world.scale.set(this.worldScale);
-    const origin = cameraOrigin(this.camera, this.fittedSize, this.app.screen);
+    const origin = cameraOrigin(this.camera, this.gridPixels, this.app.screen);
     this.world.position.set(origin.x, origin.y);
-    this.onCameraChange?.(this.camera);
+    const view = this.cameraView();
+    this.followingFit = isFitted(view);
+    this.onCameraChange?.(view);
   }
 
   private get worldScale(): number {
-    return this.baseScale * this.camera.zoom;
+    return this.camera.zoom;
   }
 
   zoomIn(): void {
-    this.applyCamera(zoomCameraBy(this.camera, ZOOM_STEP, this.fittedSize, this.app.screen));
+    this.applyCamera(zoomCameraBy(this.camera, ZOOM_STEP, this.gridPixels, this.app.screen));
   }
 
   zoomOut(): void {
-    this.applyCamera(zoomCameraBy(this.camera, 1 / ZOOM_STEP, this.fittedSize, this.app.screen));
+    this.applyCamera(zoomCameraBy(this.camera, 1 / ZOOM_STEP, this.gridPixels, this.app.screen));
   }
 
   /** Back to the whole grid, centred — the view a player starts every session on. */
   resetView(): void {
-    this.applyCamera(FIT_CAMERA);
+    this.applyCamera(this.fitCamera());
   }
 
   /**
-   * Animates the world's alpha and a scale multiplier of `baseScale` (the current fit-to-viewport
-   * scale from `layout()`) over `durationMs`, resolving once it reaches the target. Reads the
-   * starting point from the world's current alpha/scale, so callers set that up beforehand.
+   * Animates the world's alpha and a scale multiplier of the camera's current zoom over
+   * `durationMs`, resolving once it reaches the target. Reads the starting point from the world's
+   * current alpha/scale, so callers set that up beforehand.
    */
   private animateWorld(
     alphaTo: number,
@@ -402,7 +415,7 @@ export class PixiGameApp {
       const rect = this.app.canvas.getBoundingClientRect();
       const anchor = { x: event.clientX - rect.left, y: event.clientY - rect.top };
       this.applyCamera(
-        zoomCameraAt(this.camera, wheelZoomFactor(event), anchor, this.fittedSize, this.app.screen),
+        zoomCameraAt(this.camera, wheelZoomFactor(event), anchor, this.gridPixels, this.app.screen),
       );
     };
     this.app.canvas.addEventListener('wheel', onWheel, { passive: false });
@@ -459,7 +472,7 @@ export class PixiGameApp {
             this.camera,
             event.global.x - this.panFrom.x,
             event.global.y - this.panFrom.y,
-            this.fittedSize,
+            this.gridPixels,
             this.app.screen,
           ),
         );

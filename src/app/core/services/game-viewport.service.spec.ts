@@ -2,7 +2,7 @@ import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { GameViewportService } from './game-viewport.service';
-import { MAX_ZOOM, MIN_ZOOM } from '@render/camera';
+import { MAX_ZOOM } from '@render/camera';
 import type { PixiGameApp } from '@render/pixi-app';
 
 describe('GameViewportService', () => {
@@ -103,7 +103,7 @@ describe('GameViewportService', () => {
       const viewport = TestBed.inject(GameViewportService);
       viewport.register(app);
 
-      app.onCameraChange?.({ zoom: 2, panX: 10, panY: 0 });
+      app.onCameraChange?.({ camera: { zoom: 2, panX: 10, panY: 0 }, fitZoom: 0.5 });
 
       expect(viewport.zoom()).toBe(2);
       expect(viewport.isFitted()).toBe(false);
@@ -128,11 +128,11 @@ describe('GameViewportService', () => {
       const viewport = TestBed.inject(GameViewportService);
       viewport.register(app);
 
-      app.onCameraChange?.({ zoom: MAX_ZOOM, panX: 0, panY: 0 });
+      app.onCameraChange?.({ camera: { zoom: MAX_ZOOM, panX: 0, panY: 0 }, fitZoom: 0.5 });
       expect(viewport.canZoomIn()).toBe(false);
       expect(viewport.canZoomOut()).toBe(true);
 
-      app.onCameraChange?.({ zoom: MIN_ZOOM, panX: 0, panY: 0 });
+      app.onCameraChange?.({ camera: { zoom: 0.5, panX: 0, panY: 0 }, fitZoom: 0.5 });
       expect(viewport.canZoomIn()).toBe(true);
       expect(viewport.canZoomOut()).toBe(false);
     });
@@ -141,7 +141,7 @@ describe('GameViewportService', () => {
       const app = fakeApp();
       const viewport = TestBed.inject(GameViewportService);
       viewport.register(app);
-      app.onCameraChange?.({ zoom: 3, panX: 0, panY: 0 });
+      app.onCameraChange?.({ camera: { zoom: 3, panX: 0, panY: 0 }, fitZoom: 0.5 });
 
       viewport.clear();
 
@@ -157,7 +157,7 @@ describe('GameViewportService', () => {
       );
       placement();
 
-      app.onCameraChange?.({ zoom: 2, panX: 0, panY: 0 });
+      app.onCameraChange?.({ camera: { zoom: 2, panX: 0, panY: 0 }, fitZoom: 0.5 });
       placement();
 
       expect(app.gridCellRect).toHaveBeenCalledTimes(2);

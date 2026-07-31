@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ZoomControlsComponent } from './zoom-controls.component';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
-import { MAX_ZOOM, MIN_ZOOM } from '@render/camera';
+import { MAX_ZOOM } from '@render/camera';
 import type { PixiGameApp } from '@render/pixi-app';
 
 function fakeApp(): PixiGameApp {
@@ -32,10 +32,11 @@ describe('ZoomControlsComponent', () => {
     fixture.detectChanges();
 
     findButton(fixture, 'Zoom in').click();
-    findButton(fixture, 'Zoom out').click();
 
-    app.onCameraChange?.({ zoom: 2, panX: 0, panY: 0 });
+    // Zooming out and fitting are both no-ops — and so disabled — until the view leaves the fit.
+    app.onCameraChange?.({ camera: { zoom: 2, panX: 0, panY: 0 }, fitZoom: 0.5 });
     fixture.detectChanges();
+    findButton(fixture, 'Zoom out').click();
     findButton(fixture, 'Fit the whole grid in view').click();
 
     expect(app.zoomIn).toHaveBeenCalledOnce();
@@ -48,7 +49,7 @@ describe('ZoomControlsComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('100%');
 
-    app.onCameraChange?.({ zoom: 2.5, panX: 0, panY: 0 });
+    app.onCameraChange?.({ camera: { zoom: 2.5, panX: 0, panY: 0 }, fitZoom: 0.5 });
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('250%');
@@ -60,7 +61,7 @@ describe('ZoomControlsComponent', () => {
 
     expect(findButton(fixture, 'Fit the whole grid in view').disabled).toBe(true);
 
-    app.onCameraChange?.({ zoom: 2, panX: 0, panY: 0 });
+    app.onCameraChange?.({ camera: { zoom: 2, panX: 0, panY: 0 }, fitZoom: 0.5 });
     fixture.detectChanges();
 
     expect(findButton(fixture, 'Fit the whole grid in view').disabled).toBe(false);
@@ -70,12 +71,12 @@ describe('ZoomControlsComponent', () => {
     const fixture = TestBed.createComponent(ZoomControlsComponent);
     fixture.detectChanges();
 
-    app.onCameraChange?.({ zoom: MAX_ZOOM, panX: 0, panY: 0 });
+    app.onCameraChange?.({ camera: { zoom: MAX_ZOOM, panX: 0, panY: 0 }, fitZoom: 0.5 });
     fixture.detectChanges();
     expect(findButton(fixture, 'Zoom in').disabled).toBe(true);
     expect(findButton(fixture, 'Zoom out').disabled).toBe(false);
 
-    app.onCameraChange?.({ zoom: MIN_ZOOM, panX: 0, panY: 0 });
+    app.onCameraChange?.({ camera: { zoom: 0.5, panX: 0, panY: 0 }, fitZoom: 0.5 });
     fixture.detectChanges();
     expect(findButton(fixture, 'Zoom in').disabled).toBe(false);
     expect(findButton(fixture, 'Zoom out').disabled).toBe(true);
