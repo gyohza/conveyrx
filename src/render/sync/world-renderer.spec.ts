@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { GameTextures } from '../sprites/game-textures';
 import { PLUG_PRONG_LENGTH } from '../sprites/shapes';
 import {
@@ -16,7 +16,7 @@ import {
   craterField,
 } from './world-renderer';
 import { textWidthAt } from '../label-fit';
-import { STAGE1_SOURCES, createStage1State } from '@sim/content/stage1-layout';
+import { FINAL_GRID, STAGE1_SOURCES, createStage1State } from '@sim/content/stage1-layout';
 import type { SourceSpec } from '@sim/core/entities';
 import { makeSource } from '@sim/content/sources';
 import { MATERIALS } from '@sim/content/materials';
@@ -1103,6 +1103,35 @@ describe('WorldRenderer', () => {
       renderer.setSelection(null);
       expect(selection.visible).toBe(false);
     });
+  });
+});
+
+describe('ground draw cost', () => {
+  /** How many separate fill/stroke operations the ground costs — Pixi's per-op batching overhead. */
+  function groundOps(width: number, height: number): number {
+    const { renderer } = buildRenderer();
+    const fill = vi.spyOn(Graphics.prototype, 'fill');
+    const stroke = vi.spyOn(Graphics.prototype, 'stroke');
+    try {
+      renderer.buildStatic(emptyState(width, height));
+      return fill.mock.calls.length + stroke.mock.calls.length;
+    } finally {
+      fill.mockRestore();
+      stroke.mockRestore();
+    }
+  }
+
+  it('does not pay a draw call per cell — the checkerboard and gridlines are batched by colour', () => {
+    const small = groundOps(7, 5);
+    const large = groundOps(60, 40);
+
+    // 60x40 has ~68x the cells of 7x5. A per-cell cost would show up here as a similar multiple;
+    // what is left scales with map *area* (craters), which is a far smaller constant.
+    expect(large).toBeLessThan(small * 8);
+  });
+
+  it('keeps the largest map the expansion ladder can reach inside a sane draw budget', () => {
+    expect(groundOps(FINAL_GRID.width, FINAL_GRID.height)).toBeLessThan(600);
   });
 });
 

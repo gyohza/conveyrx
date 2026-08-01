@@ -284,23 +284,70 @@ export function craterField(width: number, height: number): CraterSpec[] {
   return accepted;
 }
 
+/**
+ * Rim widths are quantised onto this many buckets so every crater sharing a bucket strokes in one
+ * call. A continuous `r * 0.16` would mean one stroke per crater, and crater count grows with map
+ * area — the difference between a handful of strokes and several hundred on a full-size map.
+ */
+const CRATER_RIM_WIDTH_BUCKETS = 4;
+const CRATER_RIM_MIN_WIDTH = 1.5;
+const CRATER_RIM_MAX_WIDTH = 7;
+
+function craterRimWidth(r: number): number {
+  const raw = Math.max(CRATER_RIM_MIN_WIDTH, r * 0.16);
+  const span = CRATER_RIM_MAX_WIDTH - CRATER_RIM_MIN_WIDTH;
+  const bucket = Math.round(((raw - CRATER_RIM_MIN_WIDTH) / span) * (CRATER_RIM_WIDTH_BUCKETS - 1));
+  return CRATER_RIM_MIN_WIDTH + (bucket / (CRATER_RIM_WIDTH_BUCKETS - 1)) * span;
+}
+
 function drawCraters(g: Graphics, width: number, height: number): void {
-  for (const { cx, cy, r } of craterField(width, height)) {
-    g.circle(cx, cy, r).fill({ color: 0x323234, alpha: 0.3 });
-    g.circle(cx + r * 0.2, cy + r * 0.2, r * 0.72).fill({ color: 0x282829, alpha: 0.26 });
-    // Without this moveTo, arc() continues from the Graphics cursor's last position (unlike
-    // circle()), drawing a stray line back to the previous crater's rim.
-    const rimStart = Math.PI * 1.05;
-    const rimEnd = Math.PI * 1.85;
-    const rimR = r * 0.94;
-    g.moveTo(cx + rimR * Math.cos(rimStart), cy + rimR * Math.sin(rimStart))
-      .arc(cx, cy, rimR, rimStart, rimEnd)
-      .stroke({ color: 0x6c6c72, width: Math.max(1.5, r * 0.16), alpha: 0.32 });
+  const craters = craterField(width, height);
+  if (craters.length === 0) return;
+
+  for (const { cx, cy, r } of craters) g.circle(cx, cy, r);
+  g.fill({ color: 0x323234, alpha: 0.3 });
+
+  for (const { cx, cy, r } of craters) g.circle(cx + r * 0.2, cy + r * 0.2, r * 0.72);
+  g.fill({ color: 0x282829, alpha: 0.26 });
+
+  const rimStart = Math.PI * 1.05;
+  const rimEnd = Math.PI * 1.85;
+  const byRimWidth = new Map<number, CraterSpec[]>();
+  for (const crater of craters) {
+    const rimWidth = craterRimWidth(crater.r);
+    const bucket = byRimWidth.get(rimWidth);
+    if (bucket) bucket.push(crater);
+    else byRimWidth.set(rimWidth, [crater]);
   }
+  for (const [rimWidth, bucket] of byRimWidth) {
+    for (const { cx, cy, r } of bucket) {
+      // Without this moveTo, arc() continues from the Graphics cursor's last position (unlike
+      // circle()), drawing a stray line back to the previous crater's rim.
+      const rimR = r * 0.94;
+      g.moveTo(cx + rimR * Math.cos(rimStart), cy + rimR * Math.sin(rimStart)).arc(
+        cx,
+        cy,
+        rimR,
+        rimStart,
+        rimEnd,
+      );
+    }
+    g.stroke({ color: 0x6c6c72, width: rimWidth, alpha: 0.32 });
+  }
+}
+
+interface Speck {
+  x: number;
+  y: number;
+  r: number;
 }
 
 function drawGrain(g: Graphics, width: number, height: number): void {
   const lattice = 9;
+  // Grain is dense enough that a fill per speck runs to five figures on a full-size map; the two
+  // tones are collected and stroked as two batched paths instead.
+  const light: Speck[] = [];
+  const dark: Speck[] = [];
   for (let gy = 0; gy < height / lattice + 1; gy++) {
     for (let gx = 0; gx < width / lattice + 1; gx++) {
       const roll = hash2(gx + 0.11, gy + 0.37);
@@ -308,12 +355,17 @@ function drawGrain(g: Graphics, width: number, height: number): void {
       const cx = (gx + hash2(gx + 0.6, gy + 0.2)) * lattice;
       const cy = (gy + hash2(gx + 0.2, gy + 0.6)) * lattice;
       if (cx > width || cy > height) continue;
-      const light = roll < 0.11;
-      g.circle(cx, cy, 0.6 + hash2(gx + 0.8, gy + 0.4) * 0.7).fill({
-        color: light ? 0x68686c : 0x323234,
-        alpha: light ? 0.28 : 0.2,
-      });
+      const speck = { x: cx, y: cy, r: 0.6 + hash2(gx + 0.8, gy + 0.4) * 0.7 };
+      (roll < 0.11 ? light : dark).push(speck);
     }
+  }
+  if (light.length > 0) {
+    for (const { x, y, r } of light) g.circle(x, y, r);
+    g.fill({ color: 0x68686c, alpha: 0.28 });
+  }
+  if (dark.length > 0) {
+    for (const { x, y, r } of dark) g.circle(x, y, r);
+    g.fill({ color: 0x323234, alpha: 0.2 });
   }
 }
 
@@ -671,28 +723,32 @@ export class WorldRenderer {
   private drawGridBackground(state: SimState): Graphics {
     const g = new Graphics();
     const { width, height } = state.grid;
+    const pixelWidth = width * CELL_SIZE;
+    const pixelHeight = height * CELL_SIZE;
+
+    // One fill for the ground, one for the checker's light squares on top. A fill per cell is what
+    // the small starting map could afford and a full-size one cannot.
+    g.rect(0, 0, pixelWidth, pixelHeight).fill({ color: 0x78787e });
     for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const even = (x + y) % 2 === 0;
-        g.rect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE).fill({
-          color: even ? 0x74747a : 0x78787e,
-        });
+      for (let x = y % 2; x < width; x += 2) {
+        g.rect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
       }
     }
-    drawCraters(g, width * CELL_SIZE, height * CELL_SIZE);
-    drawGrain(g, width * CELL_SIZE, height * CELL_SIZE);
-    drawSurfaceShading(g, width * CELL_SIZE, height * CELL_SIZE);
+    g.fill({ color: 0x74747a });
+
+    drawCraters(g, pixelWidth, pixelHeight);
+    drawGrain(g, pixelWidth, pixelHeight);
+    drawSurfaceShading(g, pixelWidth, pixelHeight);
+
     for (let x = 0; x <= width; x++) {
-      g.moveTo(x * CELL_SIZE, 0)
-        .lineTo(x * CELL_SIZE, height * CELL_SIZE)
-        .stroke({ color: 0x444448, width: 1 });
+      g.moveTo(x * CELL_SIZE, 0).lineTo(x * CELL_SIZE, pixelHeight);
     }
     for (let y = 0; y <= height; y++) {
-      g.moveTo(0, y * CELL_SIZE)
-        .lineTo(width * CELL_SIZE, y * CELL_SIZE)
-        .stroke({ color: 0x444448, width: 1 });
+      g.moveTo(0, y * CELL_SIZE).lineTo(pixelWidth, y * CELL_SIZE);
     }
-    g.rect(0, 0, width * CELL_SIZE, height * CELL_SIZE).stroke({ color: 0x6c6c72, width: 2 });
+    g.stroke({ color: 0x444448, width: 1 });
+
+    g.rect(0, 0, pixelWidth, pixelHeight).stroke({ color: 0x6c6c72, width: 2 });
 
     // Craters/shading are drawn as plain unclipped shapes and can extend past a cell near the
     // grid's edge (or, for the shading, well past it by design) — mask them to the play field's
