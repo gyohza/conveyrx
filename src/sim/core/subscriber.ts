@@ -209,13 +209,15 @@ export function isSubscriberRegion(state: SimState, pos: GridPos): boolean {
 }
 
 /**
- * Whether `edge` is currently allowed to grow: never the wall the pipe enters through, and never
- * anything but the subscription's already-committed direction once one exists. Shared by `growSubscription`
- * and the cursor-feedback path, so there's exactly one place that answers "can this wall move."
+ * Whether `edge` is currently allowed to grow: never while the subscription is live, never the wall
+ * the pipe enters through, and never anything but the subscription's already-committed direction once
+ * one exists. Shared by `growSubscription` and the cursor-feedback path, so there's exactly one place
+ * that answers "can this wall move."
  */
 export function isEdgeGrowable(state: SimState, edge: Direction): boolean {
   const box = state.subscriber;
   if (!box || !state.base) return false;
+  if (!canEditSubscription(state)) return false;
   if (blockedEntryEdge(state) === edge) return false;
   if (box.committedDirection !== null && box.committedDirection !== edge) return false;
   return true;
@@ -231,6 +233,7 @@ export function isEdgeGrowable(state: SimState, edge: Direction): boolean {
 export function growSubscription(state: SimState, edge: Direction, direction: 1 | -1): boolean {
   const box = state.subscriber;
   if (!box || !state.base) return false;
+  if (!canEditSubscription(state)) return false;
   const expanding = edgeIsMax(edge) ? direction > 0 : direction < 0;
   return expanding
     ? growStep(state, box, edge, direction)
@@ -270,6 +273,17 @@ function collapseStep(
  */
 export function canEditSubscription(state: SimState): boolean {
   return !state.subscribed;
+}
+
+/**
+ * A slot the player is about to be refused: a real column/row of a subscription that is currently
+ * live. Drives the cursor and the status-strip explanation, so the freeze announces itself on hover
+ * rather than swallowing the click in silence.
+ */
+export function isSubscriberSlotFrozen(state: SimState, pos: GridPos): boolean {
+  const box = state.subscriber;
+  if (!box || !state.base || canEditSubscription(state)) return false;
+  return subscriberSlotAt(box, state.base, pos) !== null;
 }
 
 /**

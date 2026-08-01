@@ -124,6 +124,7 @@ export class GameCanvasComponent {
       canGrowSubscriberEdge: (edge) => this.engine.isEdgeGrowable(edge),
       isSubscriberRegion: (pos) => this.engine.isSubscriberRegion(pos),
       isClickable: (pos) => this.isClickable(pos),
+      isRefused: (pos) => this.engine.isSubscriberSlotFrozen(pos),
       isInteractionAllowed: (pos) => this.onboarding.isMapInteractionAllowed(pos),
     });
     this.subscriptions.push(

@@ -15,7 +15,10 @@ import { MaterialIconComponent } from '@app/shared/material-icon.component';
     <div
       class="flex min-h-9 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-800 bg-slate-900 px-4 py-1.5 text-xs text-slate-400"
     >
-      @if (selectedMachine(); as machine) {
+      @if (hoveringFrozenFunction()) {
+        <span class="font-semibold text-sky-300">Live subscription</span>
+        <span>Pull the plug before changing what the Subscriber is built from</span>
+      } @else if (selectedMachine(); as machine) {
         <span class="font-semibold text-sky-300">{{ MACHINE_DEFS[machine.kind].label }}</span>
         <span>{{ MACHINE_DEFS[machine.kind].description }}</span>
         @if (needsConfig(machine)) {
@@ -65,6 +68,11 @@ export class StatusStripComponent {
   protected needsConfig(machine: MachineEntity): boolean {
     return machine.kind !== 'zip' && machine.config === null;
   }
+
+  protected readonly hoveringFrozenFunction = computed(() => {
+    const pos = this.ui.hoveredPos();
+    return pos !== null && this.engine.isSubscriberSlotFrozen(pos);
+  });
 
   protected readonly hoveredSource = computed(() => {
     const pos = this.ui.hoveredPos();

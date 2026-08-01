@@ -143,6 +143,40 @@ describe('StatusStripComponent', () => {
     });
   });
 
+  describe('hovering a live subscription’s function', () => {
+    function liveSubscription(engine: SimEngineService) {
+      const pos = { x: 5, y: 2 };
+      engine.state().economy.cash = 500;
+      engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
+      engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
+      engine.place({ type: 'subscriber' }, pos);
+      engine.addSubscriberFunction('next', 'sellSand');
+      engine.toggleSubscribe();
+      return pos;
+    }
+
+    it('explains why the click will be refused, rather than letting it be a silent no-op', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const ui = TestBed.inject(UiStateService);
+      ui.hoveredPos.set(liveSubscription(engine));
+      const fixture = TestBed.createComponent(StatusStripComponent);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain('Pull the plug');
+    });
+
+    it('says nothing once the subscription is torn down and the function is editable again', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const ui = TestBed.inject(UiStateService);
+      ui.hoveredPos.set(liveSubscription(engine));
+      engine.toggleSubscribe();
+      const fixture = TestBed.createComponent(StatusStripComponent);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).not.toContain('Pull the plug');
+    });
+  });
+
   it('selecting an of observable shows no controls here — configuring it happens on the map', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);

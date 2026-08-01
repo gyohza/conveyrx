@@ -34,6 +34,7 @@ import {
   isEdgeGrowable,
   isSubscriptionEmpty,
   isSubscriberRegion,
+  isSubscriberSlotFrozen,
   replaceSubscriberFunction,
   subscriberDestroyCorner,
   subscriberSlotInfo,
@@ -334,6 +335,10 @@ export class SimEngineService {
 
   isSubscriberRegion(pos: GridPos): boolean {
     return isSubscriberRegion(this.stateSignal(), pos);
+  }
+
+  isSubscriberSlotFrozen(pos: GridPos): boolean {
+    return isSubscriberSlotFrozen(this.stateSignal(), pos);
   }
 
   subscriberSlotInfo(pos: GridPos): SubscriberSlotInfo | null {

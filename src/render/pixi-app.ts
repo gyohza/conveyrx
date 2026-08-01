@@ -74,6 +74,11 @@ export interface InteractionHandlers {
   isSubscriberRegion(pos: GridPos): boolean;
   isClickable(pos: GridPos): boolean;
   /**
+   * Whether a click on `pos` would be deliberately rejected rather than simply landing on nothing —
+   * shows a `not-allowed` cursor, so a refusal is never mistaken for a dead click.
+   */
+  isRefused(pos: GridPos): boolean;
+  /**
    * A spotlighted onboarding coach-mark darkens everything outside its anchor. The darkened
    * backdrop is a DOM overlay, so it naturally blocks `pointerdown` — but Pixi's own hover tracking
    * listens on `document` at the capture phase (so drags can continue past the canvas edge),
@@ -606,7 +611,12 @@ export class PixiGameApp {
     const clickable =
       pos !== null &&
       (this.observablePositions.has(cellKey(pos)) || (this.handlers?.isClickable(pos) ?? false));
-    this.app.canvas.style.cursor = clickable ? 'pointer' : 'default';
+    if (clickable) {
+      this.app.canvas.style.cursor = 'pointer';
+      return;
+    }
+    const refused = pos !== null && (this.handlers?.isRefused(pos) ?? false);
+    this.app.canvas.style.cursor = refused ? 'not-allowed' : 'default';
   }
 }
 

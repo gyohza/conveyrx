@@ -8,6 +8,7 @@ import {
   isEdgeGrowable,
   isSubscriptionEmpty,
   isSubscriberRegion,
+  isSubscriberSlotFrozen,
   nextRevealableColumn,
   replaceSubscriberFunction,
   subscriberDestroyCorner,
@@ -283,6 +284,40 @@ describe('growSubscription / isEdgeGrowable', () => {
     state.subscriber = null;
 
     expect(isEdgeGrowable(state, 'east')).toBe(false);
+  });
+
+  describe('while the subscription is live', () => {
+    it('freezes every wall, so no column can be revealed that its functions could not then fill', () => {
+      const state = stateWithBox({ x: 5, y: 5 }, null);
+      state.subscribed = true;
+
+      for (const edge of ['east', 'west', 'north', 'south'] as const) {
+        expect(isEdgeGrowable(state, edge)).toBe(false);
+      }
+    });
+
+    it('refuses growth without mutating the box', () => {
+      const state = stateWithBox({ x: 5, y: 5 }, null);
+      state.subscribed = true;
+
+      const grown = growSubscription(state, 'east', 1);
+
+      expect(grown).toBe(false);
+      expect(state.subscriber?.revealedColumns).toEqual(['next']);
+      expect(state.base).toEqual({ min: { x: 5, y: 5 }, max: { x: 5, y: 5 } });
+    });
+
+    it('refuses collapse too, so a live subscription cannot be resized in either direction', () => {
+      const state = stateWithBox({ x: 5, y: 5 }, null);
+      growSubscription(state, 'east', 1);
+      state.subscribed = true;
+
+      const collapsed = growSubscription(state, 'east', -1);
+
+      expect(collapsed).toBe(false);
+      expect(state.subscriber?.revealedColumns).toEqual(['next', 'error']);
+      expect(state.base).toEqual({ min: { x: 5, y: 5 }, max: { x: 6, y: 5 } });
+    });
   });
 });
 
@@ -652,5 +687,32 @@ describe('editing a live subscription', () => {
 
     state.subscribed = false;
     expect(replaceSubscriberFunction(state, 'next', 0, 'sellSand')).toBe(true);
+  });
+
+  describe('isSubscriberSlotFrozen', () => {
+    it('marks a slot the player would be refused, so the refusal can be explained instead of silent', () => {
+      const state = liveState();
+
+      expect(isSubscriberSlotFrozen(state, { x: 2, y: 0 })).toBe(true);
+    });
+
+    it('is false once the subscription is torn down and the slot is editable again', () => {
+      const state = liveState();
+      state.subscribed = false;
+
+      expect(isSubscriberSlotFrozen(state, { x: 2, y: 0 })).toBe(false);
+    });
+
+    it('is false off the subscription, so plain ground never claims a refusal', () => {
+      const state = liveState();
+
+      expect(isSubscriberSlotFrozen(state, { x: 6, y: 0 })).toBe(false);
+    });
+
+    it('is false with no subscription placed at all', () => {
+      const state = emptyState(8, 2);
+
+      expect(isSubscriberSlotFrozen(state, { x: 2, y: 0 })).toBe(false);
+    });
   });
 });

@@ -273,6 +273,24 @@ describe('GameCanvasComponent', () => {
     expect(handlers.current!.isClickable({ x: 4, y: 2 })).toBe(true); // the plug still works
   });
 
+  it('marks a live subscription’s functions as refused, so the cursor can say so', async () => {
+    const { handlers } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 100;
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
+    engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
+    engine.addSubscriberFunction('next', 'sellSand');
+    completeOnboardingSetup();
+
+    expect(handlers.current!.isRefused({ x: 5, y: 2 })).toBe(false);
+
+    handlers.current!.onSubscriberClick({ x: 4, y: 2 }); // plug in
+
+    expect(handlers.current!.isRefused({ x: 5, y: 2 })).toBe(true);
+    expect(handlers.current!.isRefused({ x: 4, y: 2 })).toBe(false); // the plug still works
+  });
+
   it('opens the function picker when an empty "+" slot is clicked', async () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
