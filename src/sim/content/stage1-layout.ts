@@ -2,7 +2,7 @@ import { computeEvalOrder } from '../core/eval-order';
 import type { WorldExpansion } from '../core/expansion';
 import type { SimState } from '../core/state';
 import { INTERVAL_COST, START_CASH, takeCost } from './economy';
-import { COAL_SEAM, IRON_RIDGE, SAND_DUNE, makeSource, sourceSpec } from './sources';
+import { COAL_SEAM, COPPER_MINE, IRON_RIDGE, SAND_DUNE, makeSource, sourceSpec } from './sources';
 
 /**
  * Deliberately just wide enough for the setup arc — one source, a straight run of pipe, and the
@@ -14,6 +14,13 @@ export const STAGE1_SOURCES = [sourceSpec(SAND_DUNE)];
 
 export const IRON_RIDGE_EXPANSION_ID = 'iron-ridge';
 export const COAL_SEAM_EXPANSION_ID = 'coal-seam';
+export const COPPER_FLATS_EXPANSION_ID = 'copper-flats';
+export const NORTH_RIDGE_EXPANSION_ID = 'north-ridge';
+export const OPEN_FRONTIER_EXPANSION_ID = 'open-frontier';
+
+/** Steel is the deepest chain the game can actually build, so producing it is what proves a player
+ * has outgrown the yard the first three expansions fit in. */
+export const COPPER_FLATS_STEEL_COUNT = 8;
 
 /**
  * A playtest value, not a derived one. Iron accumulates far faster than slag did — an 80/20 yield
@@ -34,6 +41,14 @@ export const COAL_SEAM_IRON_SALE_COUNT = 12;
  * reveals on a single trigger. Production instead decouples it from the operator ladder, so it
  * arrives on the player's own schedule: a player not yet running iron cannot trip it early, which
  * is correct, since Coal Seam is worth nothing to them yet.
+ *
+ * The last three rungs change what an expansion is *for*. The first three each teach an operator by
+ * handing over the source that makes it worth placing, and stay small on purpose so the lesson has
+ * nowhere to get lost. Once steel is running there is nothing left to teach, and the constraint
+ * flips: what a player wants then is room to build wide, so these open ground faster than they add
+ * material. Copper Flats still brings a source — the Copper Mine that {@link PLANNED_RECIPES}'
+ * Motor has been waiting on — but North Ridge and Open Frontier are ground alone, gated on cash
+ * because cash is the only signal that scales with an operation's size rather than its curriculum.
  */
 export const STAGE1_EXPANSIONS: readonly WorldExpansion[] = [
   {
@@ -60,7 +75,40 @@ export const STAGE1_EXPANSIONS: readonly WorldExpansion[] = [
     grid: { width: 13, height: 9 },
     sources: [sourceSpec(COAL_SEAM)],
   },
+  {
+    id: COPPER_FLATS_EXPANSION_ID,
+    gate: {
+      kind: 'any',
+      conditions: [
+        { kind: 'production', material: 'steel', count: COPPER_FLATS_STEEL_COUNT },
+        { kind: 'cash', threshold: INTERVAL_COST * 6 },
+      ],
+    },
+    grid: { width: 24, height: 16 },
+    sources: [sourceSpec(COPPER_MINE)],
+  },
+  {
+    id: NORTH_RIDGE_EXPANSION_ID,
+    gate: { kind: 'cash', threshold: INTERVAL_COST * 14 },
+    grid: { width: 38, height: 25 },
+    sources: [],
+  },
+  {
+    id: OPEN_FRONTIER_EXPANSION_ID,
+    gate: { kind: 'cash', threshold: INTERVAL_COST * 30 },
+    grid: { width: 60, height: 40 },
+    sources: [],
+  },
 ];
+
+/** The map at its largest, once every expansion in the ladder has been applied. */
+export const FINAL_GRID = STAGE1_EXPANSIONS.reduce(
+  (largest, expansion) => ({
+    width: Math.max(largest.width, expansion.grid.width),
+    height: Math.max(largest.height, expansion.grid.height),
+  }),
+  STAGE1_GRID,
+);
 
 export function createStage1State(): SimState {
   const state: SimState = {

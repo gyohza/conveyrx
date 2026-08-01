@@ -4,6 +4,7 @@ import { DEBUG_MODE_AVAILABLE, DebugModeService } from './debug-mode.service';
 import { SimEngineService } from './sim-engine.service';
 import { DEBUG_CASH } from '@sim/content/debug-state';
 import { START_CASH } from '@sim/content/economy';
+import { FINAL_GRID } from '@sim/content/stage1-layout';
 
 describe('DebugModeService', () => {
   beforeEach(() => {
@@ -22,7 +23,7 @@ describe('DebugModeService', () => {
 
     expect(debug.enabled()).toBe(true);
     expect(engine.state().economy.cash).toBe(DEBUG_CASH);
-    expect(engine.state().grid).toEqual({ width: 13, height: 9 });
+    expect(engine.state().grid).toEqual(FINAL_GRID);
   });
 
   it('gives the real game back when turned off', () => {

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { isGateSatisfied } from '../core/gate-condition';
 import { unlockGateFor } from './unlock-gates';
 import type { UnlockableToolKind } from './unlock-gates';
-import { COAL_SEAM_EXPANSION_ID, IRON_RIDGE_EXPANSION_ID } from './stage1-layout';
+import { COAL_SEAM_EXPANSION_ID, FINAL_GRID, IRON_RIDGE_EXPANSION_ID } from './stage1-layout';
+import { PLACED_SOURCES } from './sources';
 import { DEBUG_CASH, createDebugState } from './debug-state';
 
 const ALL_TOOL_KINDS: UnlockableToolKind[] = [
@@ -38,8 +39,8 @@ describe('createDebugState', () => {
   it('grows the grid and sources to match the landed expansions', () => {
     const state = createDebugState();
 
-    expect(state.grid).toEqual({ width: 13, height: 9 });
-    expect(state.sources).toHaveLength(3);
+    expect(state.grid).toEqual(FINAL_GRID);
+    expect(state.sources).toHaveLength(PLACED_SOURCES.length);
   });
 
   it('leaves the map itself empty, so operators can be validated from a clean slate', () => {

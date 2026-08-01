@@ -3,6 +3,7 @@ import { isGateSatisfied } from '../core/gate-condition';
 import {
   COAL_SEAM_EXPANSION_ID,
   COAL_SEAM_IRON_SALE_COUNT,
+  FINAL_GRID,
   IRON_RIDGE_EXPANSION_ID,
   STAGE1_EXPANSIONS,
   STAGE1_GRID,
@@ -75,6 +76,39 @@ describe('stage1-layout', () => {
       return gate.kind === 'any' ? gate.conditions.flatMap((inner) => kinds(inner)) : [gate.kind];
     })();
     expect(flagKinds).not.toContain('flag');
+  });
+
+  it('never shrinks the map: every expansion is at least as large as the one before it', () => {
+    let previous = STAGE1_GRID;
+    for (const expansion of STAGE1_EXPANSIONS) {
+      expect(expansion.grid.width).toBeGreaterThanOrEqual(previous.width);
+      expect(expansion.grid.height).toBeGreaterThanOrEqual(previous.height);
+      previous = expansion.grid;
+    }
+  });
+
+  it('ends on a map with room for a real factory, not the tutorial yard it starts as', () => {
+    expect(FINAL_GRID).toEqual({ width: 60, height: 40 });
+    expect(FINAL_GRID.width * FINAL_GRID.height).toBeGreaterThan(
+      STAGE1_GRID.width * STAGE1_GRID.height * 20,
+    );
+  });
+
+  it('keeps every ladder rung a visible jump, so no expansion lands as a rounding error', () => {
+    let previous = STAGE1_GRID.width * STAGE1_GRID.height;
+    for (const expansion of STAGE1_EXPANSIONS) {
+      const area = expansion.grid.width * expansion.grid.height;
+      expect(area).toBeGreaterThan(previous * 1.4);
+      previous = area;
+    }
+  });
+
+  it('places the Copper Mine the Motor recipe has been waiting on', () => {
+    const copper = STAGE1_EXPANSIONS.flatMap((e) => e.sources).find((source) =>
+      source.yields.some((y) => y.material === 'copper'),
+    );
+
+    expect(copper).toBeDefined();
   });
 
   it('grows the grid far enough to hold every source an expansion brings with it', () => {
