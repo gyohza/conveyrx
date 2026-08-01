@@ -13,9 +13,11 @@ import { CELL_SIZE, WorldRenderer } from './sync/world-renderer';
 import type { Preview } from './sync/world-renderer';
 import { edgeAxis } from '@sim/core/base';
 import {
+  DRAG_THRESHOLD_PX,
   cellAtLocalPoint,
   directionBetween,
   edgeValue,
+  exceedsDragThreshold,
   hitWallAt,
   targetCellFromPoint,
 } from './pixi-app-geometry';
@@ -74,6 +76,11 @@ export interface InteractionHandlers {
   isSubscriberRegion(pos: GridPos): boolean;
   isClickable(pos: GridPos): boolean;
   /**
+   * Whether `pos` has no placed entity, so a press-and-drag starting there pans the camera the same
+   * way a Space-held drag does, instead of falling into the generic build/paint flow.
+   */
+  isEmptyCell(pos: GridPos): boolean;
+  /**
    * Whether a click on `pos` would be deliberately rejected rather than simply landing on nothing —
    * shows a `not-allowed` cursor, so a refusal is never mistaken for a dead click.
    */
@@ -110,6 +117,12 @@ export class PixiGameApp {
   private painting = false;
   private lastPaintedCell: GridPos | null = null;
   private pendingPipeStart: { pos: GridPos; observableId?: EntityId } | null = null;
+  /**
+   * A press on an empty cell, ambiguous until it either travels past {@link DRAG_THRESHOLD_PX} —
+   * resolving into the same drag-to-pan as a Space-held press (see the `pointermove` handler
+   * below) — or is released short of it, resolving as a plain click (see `stopPainting`).
+   */
+  private pendingPan: { x: number; y: number; pos: GridPos } | null = null;
   private lastHoveredCell: GridPos | null = null;
   private resizingEdge: Direction | null = null;
   private readonly backdrop = new Graphics();
@@ -471,6 +484,14 @@ export class PixiGameApp {
     stage.eventMode = 'static';
 
     stage.on('pointermove', (event) => {
+      if (
+        this.pendingPan &&
+        exceedsDragThreshold(this.pendingPan, event.global, DRAG_THRESHOLD_PX)
+      ) {
+        this.panFrom = { x: this.pendingPan.x, y: this.pendingPan.y };
+        this.pendingPan = null;
+        this.updateCursor(null, null);
+      }
       if (this.panFrom) {
         this.applyCamera(
           panCamera(
@@ -543,6 +564,10 @@ export class PixiGameApp {
         return; // never enters the paint-drag flow either
       }
       if (!pos) return;
+      if (this.handlers?.isEmptyCell(pos)) {
+        this.pendingPan = { x: event.global.x, y: event.global.y, pos };
+        return;
+      }
       this.painting = true;
       this.lastPaintedCell = pos;
       this.handlers?.onPaint(pos, null, null);
@@ -553,6 +578,12 @@ export class PixiGameApp {
         this.panFrom = null;
         this.updateCursor(this.lastHoveredCell, null);
         return;
+      }
+      if (this.pendingPan) {
+        // The press never moved — resolve it as the plain click it turned out to be.
+        const { pos } = this.pendingPan;
+        this.pendingPan = null;
+        this.handlers?.onPaint(pos, null, null);
       }
       if (this.pendingPipeStart) {
         // The press never crossed into a new cell — resolve it as the plain click it turned out to be.

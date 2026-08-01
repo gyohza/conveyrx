@@ -478,6 +478,15 @@ describe('GameCanvasComponent', () => {
     expect(handlers.current!.isClickable({ x: 2, y: 2 })).toBe(true);
   });
 
+  it('reports a cell with no entity as empty, so a click-drag there can pan the camera', async () => {
+    const { handlers } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 2, y: 2 });
+
+    expect(handlers.current!.isEmptyCell({ x: 5, y: 5 })).toBe(true);
+    expect(handlers.current!.isEmptyCell({ x: 2, y: 2 })).toBe(false);
+  });
+
   it('shows the omnidirectional ghost with no feeding neighbor, and a specific direction once one exists', async () => {
     const { app, handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
