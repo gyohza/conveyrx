@@ -1,35 +1,32 @@
 # ConveyRx roadmap
 
-The committed, durable record of where the game is headed — operators, Observables, and every other
-planned feature. Terminology throughout follows [GLOSSARY.md](./GLOSSARY.md). `BACKLOG.md` is a separate, git-ignored, local-only file for internal process
-notes, not feature planning — once an idea is real enough to plan, it lives here instead.
+Committed, durable record of planned game work — operators, Observables, and everything else.
+Terminology follows [GLOSSARY.md](./GLOSSARY.md). `BACKLOG.md` (git-ignored, local-only) holds
+internal process notes, not feature planning — ideas move here once they're real enough to plan.
 
 ## Shipped
 
-- **Creation operators**: `of` (argument-slot Observable — the player buys empty slots, never their
-  contents), `from` (fixed-length batch), and `interval` (endless — emits on a player-bought period
-  and never completes). All three draw every packet live from the source's yield odds, and all three
-  are subscribe-gated and drain a flat upkeep while subscribed-but-idle (the "memory leak" lesson).
-- **Uncertain arguments.** No creation operator ever settles what it will emit: an `of` slot is a
-  bought _place_ in the emission, rolled against the source's odds at the moment it is emitted, so
-  the same layout produces a different run on every subscription. The uncertainty has to read at a
-  glance — the arg picker draws an undrawn slot as a two-tone `?` circle (one half per possible
-  material, `UncertainMaterialIconComponent`) and only swaps in the real packet icon once the source
-  has actually drawn it. On a single-yield source there is nothing to roll, so the slot settles at
-  once.
+- **Creation operators**: `of` (argument-slot — player buys empty slots, never contents), `from`
+  (fixed-length batch), `interval` (endless, player-bought period, never completes). All three draw
+  packets live from the source's yield odds, are subscribe-gated, and drain flat upkeep while
+  subscribed-but-idle (the "memory leak" lesson).
+- **Uncertain arguments.** No creation operator settles what it emits: an `of` slot is a bought
+  _place_ in the emission, rolled against the source's odds when emitted, so the same layout
+  produces a different run each subscription. The arg picker shows an undrawn slot as a two-tone `?`
+  circle (`UncertainMaterialIconComponent`), swapping in the real icon once drawn. Single-yield
+  sources have nothing to roll, so the slot settles instantly.
 - **Source ceiling.** Each source hands out `SOURCE_YIELD_CEILING` packets per subscription
   (`capacity`/`extracted` on `SourceSpec`); unsubscribing refills it. Sized above `from`'s batch and
-  any slot count `of` can afford, so it only bites the one kind with no length of its own —
-  `interval` can no longer mine a single source forever off one subscribe. Every Observable's
-  on-tile counter now reads whichever runs out first, its own length or the ground under it.
-- **`interval` — the stream that never completes.** Placed unconfigured like a machine and a no-op
-  until the player buys a period from its adjacent arg picker; `intervalPeriodCost` scales inversely
-  with the period, so a faster stream is never simply better against flat per-tick upkeep. Its
-  `observableCap` is `Infinity` and it deliberately never appends to `sequence` (an endless stream
-  recording its own history would grow the save without bound); its counter reads the source's
-  remaining ceiling, which is the only thing that stops it. Gated on `everPlacedFrom` — last of the creation operators, because "never
-  completes" only means something once `of` and `from` have both been watched running dry. `take` is
-  the in-game exit, which is what pairs the two.
+  any `of` slot count, so only `interval` — the one operator with no length of its own — can be
+  capped by it. Every Observable's on-tile counter reads whichever runs out first: its own length or
+  the source under it.
+- **`interval` — the stream that never completes.** Placed unconfigured, a no-op until the player
+  buys a period from its arg picker; `intervalPeriodCost` scales inversely with period, so faster is
+  never simply better against flat upkeep. `observableCap` is `Infinity`, and it deliberately never
+  appends to `sequence` (an endless history would grow the save without bound) — only the source's
+  remaining ceiling stops it. Gated on `everPlacedFrom`, last of the creation operators: "never
+  completes" only lands once `of` and `from` have both been watched running dry. `take` is the
+  in-game exit, pairing the two.
 - **Machines**: `map` (recipe-based transform), `filter` (material allow-list, drops non-matching
   packets), `take` (count-based, auto-unsubscribes the upstream Observable after N items, resets per
   fresh subscription).
@@ -37,67 +34,61 @@ notes, not feature planning — once an idea is real enough to plan, it lives he
   Tutorials log of everything triggered so far.
 - **Subscriber base**: the sell block is a walled, player-resizable region (`src/sim/core/base.ts`)
   — the `.subscribe()` side-effect's home, not a bare tile.
-- **Subscriber redesign, Phase 1**: the Subscriber is a placed entity (`{ type: 'subscriber' }`),
+- **Subscriber redesign, Phase 1**: the Subscriber is a placed entity (`{ type: 'subscriber' }`)
   dropped onto an existing pipe like `map`/`filter`/`take`, not pre-seeded. One shared
   `state.subscribed` switch (`toggleSubscribe`) stands in for a single downstream `.subscribe()`
-  call. A live subscription is frozen whole — `canEditSubscription` already blocked its functions,
-  and `isEdgeGrowable`/`growSubscription` now block its walls too, so it can no longer be resized
-  into a column it would then refuse to fill. The refusal explains itself rather than swallowing the
-  click: `isSubscriberSlotFrozen` drives a `not-allowed` cursor plus a status-strip line naming the
-  plug as the way out. Phases 2 (success/error/complete columns + function palette) and 3
-  (movable/multiple instances) remain, scoped below.
+  call. A live subscription freezes whole: `canEditSubscription` already blocked its functions, and
+  `isEdgeGrowable`/`growSubscription` now block its walls too. `isSubscriberSlotFrozen` explains the
+  refusal via a `not-allowed` cursor plus a status-strip line naming the plug as the way out. Phases
+  2 (success/error/complete columns + function palette) and 3 (movable/multiple instances) remain,
+  scoped below.
 - **Resource system**: the 11-material graph below (materials, sources, calibrated economy,
   slag-driven filtering) replaced the original carbon/diamond/slag/ice set. The map opens on one
-  source (Sand Dune, pure sand) and grows from there; every designed source is now placed behind a
-  gate, Copper Mine last. `of` slots are bought one at a time at an escalating cost, resolved against the source's
-  odds; `from` emits a fixed-length sample of the same odds.
-- **World expansions**: the map is not a fixed rectangle. A `WorldExpansion`
-  (`src/sim/core/expansion.ts`) is a gated parcel of extra grid plus the sources standing on it,
-  applied into the same save once its `GateCondition` opens — no stage files, no stage-select UI.
-  `iron-ridge` is the first: placing `take` (or banking enough cash to have moved past it) grows
-  the map from 7×5 to 11×7 and reveals the slag-byproducing Iron Ridge, which is what makes `filter`
-  worth unlocking. The ladder runs 7×5 → 11×7 → 13×9 → 24×16 → 38×25 → 60×40 (`FINAL_GRID`): the
-  first three teach an operator by handing over the source that justifies it and stay small so the
-  lesson has nowhere to hide, while the last three open ground faster than they add material,
-  because once steel is running the scarce resource is room rather than curriculum.
+  source (Sand Dune, pure sand); every other source is gated, Copper Mine last. `of` slots are
+  bought one at a time at escalating cost, resolved against the source's odds; `from` emits a
+  fixed-length sample of the same odds.
+- **World expansions**: the map isn't a fixed rectangle. A `WorldExpansion`
+  (`src/sim/core/expansion.ts`) is a gated parcel of extra grid plus its sources, applied into the
+  same save once its `GateCondition` opens — no stage files, no stage-select UI. `iron-ridge` is
+  first: placing `take` (or banking enough cash) grows the map 7×5 → 11×7 and reveals the
+  slag-byproducing Iron Ridge, which is what makes `filter` worth unlocking. Ladder: 7×5 → 11×7 →
+  13×9 → 24×16 → 38×25 → 60×40 (`FINAL_GRID`) — the first three teach an operator via the source
+  that justifies it and stay small so the lesson can't hide; the last three open ground faster than
+  material, since once steel runs the scarce resource is room, not curriculum.
 - **Terminal errors**: a sell method only accepts the one material it is typed for. A packet no
   installed method can sell reaches one anyway and throws, and `stepSink` turns that into a
   `subscriptionErrored` event that tears the subscription down — RxJS's own "at most one terminal
   notification, nothing after it" semantics, and the mechanical reason `filter()` matters.
 - **MarketService — per-material sell dispatch**: `MarketService` (`src/sim/content/market.ts`)
-  has one static method per material (`sellSand`, `sellIron`, ... `sellRover`), each throwing if
-  handed the wrong material. `SubscriberFunctionKind` is that same method-name union — the player
-  installs a specific method (e.g. `sellIron`) into the `next` column; only matching packets sell.
-  `FunctionPickerComponent` surfaces this as `MarketService` → method submenu. The
-  success/error/complete-column-aware half of selling is still unbuilt — blocked on Subscriber
-  Phase 2's packet-classification design.
-- **Map camera**: the grid is no longer locked to fit-the-viewport. `src/render/camera.ts` holds the
+  has one static method per material (`sellSand` … `sellRover`), each throwing on the wrong
+  material. `SubscriberFunctionKind` is that method-name union — the player installs a specific
+  method (e.g. `sellIron`) into the `next` column; only matching packets sell.
+  `FunctionPickerComponent` surfaces it as `MarketService` → method submenu. The
+  success/error/complete-column half is unbuilt, blocked on Phase 2's packet-classification design.
+- **Map camera**: the grid is no longer locked to fit-the-viewport. `src/render/camera.ts` holds
   pure zoom/pan math, driven by wheel-to-cursor, `+`/`-`/`0`, the on-canvas zoom cluster, and
-  hold-Space-to-drag. `zoom` is **absolute** — `1` draws a cell at `CELL_SIZE` pixels on every map
-  size — with `fitZoom(grid, screen)` supplying the floor, so "fit" is a command rather than the
-  unit. It was fit-relative until the map outgrew it: pinning `1` to the fit made the same zoom
-  mean a different cell size per map, and the fit scale carried a hard `0.4` lower clamp that
-  quietly stopped fitting anything larger than about 20×14. Pan is
-  clamped to off-screen ground only, so a fitted view has nothing to drag and cannot be lost. The
-  view keeps tracking the fit until the player first zooms or pans, so a landing expansion pulls
-  the camera back to reveal its new ground and never yanks them afterwards.
-  `GameViewportService.gridCellRect` reads the camera signal, which is what keeps the DOM overlays
-  (arg pickers, coach-mark spotlight) pinned to their tiles as the map moves underneath.
+  hold-Space-to-drag. `zoom` is **absolute** — `1` draws a cell at `CELL_SIZE` px on every map size
+  — with `fitZoom(grid, screen)` as the floor, so "fit" is a command, not the unit (it was
+  fit-relative until the map outgrew it: pinning `1` to fit made the same zoom mean different cell
+  sizes per map, and fit's hard `0.4` lower clamp quietly broke fitting past ~20×14). Pan is
+  clamped to off-screen ground only, so a fitted view can't be lost. The view tracks fit until the
+  player first zooms or pans, so a landing expansion reveals its new ground without yanking them
+  afterward. `GameViewportService.gridCellRect` reads the camera signal, keeping DOM overlays (arg
+  pickers, coach-mark spotlight) pinned to their tiles as the map moves.
 - **Debug mode (dev builds only)**: a top-bar toggle that parks the real save and swaps in a
   sandbox — full map, every operator, `999,999,999`, no onboarding — so an operator can be checked
-  directly instead of played up to. Not a set of bypass flags: `createDebugState`
-  (`src/sim/content/debug-state.ts`) saturates the three things every gate actually reads (peak cash,
-  `GateFlags`, per-material sale counts), so the gating code stays free of `if (debug)`. The sandbox
-  never touches `localStorage` and never advances real onboarding progress; exiting restores the
-  parked game and its undo history intact. Gated behind `DEBUG_MODE_AVAILABLE` (`isDevMode()`).
+  directly instead of played up to. Not bypass flags: `createDebugState`
+  (`src/sim/content/debug-state.ts`) saturates the three things every gate reads (peak cash,
+  `GateFlags`, per-material sale counts), keeping gating code free of `if (debug)`. The sandbox
+  never touches `localStorage` or advances real onboarding; exiting restores the parked game and its
+  undo history. Gated behind `DEBUG_MODE_AVAILABLE` (`isDevMode()`).
 
 ## Resource system
 
-The production economy. Materials, sources, and recipes — the data that flows through operators.
-Exact current values live in the source files (`materials.ts`, `economy.ts`, `stage1-layout.ts`);
-this section stays the stable design-intent reference. Terminology follows
-[GLOSSARY.md](./GLOSSARY.md): a **source** is the terrain tile, an **Observable** is what you build
-on it.
+The production economy — materials, sources, recipes flowing through operators. Exact values live
+in source files (`materials.ts`, `economy.ts`, `stage1-layout.ts`); this section is the stable
+design-intent reference. Terminology follows [GLOSSARY.md](./GLOSSARY.md): a **source** is the
+terrain tile, an **Observable** is what you build on it.
 
 ### Materials
 
@@ -166,10 +157,10 @@ felt cost of the belt merging them blindly — see _Source rollout_). All shippe
 ### Sources — shipped
 
 The map opens on exactly **one** source tile: Sand Dune, feeding the "lay pipe" tutorial's straight
-run to the sink. Iron Ridge arrives with the `iron-ridge` expansion once `take` has been placed,
-Coal Seam with the `coal-seam` expansion once iron has actually been sold, and Copper Mine with
-`copper-flats` once steel is in production. The 3-input recipes are designed but have no handler.
-"Mine" is a proper name here, never the category: see [GLOSSARY.md](./GLOSSARY.md).
+run to the sink. Iron Ridge arrives with `iron-ridge` once `take` is placed, Coal Seam with
+`coal-seam` once iron is sold, Copper Mine with `copper-flats` once steel is in production. The
+3-input recipes are designed but unhandled. "Mine" is a proper name here, never the category: see
+[GLOSSARY.md](./GLOSSARY.md).
 
 | Source      | Position (x,y) | Produces                                     |
 | ----------- | -------------- | -------------------------------------------- |
@@ -181,10 +172,9 @@ Coal Seam with the `coal-seam` expansion once iron has actually been sold, and C
 
 ### Source rollout — one source, one mechanic
 
-Each source exists to make exactly one operator necessary, and lands one gate ahead of the operator
-it justifies, so the player owns the raw material before they are handed the tool that pairs it.
-Sources arriving early and operators arriving late is deliberate: the pain has to be felt on the
-board before the fix is sold.
+Each source exists to make exactly one operator necessary, landing one gate ahead of the operator
+it justifies — the player owns the raw material before getting the tool that pairs it. Sources
+arrive early, operators late, deliberately: the pain must be felt before the fix is sold.
 
 | Source      | Justifies                                        | Gate                     | Status  |
 | ----------- | ------------------------------------------------ | ------------------------ | ------- |
@@ -193,162 +183,155 @@ board before the fix is sold.
 | Coal Seam   | `zip` — a second pure material to pair with iron | iron sold ≥ 12 OR cash   | shipped |
 | Copper Mine | the 3-input recipes (Solar Panel, Motor)         | steel sold ≥ 8 OR cash   | shipped |
 
-**Coal Seam must precede `zip`, not follow it.** There are no splitters —
-`entityPortConflict` rejects `outCount > 1` — so a join can never be fed by one Observable branching
-in two. It needs two distinct Observables, hence two sources. Sand Dune + Iron Ridge is the only
-pair available today and no recipe joins sand and iron, so Steel (Iron + Carbon) is the first
-reachable join, and it is gated on Coal Seam existing.
+**Coal Seam must precede `zip`, not follow it.** There are no splitters — `entityPortConflict`
+rejects `outCount > 1` — so a join can never be fed by one Observable branching in two; it needs two
+distinct Observables, hence two sources. Sand Dune + Iron Ridge is the only pair available today and
+no recipe joins sand and iron, so Steel (Iron + Carbon) is the first reachable join, gated on Coal
+Seam existing.
 
 **The belt is already `merge()`, and the map forces it.** Conveyor-to-conveyor fan-in is
 unrestricted (`conveyorConflictsWithMachinePorts` only guards machine/observable neighbors), while
 exactly one base entry conveyor may exist (`base-entry-taken`). The moment a player owns a second
-Observable they are _obliged_ to converge both streams onto one belt, and the belt interleaves them
-first-come-first-served with no control and no pairing. That forced, meaningless merge is the setup;
-`zip` is the punchline. It also means **`merge` should never become its own operator tile** — the
+Observable they're _obliged_ to converge both streams onto one belt, which interleaves them
+first-come-first-served with no control and no pairing. That forced, meaningless merge is the
+setup; `zip` is the punchline — and why **`merge` should never become its own operator tile**: the
 conveyor already is one.
 
 **Coal Seam's gate is `production` on iron sold, with a cash branch** — an `any` gate of
-`{ kind: 'production', material: 'iron', count: N }` OR `{ kind: 'cash', threshold: … }`, the
-threshold derived from a cost rather than hardcoded, the way `iron-ridge` derives from `takeCost(1)`.
+`{ kind: 'production', material: 'iron', count: N }` OR `{ kind: 'cash', threshold: … }`, threshold
+derived from a cost rather than hardcoded, same as `iron-ridge` deriving from `takeCost(1)`.
 
-It cannot be a flag. Every flag in the chain is already spoken for: `from` fires on
-`everPlacedFilter` and `interval` fires on `everPlacedFrom` (`unlock-gates.ts`), so whichever flag
-Coal Seam reuses, it reveals _simultaneously_ with an operator — which breaks the standing "one gate
-→ one consequence → one achievement" rule. That, rather than lateness, is the real objection to
-`everPlacedInterval`.
+Not a flag: every flag in the chain is spoken for (`from` fires on `everPlacedFilter`, `interval` on
+`everPlacedFrom`, `unlock-gates.ts`), so reusing one would reveal Coal Seam _simultaneously_ with an
+operator, breaking the "one gate → one consequence → one achievement" rule — the real objection to
+`everPlacedInterval`, more than its lateness.
 
-A `production` gate decouples Coal Seam from the operator ladder entirely, so it lands on the
-player's own schedule instead of on their next unlock click — which is what lets it arrive early
-without colliding with anything. It also inverts `filter`'s gate cleanly: `filter` unlocks at "you
-have felt this pain twice", Coal Seam at "you have run this line successfully N times, here is
-something to pair it with." Same vocabulary, opposite polarity. And it self-paces — a player
-speed-running unlocks without producing will not trip it early, which is correct, since Coal Seam is
-worthless to someone not yet running iron.
+A `production` gate decouples Coal Seam from the operator ladder, landing it on the player's own
+schedule rather than their next unlock click. It also inverts `filter`'s gate cleanly: `filter`
+unlocks at "you've felt this pain twice," Coal Seam at "you've run this line successfully N times,
+here's something to pair it with" — same vocabulary, opposite polarity — and self-paces, since a
+player speed-running unlocks without producing won't trip it early.
 
-`N` ships at **12** (`COAL_SEAM_IRON_SALE_COUNT`) and is expected to move. Iron accumulates far
-faster than slag did (an 80/20 yield split, and slag gets filtered out), so the "twice is a pattern"
-number that works for `FILTER_UNLOCK_SLAG_SALE_COUNT` does not transfer. It is a playtest value, not
-a derived one. The cash branch is `INTERVAL_COST * 1.5`, mirroring how `iron-ridge` derives its own
-from `takeCost(1)` — the priciest tool on offer by that point in the ladder.
+`N` ships at **12** (`COAL_SEAM_IRON_SALE_COUNT`), a playtest value expected to move: iron
+accumulates far faster than slag did (80/20 split, and slag gets filtered out), so
+`FILTER_UNLOCK_SLAG_SALE_COUNT`'s "twice is a pattern" number doesn't transfer. The cash branch is
+`INTERVAL_COST * 1.5`, mirroring `iron-ridge`'s `takeCost(1)` — the priciest tool on offer at that
+point.
 
 ## Operator progression
 
-Sequenced by engine architecture cost, not RxJS popularity — each tier introduces exactly one new
-engine capability over the last. Every machine today is a fixed 1×1 grid tile with exactly one
-inferred input side and one output side (`src/sim/core/routing.ts`'s `machinePorts`), and
-`src/sim/core/editing.ts`'s `entityPortConflict` actively rejects `inCount > 1 || outCount > 1` —
-multi-input and multi-cell machines are currently disallowed by a placement check, not just unbuilt.
+Sequenced by engine architecture cost, not RxJS popularity — each tier adds exactly one new engine
+capability over the last. Every machine today is a fixed 1×1 tile with one inferred input side and
+one output side (`src/sim/core/routing.ts`'s `machinePorts`), and `entityPortConflict`
+(`src/sim/core/editing.ts`) actively rejects `inCount > 1 || outCount > 1` — multi-input and
+multi-cell machines are disallowed by a placement check, not just unbuilt.
 
-**Tier 2 — `interval` shipped, `scan` remains** (single-cell, single-in, single-out; no architecture
-changes needed):
+**Tier 2 — `interval` shipped, `scan` remains** (single-cell, single-in, single-out; no
+architecture changes needed):
 
 - **`scan`** — a new machine kind whose teachable trait is _statefulness_: unlike `map`/`filter`
-  (pure per-item), `scan` carries an accumulator forward across emissions. Fits the same shape as
-  `take`'s `internal` state field. Open question: packets carry a discrete `MaterialId`, not an
-  arbitrary number, so the accumulator needs a game-native framing (e.g. a small selectable set of
-  "accumulator recipes" mirroring `map`'s `RECIPES` pattern, such as a streak counter that upgrades
-  every Nth matching item) — resolve in that stage's own plan-mode session.
+  (pure per-item), it carries an accumulator across emissions, fitting `take`'s `internal` state
+  field shape. Open question: packets carry a discrete `MaterialId`, not an arbitrary number, so the
+  accumulator needs a game-native framing (e.g. selectable "accumulator recipes" mirroring `map`'s
+  `RECIPES` pattern, like a streak counter upgrading every Nth match) — resolve in that stage's own
+  plan-mode session.
 
-**Tier 3 — multi-input single-cell — `zip` shipped.** It is the tier that pays off the entire dashed
-half of the dependency graph (Steel → Motor/Solar Panel → Rover) and the only thing that makes a
-second and third source worth owning. `combineLatest` and `forkJoin` remain.
+**Tier 3 — multi-input single-cell — `zip` shipped.** Pays off the dashed half of the dependency
+graph (Steel → Motor/Solar Panel → Rover) and is the only thing that makes a second and third source
+worth owning. `combineLatest` and `forkJoin` remain.
 
 The joining operator is **`zip`**, not `combineLatest` and not `forkJoin`:
 
-- **`zip` (shipped)** — pairs inputs 1:1 and _consumes one from each_. That is half a crafting
-  machine: one Iron + one Carbon leave as one packet holding the pair, both spent, and a `map`
-  behind it makes the Steel. Every factory game already implements zip semantics without naming
-  them, so the mechanic reads as obvious while the RxJS name does the teaching. Its real-world
-  footgun — an unbounded internal buffer when one input outpaces the other — becomes literally
-  visible as a backed-up belt, good company for the upkeep-drain leak lesson.
+- **`zip` (shipped)** — pairs inputs 1:1 and _consumes one from each_: half a crafting machine —
+  one Iron + one Carbon leave as one packet holding the pair, both spent, and a `map` behind it
+  makes the Steel. Factory games already implement zip semantics without naming them, so the
+  mechanic reads as obvious while the RxJS name does the teaching. Its real footgun — an unbounded
+  internal buffer when one input outpaces the other — becomes literally visible as a backed-up belt,
+  good company for the upkeep-drain lesson.
 - **`combineLatest` (later, as the contrast)** — emits on every arrival, reusing the _last_ value
-  from the other inputs, so the other input is never consumed. One carbon arrives once and every
-  iron thereafter becomes steel from that same lump: matter from nothing, which breaks the exact
-  thing Iron + Carbon → Steel exists to teach. Worth shipping _after_ `zip` precisely because it is
-  the wrong tool for crafting — the contrast is the lesson. Now that multi-port routing exists it is
-  near-free, differing from `zip` only in the handler's internal state. Its honest game use is an
-  input that _shouldn't_ be consumed (a control/recipe-selector stream), not a second ingredient.
-- **`forkJoin` (last)** — waits for every input to complete, then emits exactly one combined value
-  and completes: one Steel per subscription, economically dead as a production machine. It is also
-  the most expensive, because the engine has no downstream completion signal at all — completion is
-  implicit (`cursor >= sequence.length`) and only `take` acts on it, by unsubscribing. Building that
-  notification channel is the same unresolved design that blocks the Subscriber's `complete` column,
-  so `forkJoin` should land with Subscriber Phase 2, not before it.
+  from other inputs, so nothing is consumed. One carbon arrives once and every iron thereafter
+  becomes steel from that same lump: matter from nothing, breaking the exact thing Iron + Carbon →
+  Steel teaches. Worth shipping _after_ `zip` precisely because it's the wrong crafting tool — the
+  contrast is the lesson. Multi-port routing makes it near-free now, differing from `zip` only in
+  the handler's internal state. Its honest use is an input that _shouldn't_ be consumed (a
+  control/recipe-selector stream), not an ingredient.
+- **`forkJoin` (last)** — waits for every input to complete, then emits one combined value and
+  completes: one Steel per subscription, economically dead as a production machine. Also the most
+  expensive to build, since the engine has no downstream completion signal — completion is implicit
+  (`cursor >= sequence.length`) and only `take` acts on it, by unsubscribing. That same unbuilt
+  notification channel blocks the Subscriber's `complete` column, so `forkJoin` should land with
+  Subscriber Phase 2, not before.
 
 ### How multi-input landed
 
-Port count is content, not structure: `MACHINE_DEFS.zip.inputs = 2`, read through `machineInputCount`.
-Everything downstream of that is generic, so `combineLatest` is a new def plus a new handler.
+Port count is content, not structure: `MACHINE_DEFS.zip.inputs = 2`, read through
+`machineInputCount`. Everything downstream is generic, so `combineLatest` is just a new def plus a
+new handler.
 
 - `machinePorts` gained `inSides: Direction[]` — every feeding side in compass order. That ordering
-  _is_ the side→port mapping, and `machineInputPort` is the single place it is applied.
+  _is_ the side→port mapping; `machineInputPort` is the single place it's applied.
 - `entityPortConflict`/`conveyorConflictsWithMachinePorts` (`editing.ts`) compare `inCount` against
-  `inputCapacityAt` instead of a hardcoded 1, and `canPlace` passes the kind being placed, since the
+  `inputCapacityAt` instead of a hardcoded 1; `canPlace` passes the kind being placed, since the
   cell still holds a conveyor at that moment.
-- `tryDeliverTo` routes by arrival side rather than `machine.inputs[0]`, so two converging streams
-  stay separated instead of racing for whichever port is free.
+- `tryDeliverTo` routes by arrival side rather than `machine.inputs[0]`, so converging streams stay
+  separated instead of racing for whichever port is free.
 - `traceObservableChain` gained `joinedAt`: the stream on a join's _first_ port carries the pipe
-  onwards, the others end at the join. Downstream of a join there is one stream, not two, and this
-  is what keeps the generated code from duplicating everything below it.
-- `findUpstreamPath` and `traceReachableMaterials` still walk one branch. That is a real limitation
-  once the arg pickers need to narrow materials _through_ a join — pick it up with `combineLatest`.
+  onwards, others end at the join — one stream downstream of a join, not two, which keeps generated
+  code from duplicating everything below it.
+- `findUpstreamPath`/`traceReachableMaterials` still walk one branch — a real limitation once arg
+  pickers need to narrow materials _through_ a join; pick it up with `combineLatest`.
 
 **Codegen reads as `zip(a$, b$)`, not the pipeable `zipWith`.** The in-game tool is literally named
-`zip()`, so the generated code shows the exact operator the player placed rather than a
-same-but-differently-spelled pipeable form: the primary stream's own pre-join pipe becomes `zip()`'s
-first argument, the other stream is declared above and passed as its second, and whatever the player
-put after the join continues in a `.pipe()` off the `zip(...)` call. The other stream is named, never
-inlined — and it is deliberately never `.subscribe()`d, because `zip()` subscribes it internally
-(`feedsAnotherStream` is what suppresses that line).
+`zip()`, so generated code shows the exact operator placed, not a same-but-differently-spelled
+pipeable form: the primary stream's pre-join pipe becomes `zip()`'s first argument, the other stream
+is declared above and passed as its second, and whatever follows the join continues in a `.pipe()`
+off the `zip(...)` call. The other stream is named, never inlined, and deliberately never
+`.subscribe()`d — `zip()` subscribes it internally (`feedsAnotherStream` suppresses that line).
 
-**`zip` gets no buffer and no buffer cap.** It is the first machine that legitimately parks packets
-while waiting for its partner, but `createPort(1)` already bounds it: `zip` gets two capacity-1
-input ports and there is no internal buffer to grow. When iron keeps arriving and carbon does not,
-`tryPushToPort` returns false, `tryDeliverTo` returns false, the packet stays on the belt and the
-belt backs up behind it — the existing mechanism, unchanged, no special case.
+**`zip` gets no buffer and no buffer cap.** It's the first machine that legitimately parks packets
+awaiting its partner, but `createPort(1)` already bounds it: two capacity-1 input ports, no internal
+buffer to grow. When iron arrives and carbon doesn't, `tryPushToPort`/`tryDeliverTo` return false and
+the packet backs up the belt — the existing mechanism, unchanged, no special case. Being bounded
+makes the lesson better: `zip`'s unbounded-buffer footgun is invisible in real code, which is why it
+bites people; here it's a physical queue stacked up the conveyor.
 
-That makes the lesson better for being bounded. `zip`'s unbounded-internal-buffer footgun is
-invisible in real code, which is exactly why it bites people; here it is a physical queue of packets
-stacked up the conveyor.
-
-It does **not** violate the standing backpressure rule. That rule forbids backpressure as the answer
-to "this handler can't cope" — a handler papering over a case it failed to handle. `zip` is not
-failing to cope: waiting for a partner _is_ its defined semantics, and the parked packet is neither
-dropped nor errored. Resolved as compatible; no change to the rule.
+Doesn't violate the standing backpressure rule (which forbids backpressure as the answer to "this
+handler can't cope"): waiting for a partner _is_ `zip`'s defined semantics, and the parked packet is
+neither dropped nor errored. Resolved as compatible; no change to the rule.
 
 **`zip` packs a tuple and transforms nothing.** RxJS `zip` pairs positionally, ignores content, and
-emits an array — it does not craft. So the join takes the head of each input and emits one packet
-carrying both materials (`MaterialTuple`, `isTuple` in `packet.ts`), and it has no config at all: its
-arguments are the streams wired into its sides, which is why selecting one opens no arg picker.
-Turning a pair into a product is `map`'s job, through a recipe whose `from` has two entries and whose
-generated callback destructures it — `map(([iron, carbon]) => new Steel(iron, carbon))`. One recipe
-table, two arities (`isTupleRecipe`), because `map` is the only operator that transforms anything.
+emits an array — it doesn't craft. The join takes the head of each input and emits one packet
+carrying both materials (`MaterialTuple`, `isTuple` in `packet.ts`), with no config: its arguments
+are the streams wired into its sides, so selecting one opens no arg picker. Turning a pair into a
+product is `map`'s job, via a recipe whose `from` has two entries and whose generated callback
+destructures it — `map(([iron, carbon]) => new Steel(iron, carbon))`. One recipe table, two arities
+(`isTupleRecipe`), since `map` is the only operator that transforms anything.
 
 Chained joins concatenate rather than nesting: the game's tuple is flat, so two joins build the
-three-wide tuple a three-input recipe will want, not RxJS's `[[a, b], c]`. Revisit when the codegen
-has a three-input recipe to print.
+three-wide tuple a three-input recipe wants, not RxJS's `[[a, b], c]`. Revisit when codegen has a
+three-input recipe to print.
 
-**A tuple is not a material, and that is where the errors come from.** Nothing sells a pair, so a
+**A tuple is not a material, and that's where the errors come from.** Nothing sells a pair, so a
 tuple reaching the Subscriber lands on an installed sell method and throws — terminal, exactly like
-the wrong-material throw, and precisely the "you zipped but never mapped" mistake. A `filter`
-downstream of a join drops tuples for the same reason: a tuple is none of the materials a predicate
-tests for, so filter the streams going _into_ a join. Iron Ridge yields 20% slag, so a player still
-must filter upstream or a slag/carbon pair reaches a `map` that cannot consume it, where it is held
-at the input and the line visibly backs up rather than being dropped.
+the wrong-material throw, and precisely the "zipped but never mapped" mistake. A `filter` downstream
+of a join drops tuples the same way, since a tuple matches none of a predicate's materials — so
+filter the streams going _into_ a join. Iron Ridge yields 20% slag, so a player must still filter
+upstream, or a slag/carbon pair reaches a `map` that can't consume it, held at the input while the
+line visibly backs up rather than being dropped.
 
-Which physical side each half arrived on is _not_ content, though — input ports are ordered by an
-invisible compass sweep — so the pair is matched as an unordered multiset. Wiring carbon into the
-north side rather than the west must not be the difference between steel and a dead subscription.
+Which physical side each half arrived on isn't content, though — input ports are ordered by an
+invisible compass sweep — so the pair matches as an unordered multiset; wiring carbon north vs. west
+must never be the difference between steel and a dead subscription.
 
-A `zip` with only one input wired holds forever, backs the belt up, and drains upkeep. That is not
-rejected at placement time — incremental building has to stay possible. `hasUnwiredInput` surfaces
-it as the same stranded-tile warning an unconfigured machine already gets, and the `zip-placed`
-milestone anchors on it.
+A `zip` with only one input wired holds forever, backs the belt up, and drains upkeep — not rejected
+at placement time, since incremental building has to stay possible. `hasUnwiredInput` surfaces it as
+the same stranded-tile warning an unconfigured machine gets; the `zip-placed` milestone anchors on
+it.
 
-**Tier 4 — time-windowed, still single-cell**. Unblocked now that `interval` has shipped — it is what
+**Tier 4 — time-windowed, still single-cell.** Unblocked now that `interval` has shipped — what
 makes this tier compelling. **Prerequisite**: `arrivedTick` convention on
 `MachineEntityBase.internal` (see BACKLOG.md) — `debounceTime`/`throttleTime` need a countdown
-measured from arrival at the machine, not from packet birth.
+measured from arrival at the machine, not packet birth.
 
 - **`debounceTime`** — holds one pending packet plus a per-tick countdown that resets on every new
   arrival; emits only after N ticks of silence.
@@ -378,16 +361,16 @@ palette.** Builds on Phase 1 (shipped).
 - Extend the endpoint from one sell-everything block into up to 3 independently colored columns
   (next/error/complete), each hosting one dragged-in operator-like function via a new
   cog/ellipsis-triggered floating palette.
-- No drag-and-drop-a-widget interaction exists anywhere in the app yet (the closest precedent,
-  painting a line of pipes in `pixi-app.ts`'s `bindPointerEvents`, is drag-to-paint, not
-  drag-a-thing-and-drop-it) — new interaction plumbing, not reuse.
-- Needs real packet classification: nothing today distinguishes "success" from "error" from
-  "complete" once a packet reaches the base — everything just sells. What actually routes a packet
-  to each column (upstream `filter` conditions? a thrown/failed recipe? `take`'s auto-unsubscribe
-  for "complete"?) is unresolved and needs its own design pass first. `MarketService` already
-  exists for per-material dispatch; Phase 2 just calls it once routing is designed.
-- Also reopens the "no entity is bigger than 1×1" limitation flagged for Tier 5 — 3 columns implies
-  a wider footprint than today's single-cell-per-slot base rect — solve it once, here.
+- No drag-and-drop-a-widget interaction exists anywhere yet (the closest precedent, painting pipes
+  in `pixi-app.ts`'s `bindPointerEvents`, is drag-to-paint, not drag-and-drop) — new interaction
+  plumbing, not reuse.
+- Needs real packet classification: nothing today distinguishes success/error/complete once a
+  packet reaches the base — everything just sells. What routes a packet to each column (upstream
+  `filter` conditions? a thrown/failed recipe? `take`'s auto-unsubscribe for "complete"?) is
+  unresolved and needs its own design pass first. `MarketService` already exists for per-material
+  dispatch; Phase 2 just calls it once routing is designed.
+- Reopens the "no entity bigger than 1×1" limitation flagged for Tier 5 — 3 columns implies a wider
+  footprint than today's single-cell-per-slot base rect — solve it once, here.
 - Implementation detail: the operator-config placement-time modal (BACKLOG.md) generalizes
   `FunctionPickerComponent` from Subscriber-cell-anchored to any-machine-anchored, fed by
   `traceReachableMaterials`. Natural home for `expandedDescription`/`docsUrl` from `MACHINE_DEFS`.
@@ -400,19 +383,17 @@ until Phase 2 is solid. Likely reuses the existing "reconfigure something alread
 panel (none exists yet — see BACKLOG.md). Open questions: single global toggle, does dismissing
 every coach-mark implicitly count as opting out, does it also hide the Tutorials log entry point?
 
-**Drag-and-drop tool placement** — drag a tool button from the toolbar and drop it onto a grid
-cell to build, as an alternative to click-to-select-tool then click-to-place. No drag-and-drop
-exists between the toolbar and the Pixi canvas today. Would need draggable toolbar buttons
-(`ToolButtonComponent`) plus a drop handler wired into `GameCanvasComponent`/`PixiGameApp`'s
-pointer-event handling. Low priority.
+**Drag-and-drop tool placement** — drag a tool button from the toolbar and drop it onto a grid cell
+to build, as an alternative to click-to-select then click-to-place. No drag-and-drop exists between
+toolbar and Pixi canvas today; needs draggable toolbar buttons (`ToolButtonComponent`) plus a drop
+handler wired into `GameCanvasComponent`/`PixiGameApp`'s pointer-event handling. Low priority.
 
-**Subjects** — introducing RxJS `Subject`s as a game mechanic: a Subject instantiated somewhere in
-the pipe (likely inside a `map`-like machine), and the player calling `.next()` on it from
-functions introduced inside `tap()` or the Subscriber's own subscribe block — an imperative escape
-hatch alongside the declarative pipe-building loop. Not yet shaped: which Subject variant (plain,
-`BehaviorSubject`, `ReplaySubject`?), what in-game action triggers `.next()`, whether it's its own
-placeable entity or an option on an existing operator, how it fits the tier sequencing. Needs its
-own design pass.
+**Subjects** — RxJS `Subject`s as a game mechanic: a Subject instantiated somewhere in the pipe
+(likely inside a `map`-like machine), with the player calling `.next()` on it from functions inside
+`tap()` or the Subscriber's subscribe block — an imperative escape hatch alongside the declarative
+pipe-building loop. Not yet shaped: which variant (plain, `BehaviorSubject`, `ReplaySubject`?), what
+in-game action triggers `.next()`, whether it's its own placeable entity or an option on an existing
+operator, how it fits tier sequencing. Needs its own design pass.
 
 **Terraforming / ecological system** — a hopeful counterweight to the mining-and-selling loop.
 Not yet shaped: unclear whether it's a new material, a new sink type, a passive meter tied to how
