@@ -48,7 +48,15 @@ import { sellMethodTileLabel } from '@sim/content/market';
 import { createHash2 } from '../hash-utils';
 import { fitFontSize } from '../label-fit';
 import type { GameTextures } from '../sprites/game-textures';
-import { CELL_SIZE, PLUG_PRONG_LENGTH, drawDashedRoundedRect } from '../sprites/shapes';
+import {
+  CELL_SIZE,
+  MACHINE_LABEL_COLOR,
+  MACHINE_LABEL_HALO_COLOR,
+  MACHINE_SUB_LABEL_COLOR,
+  MACHINE_UNCONFIGURED_LABEL_COLOR,
+  PLUG_PRONG_LENGTH,
+  drawDashedRoundedRect,
+} from '../sprites/shapes';
 import { generateBaseTraces, TRACE_SUBDIVISIONS } from './base-traces';
 
 export { CELL_SIZE, TICK_MS };
@@ -111,7 +119,6 @@ const COUNTER_BLINK_MS = 400;
 
 const STRANDED_ALPHA = 0.5;
 const STRANDED_MARK_COLOR = 0xef4444;
-const UNCONFIGURED_LABEL_COLOR = 0xfca5a5;
 
 /** Dark blue reads clearly against the grid's mid-gray ground; the green this replaced didn't. */
 const CTA_COLOR = 0x1e3a8a;
@@ -214,7 +221,10 @@ function observableCounterText(state: SimState, observable: ObservableEntity): s
 /** Rasterized past the world container's 2.4x max zoom (see TILE_TEXTURE_RESOLUTION in game-textures.ts) to stay crisp. */
 const LABEL_RESOLUTION = 3;
 
-function makeLabel(text: string, size: number, color: number, bold = false): Text {
+/** Wide enough to close up between letters at the smallest label size, so the halo reads as one plate behind the word rather than a per-letter fringe. */
+const LABEL_HALO_WIDTH = 3;
+
+function makeLabel(text: string, size: number, color: number, bold = false, halo?: number): Text {
   const label = new Text({
     text,
     resolution: LABEL_RESOLUTION,
@@ -223,6 +233,8 @@ function makeLabel(text: string, size: number, color: number, bold = false): Tex
       fontSize: size,
       fill: color,
       fontWeight: bold ? '700' : '600',
+      stroke:
+        halo === undefined ? undefined : { color: halo, width: LABEL_HALO_WIDTH, join: 'round' },
       padding: 4,
       align: 'center',
     },
@@ -554,15 +566,18 @@ export class WorldRenderer {
       const name = makeLabel(
         def.label,
         cellLabelFontSize(def.label, MACHINE_NAME_SIZE, MACHINE_NAME_MIN_SIZE),
-        0xe0e7ff,
+        MACHINE_LABEL_COLOR,
         true,
+        MACHINE_LABEL_HALO_COLOR,
       );
       name.position.set(center.x, center.y - 5);
       const subText = machineSubLabel(machine);
       const sub = makeLabel(
         subText,
         cellLabelFontSize(subText),
-        isConfigured(machine) ? 0xc7d2fe : UNCONFIGURED_LABEL_COLOR,
+        isConfigured(machine) ? MACHINE_SUB_LABEL_COLOR : MACHINE_UNCONFIGURED_LABEL_COLOR,
+        false,
+        MACHINE_LABEL_HALO_COLOR,
       );
       sub.position.set(center.x, center.y + 9);
       this.entityLayer.addChild(name, sub);

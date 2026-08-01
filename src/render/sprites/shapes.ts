@@ -230,6 +230,9 @@ export const MACHINE_LABEL_COLOR = 0xe0e7ff;
 export const MACHINE_SUB_LABEL_COLOR = 0xc7d2fe;
 export const MACHINE_UNCONFIGURED_LABEL_COLOR = 0xfca5a5;
 
+/** Text drawn over art can't borrow the tile's own `fill` for contrast, so operator labels are outlined in this instead — the AA pairing that has to hold is label-against-halo. */
+export const MACHINE_LABEL_HALO_COLOR = 0x0b1120;
+
 /** One shape becoming another: a packet goes in round and leaves square, which is all `map` ever does. */
 function drawMapGlyph(g: Graphics, color: number): void {
   g.circle(-9, 0, 5).fill({ color });

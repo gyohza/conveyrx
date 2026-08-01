@@ -1,7 +1,11 @@
 import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { GameTextures } from '../sprites/game-textures';
-import { PLUG_PRONG_LENGTH } from '../sprites/shapes';
+import {
+  MACHINE_LABEL_HALO_COLOR,
+  MACHINE_UNCONFIGURED_LABEL_COLOR,
+  PLUG_PRONG_LENGTH,
+} from '../sprites/shapes';
 import {
   CELL_SIZE,
   LABEL_MAX_WIDTH,
@@ -133,7 +137,23 @@ describe('WorldRenderer', () => {
       renderer.buildStatic(state);
 
       const label = textAt(renderer.entityLayer, 'set args');
-      expect(label.style.fill).toBe(0xfca5a5);
+      expect(label.style.fill).toBe(MACHINE_UNCONFIGURED_LABEL_COLOR);
+    });
+
+    it('outlines both operator labels, so neither depends on the tile art beneath for contrast', () => {
+      const { renderer } = buildRenderer();
+      const state = emptyState();
+      addObservable(state, { x: 0, y: 0 });
+      addConveyor(state, { x: 1, y: 0 }, 'east');
+      addMachine(state, 'map', { x: 2, y: 0 }, 'makeGlass');
+
+      renderer.buildStatic(state);
+
+      for (const text of ['map()', 'sd→gl']) {
+        expect(textAt(renderer.entityLayer, text).style.stroke).toMatchObject({
+          color: MACHINE_LABEL_HALO_COLOR,
+        });
+      }
     });
 
     it('labels the base with its own name, distinct from the sell tile inside it', () => {
