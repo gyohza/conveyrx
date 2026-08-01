@@ -52,7 +52,6 @@ describe('ToolbarComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     const text = element.textContent ?? '';
     expect(text).toContain('Cursor');
-    expect(text).toContain('Erase');
     expect(text).toContain(CREATION_KINDS.of.label);
     expect(text).toContain(`Ƶ${OF_PLACEMENT_COST}`);
     expect(text).toContain('map');
@@ -94,17 +93,6 @@ describe('ToolbarComponent', () => {
     fixture.detectChanges();
 
     expect(ofButton.getAttribute('aria-pressed')).toBe('false');
-  });
-
-  it('ignores a click on the erase button — erase is drag-only like build tools', () => {
-    const fixture = TestBed.createComponent(ToolbarComponent);
-    fixture.detectChanges();
-
-    const eraseButton = findButton(fixture, 'Erase');
-    eraseButton.click();
-    fixture.detectChanges();
-
-    expect(eraseButton.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('the cursor tool is pressed by default and deselects any active selection on click', () => {
@@ -521,77 +509,6 @@ describe('ToolbarComponent', () => {
       const machines = Object.values(engine.state().machines);
       expect(machines).toHaveLength(1);
       expect(machines[0].kind).toBe('filter');
-    });
-  });
-
-  describe('dragging erase onto the grid', () => {
-    function registerViewport(cell: GridPos | null): void {
-      TestBed.inject(GameViewportService).register({
-        cellAtClientPoint: () => cell,
-      } as unknown as PixiGameApp);
-    }
-
-    function startDrag(fixture: ComponentFixture<ToolbarComponent>): void {
-      findButton(fixture, 'Erase').dispatchEvent(
-        new PointerEvent('pointerdown', { clientX: 10, clientY: 10, bubbles: true }),
-      );
-      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 60, clientY: 60 }));
-      fixture.detectChanges();
-    }
-
-    it('a press-and-drag past the threshold starts a drag with an "Erase" ghost', () => {
-      const ui = TestBed.inject(UiStateService);
-      const fixture = TestBed.createComponent(ToolbarComponent);
-      fixture.detectChanges();
-
-      startDrag(fixture);
-
-      expect(ui.toolbarDrag()?.kind).toBe('erase');
-      const ghost = (fixture.nativeElement as HTMLElement).querySelector(
-        '.pointer-events-none.fixed',
-      );
-      expect(ghost?.textContent).toContain('Erase');
-    });
-
-    it('dropping on an existing conveyor erases it', () => {
-      const engine = TestBed.inject(SimEngineService);
-      engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 4 });
-      registerViewport({ x: 4, y: 4 });
-      const fixture = TestBed.createComponent(ToolbarComponent);
-      fixture.detectChanges();
-
-      startDrag(fixture);
-      document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
-
-      expect(Object.values(engine.state().conveyors)).toHaveLength(0);
-    });
-
-    it('dropping on an empty cell erases nothing', () => {
-      const engine = TestBed.inject(SimEngineService);
-      registerViewport({ x: 4, y: 4 });
-      const fixture = TestBed.createComponent(ToolbarComponent);
-      fixture.detectChanges();
-
-      startDrag(fixture);
-      document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
-
-      expect(Object.values(engine.state().conveyors)).toHaveLength(0);
-      expect(Object.values(engine.state().machines)).toHaveLength(0);
-      expect(Object.values(engine.state().observables)).toHaveLength(0);
-    });
-
-    it('refuses to erase the observable during onboarding setup', () => {
-      const engine = TestBed.inject(SimEngineService);
-      engine.state().economy.cash = 1000;
-      engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
-      registerViewport(STAGE1_SOURCES[0].position);
-      const fixture = TestBed.createComponent(ToolbarComponent);
-      fixture.detectChanges();
-
-      startDrag(fixture);
-      document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
-
-      expect(Object.values(engine.state().observables)).toHaveLength(1);
     });
   });
 });

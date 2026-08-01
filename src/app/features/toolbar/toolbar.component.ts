@@ -27,7 +27,7 @@ interface ToolButton {
   /** Absent for drag-only build tools — a plain click/hotkey press must never arm them. */
   hotkey?: string;
   thumbnailKey?: ThumbnailKey;
-  icon?: 'cursor' | 'erase';
+  icon?: 'cursor';
   tooltip?: string;
   docsUrl?: string;
 }
@@ -104,7 +104,7 @@ export class ToolbarComponent {
   protected readonly DIVIDER_CLASSES = DIVIDER_CLASSES;
   protected readonly HEADER_CLASSES = HEADER_CLASSES;
   private dragStart: { x: number; y: number } | null = null;
-  private dragKind: CreationKind | MachineKind | 'erase' | null = null;
+  private dragKind: CreationKind | MachineKind | null = null;
 
   protected readonly toolButtons = computed<ToolButton[]>(() => [
     {
@@ -115,7 +115,6 @@ export class ToolbarComponent {
       hotkey: 'c',
       icon: 'cursor',
     },
-    { id: 'erase', label: 'Erase', detail: 'full refund', cost: null, icon: 'erase' },
   ]);
 
   protected readonly creationButtons = computed<ToolButton[]>(() => {
@@ -178,8 +177,7 @@ export class ToolbarComponent {
     if (id === null) this.tools.deselect();
   }
 
-  protected dragLabel(kind: CreationKind | MachineKind | 'erase'): string {
-    if (kind === 'erase') return 'Erase';
+  protected dragLabel(kind: CreationKind | MachineKind): string {
     return isCreationKind(kind) ? CREATION_KINDS[kind].label : MACHINE_DEFS[kind].label;
   }
 
@@ -205,10 +203,6 @@ export class ToolbarComponent {
     this.ui.toolbarDrag.set(null);
     const pos = this.viewport.cellAtClientPoint(event.clientX, event.clientY);
     if (!pos) return;
-    if (drag.kind === 'erase') {
-      if (this.canErase(pos)) this.engine.erase(pos);
-      return;
-    }
     const request = isCreationKind(drag.kind)
       ? ({ type: 'observable', kind: drag.kind } as const)
       : ({ type: 'machine', kind: drag.kind } as const);

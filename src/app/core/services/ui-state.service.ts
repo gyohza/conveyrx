@@ -14,7 +14,7 @@ export interface FunctionPickerTarget {
 
 /** A toolbar button being dragged from the toolbar, tracked at the pointer. */
 export interface ToolbarDrag {
-  kind: CreationKind | MachineKind | 'erase';
+  kind: CreationKind | MachineKind;
   x: number;
   y: number;
 }

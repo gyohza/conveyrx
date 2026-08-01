@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import type { GridPos } from '@sim/core/types';
 
-export type ToolId = 'map' | 'filter' | 'take' | 'zip' | 'of' | 'from' | 'interval' | 'erase';
+export type ToolId = 'map' | 'filter' | 'take' | 'zip' | 'of' | 'from' | 'interval';
 
 @Injectable({ providedIn: 'root' })
 export class BuildToolService {

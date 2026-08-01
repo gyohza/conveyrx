@@ -38,20 +38,6 @@ import type { ToolId } from '@app/core/services/build-tool.service';
             >
               <path d="M5 3l14 8.5-6.2 1.3L11 19z" />
             </svg>
-          } @else if (icon() === 'erase') {
-            <svg
-              viewBox="0 0 24 24"
-              class="size-5 text-slate-300"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M17 3l4 4-10 10H7l-4-4 10-10z" />
-              <path d="M7 21h12" />
-            </svg>
           }
         </span>
         <span class="min-w-0 flex-1">
@@ -96,7 +82,7 @@ export class ToolButtonComponent {
   /** Absent for drag-only tools — a plain click/hotkey press must never arm them. */
   readonly hotkey = input<string | undefined>(undefined);
   readonly thumbnailUrl = input<string | undefined>(undefined);
-  readonly icon = input<'cursor' | 'erase' | undefined>(undefined);
+  readonly icon = input<'cursor' | undefined>(undefined);
   readonly pressed = input(false);
   readonly affordable = input(true);
   readonly docsUrl = input<string | undefined>(undefined);
