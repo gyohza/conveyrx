@@ -487,6 +487,39 @@ describe('GameCanvasComponent', () => {
     expect(handlers.current!.isEmptyCell({ x: 2, y: 2 })).toBe(false);
   });
 
+  it('erases an entity on right-click and clears its selection', async () => {
+    const { handlers } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+    const tools = TestBed.inject(BuildToolService);
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 2, y: 2 });
+    tools.selectCell({ x: 2, y: 2 });
+
+    handlers.current!.onEraseClick({ x: 2, y: 2 });
+
+    expect(Object.values(engine.state().conveyors)).toHaveLength(0);
+    expect(tools.selectedCell()).toBeNull();
+  });
+
+  it('does nothing when right-clicking an empty cell', async () => {
+    const { handlers } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+
+    handlers.current!.onEraseClick({ x: 5, y: 5 });
+
+    expect(Object.values(engine.state().conveyors)).toHaveLength(0);
+  });
+
+  it('refuses to erase the observable on right-click while onboarding setup is still in progress', async () => {
+    const { handlers } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+    engine.state().economy.cash = 1000;
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
+
+    handlers.current!.onEraseClick(STAGE1_SOURCES[0].position);
+
+    expect(Object.values(engine.state().observables)).toHaveLength(1);
+  });
+
   it('shows the omnidirectional ghost with no feeding neighbor, and a specific direction once one exists', async () => {
     const { app, handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);

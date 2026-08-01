@@ -44,6 +44,8 @@ export interface InteractionHandlers {
    */
   onPaint(pos: GridPos, dragDirection: Direction | null, previousCell: GridPos | null): void;
   onPaintEnd(): void;
+  /** Fires on a right-click over `pos`, erasing whatever is placed there if erasing it is allowed. */
+  onEraseClick(pos: GridPos): void;
   /**
    * Whether a press starting on `pos` may grow into a pipe-laying drag instead of resolving as a
    * plain click (see {@link onPipeDragStart}) — true for a placed observable or an existing conveyor
@@ -439,6 +441,14 @@ export class PixiGameApp {
     this.app.canvas.addEventListener('wheel', onWheel, { passive: false });
     this.windowListeners.push(() => this.app.canvas.removeEventListener('wheel', onWheel));
 
+    // Right-click erases (see the `rightclick` handler in bindPointerEvents) instead of opening
+    // the browser's own context menu.
+    const onContextMenu = (event: MouseEvent) => event.preventDefault();
+    this.app.canvas.addEventListener('contextmenu', onContextMenu);
+    this.windowListeners.push(() =>
+      this.app.canvas.removeEventListener('contextmenu', onContextMenu),
+    );
+
     const onPointerEnter = () => (this.pointerOverCanvas = true);
     const onPointerLeave = () => {
       this.pointerOverCanvas = false;
@@ -526,7 +536,13 @@ export class PixiGameApp {
         this.handlers?.onPaint(pos, dragDirection, previousCell);
       }
     });
+    stage.on('rightclick', (event) => {
+      const rawPos = this.toGrid(event);
+      const pos = rawPos && (this.handlers?.isInteractionAllowed(rawPos) ?? true) ? rawPos : null;
+      if (pos) this.handlers?.onEraseClick(pos);
+    });
     stage.on('pointerdown', (event) => {
+      if (event.button === 2) return; // handled by the `rightclick` listener above instead
       if (this.spaceHeld) {
         this.panFrom = { x: event.global.x, y: event.global.y };
         this.updateCursor(null, null);

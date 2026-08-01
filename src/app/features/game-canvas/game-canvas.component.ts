@@ -96,6 +96,11 @@ export class GameCanvasComponent {
         this.pipeDragPath.clear();
         this.refreshPreview();
       },
+      onEraseClick: (pos) => {
+        if (!this.canEraseAt(pos)) return;
+        this.engine.erase(pos);
+        this.tools.selectCell(null);
+      },
       canStartPipeDrag: (pos) => this.canStartPipeDrag(pos),
       onPipeDragArmed: () => {
         // Closes an open config picker (e.g. `of`'s arg picker) anchored to this cell before the
