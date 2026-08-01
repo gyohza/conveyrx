@@ -80,6 +80,10 @@ describe('operator tile art', () => {
   /** A glyph is a big solid shape rather than text, so it stays legible well under the AA text bar. */
   const TILE_CONTRAST_MIN = 2.5;
 
+  it.each(TILE_MACHINE_KINDS)('gives %s a glyph of its own', (kind) => {
+    expect(drawMachineGlyph(kind).context.instructions.length).toBeGreaterThan(0);
+  });
+
   it.each(TILE_MACHINE_KINDS)('keeps the %s glyph clear of the output notch', (kind) => {
     expect(drawMachineGlyph(kind).bounds.maxX).toBeLessThan(OUTPUT_NOTCH_START_X);
   });

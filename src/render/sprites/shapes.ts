@@ -230,6 +230,13 @@ export const MACHINE_LABEL_COLOR = 0xe0e7ff;
 export const MACHINE_SUB_LABEL_COLOR = 0xc7d2fe;
 export const MACHINE_UNCONFIGURED_LABEL_COLOR = 0xfca5a5;
 
+/** One shape becoming another: a packet goes in round and leaves square, which is all `map` ever does. */
+function drawMapGlyph(g: Graphics, color: number): void {
+  g.circle(-9, 0, 5).fill({ color });
+  g.poly([-2, -5, 3, 0, -2, 5]).fill({ color });
+  g.rect(7, -4.5, 8, 9).fill({ color });
+}
+
 /** A funnel: everything goes in at the top, only some of it comes out the spout. */
 function drawFilterGlyph(g: Graphics, color: number): void {
   g.poly([-9, -8, 9, -8, 2, 3, 2, 9, -2, 9, -2, 3]).fill({ color });
@@ -251,7 +258,8 @@ function drawZipGlyph(g: Graphics, color: number): void {
 
 function paintMachineGlyph(g: Graphics, kind: MachineKind): void {
   const { glyph } = MACHINE_TILE_PALETTE[kind];
-  if (kind === 'filter') drawFilterGlyph(g, glyph);
+  if (kind === 'map') drawMapGlyph(g, glyph);
+  else if (kind === 'filter') drawFilterGlyph(g, glyph);
   else if (kind === 'take') drawTakeGlyph(g, glyph);
   else if (kind === 'zip') drawZipGlyph(g, glyph);
 }
