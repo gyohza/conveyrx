@@ -1,6 +1,21 @@
 import { edgeAxis, edgeIsMax } from '@sim/core/base';
 import type { Direction, GridPos, GridRect } from '@sim/core/types';
 
+/** Below this, a press-and-release resolves as a plain click rather than a drag. */
+export const DRAG_THRESHOLD_PX = 8;
+
+/**
+ * Distinguishes a click held in place — which always drifts a pixel or two — from a deliberate
+ * drag, so an ambiguous press only commits to the drag once it has travelled far enough.
+ */
+export function exceedsDragThreshold(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  thresholdPx: number,
+): boolean {
+  return Math.hypot(to.x - from.x, to.y - from.y) >= thresholdPx;
+}
+
 export function directionBetween(from: GridPos, to: GridPos): Direction | null {
   const dx = to.x - from.x;
   const dy = to.y - from.y;

@@ -16,10 +16,8 @@ import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { TileThumbnailService } from '@app/core/services/tile-thumbnail.service';
 import type { ThumbnailKey } from '@app/core/services/tile-thumbnail.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
+import { DRAG_THRESHOLD_PX, exceedsDragThreshold } from '@render/pixi-app-geometry';
 import { ToolButtonComponent } from './tool-button.component';
-
-/** Below this, a press-and-release on a creation button resolves as a plain click, not a drag. */
-const DRAG_THRESHOLD_PX = 8;
 
 interface ToolButton {
   id: ToolId | null;
@@ -193,12 +191,10 @@ export class ToolbarComponent {
 
   protected onDocPointerMove(event: PointerEvent): void {
     if (!this.dragKind || !this.dragStart) return;
-    if (!this.ui.toolbarDrag()) {
-      const dx = event.clientX - this.dragStart.x;
-      const dy = event.clientY - this.dragStart.y;
-      if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
-    }
-    this.ui.toolbarDrag.set({ kind: this.dragKind, x: event.clientX, y: event.clientY });
+    const pointer = { x: event.clientX, y: event.clientY };
+    if (!this.ui.toolbarDrag() && !exceedsDragThreshold(this.dragStart, pointer, DRAG_THRESHOLD_PX))
+      return;
+    this.ui.toolbarDrag.set({ kind: this.dragKind, ...pointer });
   }
 
   protected onDocPointerUp(event: PointerEvent): void {

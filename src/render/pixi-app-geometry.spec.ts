@@ -3,9 +3,32 @@ import {
   cellAtLocalPoint,
   directionBetween,
   edgeValue,
+  exceedsDragThreshold,
   hitWallAt,
   targetCellFromPoint,
 } from './pixi-app-geometry';
+
+describe('exceedsDragThreshold', () => {
+  const from = { x: 100, y: 100 };
+
+  it('treats a press that never moved as a click, not a drag', () => {
+    expect(exceedsDragThreshold(from, { x: 100, y: 100 }, 8)).toBe(false);
+  });
+
+  it('absorbs the hand jitter of a click held in place, so the click still resolves as a click', () => {
+    expect(exceedsDragThreshold(from, { x: 102, y: 97 }, 8)).toBe(false);
+  });
+
+  it('reports a drag once the pointer travels past the threshold on either axis', () => {
+    expect(exceedsDragThreshold(from, { x: 110, y: 100 }, 8)).toBe(true);
+    expect(exceedsDragThreshold(from, { x: 100, y: 88 }, 8)).toBe(true);
+  });
+
+  it('measures diagonal travel by distance, not by either axis alone', () => {
+    expect(exceedsDragThreshold(from, { x: 106, y: 106 }, 8)).toBe(true);
+    expect(exceedsDragThreshold(from, { x: 105, y: 105 }, 8)).toBe(false);
+  });
+});
 
 describe('directionBetween', () => {
   it('returns null when the two points are the same', () => {
