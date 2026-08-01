@@ -1,10 +1,18 @@
+import type { MaterialId } from '../content/materials';
 import type { SimEvent } from './events';
 import type { SimState } from './state';
 import type { PacketId } from './types';
 
-export function resetSequence(observable: { cursor: number; ticksSinceLastSpawn: number }): void {
+/** `sequence` is a record of what this subscription drew, never a plan for what the next one will:
+ * clearing it is what lets every slot re-roll against the source's odds on resubscribe. */
+export function resetSequence(observable: {
+  cursor: number;
+  ticksSinceLastSpawn: number;
+  sequence: MaterialId[];
+}): void {
   observable.cursor = 0;
   observable.ticksSinceLastSpawn = 0;
+  observable.sequence.length = 0;
 }
 
 /** Unsubscribing tears down the whole pipeline — nothing already in flight gets to finish its trip. */

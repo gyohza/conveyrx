@@ -266,7 +266,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
     isTriggered: () => true,
     anchor: observableAnchor(),
     autoCompleteWhen: ({ state }) =>
-      Object.values(state.observables).some((observable) => observable.sequence.length > 0),
+      Object.values(state.observables).some((observable) => observable.slotCosts.length > 0),
     intensity: 'walkthrough',
   },
   {

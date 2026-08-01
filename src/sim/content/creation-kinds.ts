@@ -24,9 +24,9 @@ export const CREATION_KINDS: Record<CreationKind, CreationKindDef> = {
     label: 'of()',
     cost: OF_PLACEMENT_COST,
     rateTicks: 20,
-    description: 'starts a stream from explicit packets',
+    description: 'starts a stream from a fixed number of packets',
     expandedDescription:
-      'A creation operator: it builds an Observable out of the packets you list, emits exactly those, in the order you add them, and then completes. Free to place, but each slot costs more than the last to add — and on a source with a byproduct, buying a slot resolves its material by the same odds as `from`. Nothing is extracted until you subscribe.',
+      'A creation operator: it builds an Observable out of the arguments you give it, emits exactly that many packets, and then completes. Free to place, but each slot costs more than the last to add. Buying a slot buys the argument, never the material in it — on a source with a byproduct, each slot is rolled against the source odds at the moment it is emitted, so the same stream can come out differently on the next subscription. Nothing is extracted until you subscribe.',
     docsUrl: 'https://rxjs.dev/api/index/function/of',
   },
   from: {

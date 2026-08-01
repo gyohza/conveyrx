@@ -329,11 +329,7 @@ describe('WorldRenderer', () => {
     it('shows the remaining packet count for an observable, reflecting an in-progress cursor', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      addObservable(
-        state,
-        { x: 0, y: 0 },
-        { kind: 'of', sequence: ['carbon', 'carbon', 'carbon'] },
-      ).cursor = 1;
+      addObservable(state, { x: 0, y: 0 }, { kind: 'of', slots: 3 }).cursor = 1;
 
       renderer.buildStatic(state);
 
@@ -817,11 +813,7 @@ describe('WorldRenderer', () => {
     it('recomputes the observable counter back to full once the observable is unsubscribed', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      const observable = addObservable(
-        state,
-        { x: 0, y: 0 },
-        { kind: 'of', sequence: ['carbon', 'carbon', 'carbon'] },
-      );
+      const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', slots: 3 });
       observable.cursor = 2;
       renderer.buildStatic(state);
 
@@ -836,11 +828,7 @@ describe('WorldRenderer', () => {
     it('recomputes the remaining count when a packet spawns from the observable', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      const observable = addObservable(
-        state,
-        { x: 0, y: 0 },
-        { kind: 'of', sequence: ['carbon', 'carbon', 'carbon'] },
-      );
+      const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', slots: 3 });
       renderer.buildStatic(state);
       observable.cursor = 2;
 
@@ -854,7 +842,7 @@ describe('WorldRenderer', () => {
     it('blinks the counter red once depleted, and shows it steady otherwise', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', sequence: ['carbon'] });
+      const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', slots: 1 });
       observable.cursor = 1;
       renderer.buildStatic(state);
 
@@ -892,7 +880,7 @@ describe('WorldRenderer', () => {
     it('leaves a non-empty counter fully visible across updates', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      addObservable(state, { x: 0, y: 0 }, { kind: 'of', sequence: ['carbon', 'carbon'] });
+      addObservable(state, { x: 0, y: 0 }, { kind: 'of', slots: 2 });
       renderer.buildStatic(state);
 
       renderer.update(500);

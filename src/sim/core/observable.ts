@@ -11,11 +11,11 @@ import type { SimState } from './state';
 import { translate } from './types';
 
 /** `of`'s cap is however many slots have been bought so far; `from`'s is its fixed `sequenceLength`; `interval` has none, which is the whole point of it. */
-export function observableCap(observable: Pick<ObservableEntity, 'kind' | 'sequence'>): number {
+export function observableCap(observable: Pick<ObservableEntity, 'kind' | 'slotCosts'>): number {
   if (observable.kind === 'interval') return Infinity;
   return observable.kind === 'from'
     ? CREATION_KINDS.from.sequenceLength!
-    : observable.sequence.length;
+    : observable.slotCosts.length;
 }
 
 /** Null for an `interval` with no period picked yet, which is what keeps it a no-op until configured. */
@@ -58,11 +58,8 @@ export function stepObservable(
   if (observable.ticksSinceLastSpawn < rateTicks) return events;
   if (observable.output.queue.length >= observable.output.capacity) return events;
 
-  const drawsFromSource = observable.kind !== 'of';
-  const material = drawsFromSource
-    ? pickWeighted(observable.yields, random)
-    : observable.sequence[observable.cursor];
-  if (observable.kind === 'from') observable.sequence.push(material);
+  const material = pickWeighted(observable.yields, random);
+  if (observable.kind !== 'interval') observable.sequence.push(material);
   if (source) source.extracted += 1;
   const packetId = state.nextPacketId++;
   state.packets[packetId] = { id: packetId, material, bornTick: state.tick };

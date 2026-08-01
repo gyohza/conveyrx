@@ -54,7 +54,7 @@ function deriveYields(sequence: MaterialId[]): SourceYield[] {
   return [...weights].map(([material, weight]) => ({ material, weight }));
 }
 
-const DEFAULT_FROM_YIELDS: SourceYield[] = [{ material: 'carbon', weight: 1 }];
+const DEFAULT_YIELDS: SourceYield[] = [{ material: 'carbon', weight: 1 }];
 
 export function addObservable(
   state: SimState,
@@ -62,6 +62,7 @@ export function addObservable(
   opts?: {
     kind?: CreationKind;
     sequence?: MaterialId[];
+    slots?: number;
     yields?: SourceYield[];
     periodTicks?: number;
     outputCapacity?: number;
@@ -69,16 +70,14 @@ export function addObservable(
 ): ObservableEntity {
   const kind = opts?.kind ?? 'from';
   const sequence = opts?.sequence ?? [];
-  const yields =
-    opts?.yields ??
-    (kind === 'of' ? [] : sequence.length > 0 ? deriveYields(sequence) : DEFAULT_FROM_YIELDS);
+  const yields = opts?.yields ?? (sequence.length > 0 ? deriveYields(sequence) : DEFAULT_YIELDS);
   if (!findSource(state, pos)) state.sources.push(makeSource(pos, yields));
   const observable: ObservableEntity = {
     id: state.nextEntityId++,
     position: pos,
     kind,
     sequence,
-    slotCosts: [],
+    slotCosts: Array.from({ length: opts?.slots ?? 0 }, () => 1),
     yields,
     periodTicks: opts?.periodTicks ?? null,
     cursor: 0,

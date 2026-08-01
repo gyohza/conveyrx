@@ -3,12 +3,14 @@ import { SLOT_REFUND_RATE, intervalPeriodCost, ofSlotCost } from '@sim/content/e
 import { CREATION_KINDS, periodMs } from '@sim/content/creation-kinds';
 import type { ObservableEntity } from '@sim/core/entities';
 import { findEntityAt } from '@sim/core/grid';
+import type { MaterialId } from '@sim/content/materials';
 import type { GridPos } from '@sim/core/types';
 import { BuildToolService } from '@app/core/services/build-tool.service';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { OnboardingService } from '@app/core/services/onboarding.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { MaterialIconComponent } from '@app/shared/material-icon.component';
+import { UncertainMaterialIconComponent } from '@app/shared/uncertain-material-icon.component';
 import { CHIP_BASE } from './arg-picker-chip';
 
 interface PickerTarget {
@@ -17,9 +19,17 @@ interface PickerTarget {
   nextCost: number;
 }
 
+/** `material` is null while the slot is still unrolled — on a single-yield source there is only one
+ * outcome, so it settles the moment the slot is bought. */
+interface SlotView {
+  material: MaterialId | null;
+  removable: boolean;
+  refund: number;
+}
+
 @Component({
   selector: 'app-observable-arg-picker',
-  imports: [MaterialIconComponent],
+  imports: [MaterialIconComponent, UncertainMaterialIconComponent],
   template: `
     @if (target(); as t) {
       <button
@@ -53,14 +63,18 @@ interface PickerTarget {
             </button>
           }
         }
-        @for (material of t.observable.sequence; track $index) {
+        @for (slot of slots(); track $index) {
           <span class="relative">
-            <app-material-icon [material]="material" [size]="28" />
-            @if ($index === t.observable.sequence.length - 1) {
+            @if (slot.material; as material) {
+              <app-material-icon [material]="material" [size]="28" />
+            } @else {
+              <app-uncertain-material-icon [yields]="t.observable.yields" [size]="28" />
+            }
+            @if (slot.removable) {
               <button
                 type="button"
                 class="absolute -top-1.5 -right-1.5 flex size-3.5 cursor-pointer items-center justify-center rounded-full bg-red-950 text-red-300 hover:bg-red-900"
-                [attr.aria-label]="'Remove (refund Ƶ' + refundFor($index).toFixed(2) + ')'"
+                [attr.aria-label]="'Remove (refund Ƶ' + slot.refund.toFixed(2) + ')'"
                 (click)="removeSlot()"
               >
                 <svg
@@ -114,7 +128,18 @@ export class ObservableArgPickerComponent {
     const observable = this.engine.state().observables[entity.id];
     // `from` takes no arguments the player can set, so it gets no popover at all.
     if (observable.kind === 'from') return null;
-    return { pos, observable, nextCost: ofSlotCost(observable.sequence.length) };
+    return { pos, observable, nextCost: ofSlotCost(observable.slotCosts.length) };
+  });
+
+  protected readonly slots = computed<SlotView[]>(() => {
+    const observable = this.target()?.observable;
+    if (!observable) return [];
+    const settled = observable.yields.length === 1 ? observable.yields[0].material : null;
+    return observable.slotCosts.map((_, index) => ({
+      material: observable.sequence[index] ?? settled,
+      removable: index === observable.slotCosts.length - 1 && index >= observable.cursor,
+      refund: ofSlotCost(index) * SLOT_REFUND_RATE,
+    }));
   });
 
   protected readonly canAfford = computed(() => {
@@ -141,10 +166,6 @@ export class ObservableArgPickerComponent {
 
   protected pickPeriod(pos: GridPos, periodTicks: number): void {
     this.engine.setObservablePeriod(pos, periodTicks);
-  }
-
-  protected refundFor(index: number): number {
-    return ofSlotCost(index) * SLOT_REFUND_RATE;
   }
 
   protected buyNextSlot(): void {

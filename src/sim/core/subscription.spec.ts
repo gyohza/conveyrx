@@ -34,6 +34,19 @@ describe('toggleSubscribe', () => {
     expect(observable.ticksSinceLastSpawn).toBe(0);
   });
 
+  it('clears what each observable drew, so the next subscription re-rolls its slots', () => {
+    const state = emptyState();
+    state.subscribed = true;
+    const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', slots: 2 });
+    observable.sequence.push('iron', 'slag');
+    observable.cursor = 2;
+
+    toggleSubscribe(state);
+
+    expect(observable.sequence).toEqual([]);
+    expect(observable.slotCosts.length).toBe(2); // the slots are still bought and paid for
+  });
+
   it('leaves in-progress counters untouched when transitioning to subscribed', () => {
     const state = emptyState();
     state.subscribed = false;

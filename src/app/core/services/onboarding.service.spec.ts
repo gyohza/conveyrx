@@ -170,7 +170,7 @@ describe('OnboardingService', () => {
     onboarding.dismiss('flowing');
     const observableId = Object.values(engine.state().observables)[0].id;
     engine.state().observables[observableId].cursor =
-      engine.state().observables[observableId].sequence.length;
+      engine.state().observables[observableId].slotCosts.length;
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 0, y: 1 });
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('observable-exhausted');
@@ -206,7 +206,7 @@ describe('OnboardingService', () => {
     onboarding.dismiss('first-cash');
     const observableId = Object.values(engine.state().observables)[0].id;
     engine.state().observables[observableId].cursor =
-      engine.state().observables[observableId].sequence.length;
+      engine.state().observables[observableId].slotCosts.length;
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 0, y: 1 });
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('observable-exhausted');
@@ -228,7 +228,7 @@ describe('OnboardingService', () => {
 
     const observableId = Object.values(engine.state().observables)[0].id;
     engine.state().observables[observableId].cursor =
-      engine.state().observables[observableId].sequence.length;
+      engine.state().observables[observableId].slotCosts.length;
     const packetId = engine.state().nextPacketId++;
     engine.state().packets[packetId] = { id: packetId, material: 'carbon', bornTick: 0 };
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 0, y: 1 });
@@ -329,7 +329,7 @@ describe('OnboardingService', () => {
     onboarding.dismiss('flowing');
     const observableId = Object.values(engine.state().observables)[0].id;
     engine.state().observables[observableId].cursor =
-      engine.state().observables[observableId].sequence.length;
+      engine.state().observables[observableId].slotCosts.length;
     // An arbitrary placement elsewhere, just to force a fresh state signal — the corner is always
     // empty and clear of any machine/observable ports, regardless of the source/sink layout.
     engine.place(

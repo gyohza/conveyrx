@@ -122,33 +122,45 @@ describe('stepObservable', () => {
     });
   });
 
-  it('an of observable with no arguments yet emits nothing, even while subscribed', () => {
+  it('an of observable with no slots bought yet emits nothing, even while subscribed', () => {
     const state = emptyState();
-    const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', sequence: [] });
+    const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', slots: 0 });
 
     for (let i = 0; i < CREATION_KINDS.of.rateTicks! * 3; i++) stepObservable(state, observable);
 
     expect(observable.output.queue).toEqual([]);
   });
 
-  it('an of observable emits exactly the hand-picked arguments, in order, then stops', () => {
+  it('an of observable draws each bought slot from the source odds as it emits it, then stops', () => {
     const state = emptyState(20, 4, 1000);
     const observable = addObservable(
       state,
       { x: 0, y: 0 },
-      { kind: 'of', sequence: ['iron', 'carbon'], outputCapacity: 2 },
+      {
+        kind: 'of',
+        slots: 2,
+        yields: [
+          { material: 'iron', weight: 4 },
+          { material: 'slag', weight: 1 },
+        ],
+        outputCapacity: 2,
+      },
     );
+    const rolls = [0.999, 0];
+    let call = 0;
 
     const totalTicks = CREATION_KINDS.of.rateTicks! * 5;
     const spawned: string[] = [];
     for (let i = 0; i < totalTicks; i++) {
-      const events = stepObservable(state, observable);
+      const events = stepObservable(state, observable, () => rolls[call++]);
       for (const event of events) {
         if (event.type === 'packetSpawned') spawned.push(event.material);
       }
     }
 
-    expect(spawned).toEqual(['iron', 'carbon']);
+    expect(spawned).toEqual(['slag', 'iron']);
+    expect(observable.sequence).toEqual(['slag', 'iron']);
+    expect(call).toBe(2); // one roll per emission — nothing was drawn ahead of time
   });
 
   it('a from observable on a mixed-yield source draws each value live, per a fake random sequence', () => {
@@ -339,7 +351,11 @@ describe('source ceiling', () => {
 
 describe('observableCap', () => {
   it('is unbounded for interval, so the cursor can never reach it', () => {
-    expect(observableCap({ kind: 'interval', sequence: [] })).toBe(Infinity);
+    expect(observableCap({ kind: 'interval', slotCosts: [] })).toBe(Infinity);
+  });
+
+  it('is however many slots have been bought for of, not how many it has drawn', () => {
+    expect(observableCap({ kind: 'of', slotCosts: [2, 4, 8] })).toBe(3);
   });
 });
 

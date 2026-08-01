@@ -28,6 +28,17 @@ function placeOfObservable(
   return pos;
 }
 
+/** Stage 1 only ships the pure Sand Dune, so a byproduct source has to be dressed in by hand. */
+function placeOfOnMixedSource(engine: SimEngineService): { x: number; y: number } {
+  engine.state().economy.cash = 500;
+  engine.state().sources[0].yields = [
+    { material: 'iron', weight: 4 },
+    { material: 'slag', weight: 1 },
+  ];
+  engine.place({ type: 'observable', kind: 'of' }, PURE_MINE_POS);
+  return PURE_MINE_POS;
+}
+
 describe('ObservableArgPickerComponent', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -96,7 +107,7 @@ describe('ObservableArgPickerComponent', () => {
 
     expect(tools.selectedCell()).toBeNull();
     expect(fixture.nativeElement.querySelector('[role="group"]')).toBeNull();
-    expect(Object.values(engine.state().observables)[0].sequence).toEqual(['sand']);
+    expect(Object.values(engine.state().observables)[0].slotCosts).toEqual([ofSlotCost(0)]);
   });
 
   it('pressing Escape closes the picker', () => {
@@ -113,7 +124,7 @@ describe('ObservableArgPickerComponent', () => {
     expect(tools.selectedCell()).toBeNull();
   });
 
-  it('buying a slot immediately charges the listed price and appends the resolved material', () => {
+  it('buying a slot immediately charges the listed price and adds an argument', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
     const pos = placeOfObservable(engine);
@@ -129,7 +140,8 @@ describe('ObservableArgPickerComponent', () => {
     fixture.detectChanges();
 
     const observable = Object.values(engine.state().observables)[0];
-    expect(observable.sequence).toEqual(['sand']);
+    expect(observable.slotCosts).toEqual([ofSlotCost(0)]);
+    expect(observable.sequence).toEqual([]); // nothing is drawn until it emits
     expect(engine.state().economy.cash).toBe(cashBefore - ofSlotCost(0));
     expect(fixture.nativeElement.querySelectorAll('[role="group"] > span')).toHaveLength(1);
     expect(buyButton.textContent).toContain(`Ƶ${ofSlotCost(1)}`);
@@ -169,7 +181,7 @@ describe('ObservableArgPickerComponent', () => {
     );
   });
 
-  it('removing the last slot refunds 70% of what it cost and shrinks the sequence', () => {
+  it('removing the last slot refunds 70% of what it cost and drops the argument', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
     const pos = placeOfObservable(engine);
@@ -187,8 +199,59 @@ describe('ObservableArgPickerComponent', () => {
     fixture.detectChanges();
 
     const observable = Object.values(engine.state().observables)[0];
-    expect(observable.sequence).toEqual(['sand']);
+    expect(observable.slotCosts).toEqual([ofSlotCost(0)]);
     expect(engine.state().economy.cash).toBeCloseTo(cashBefore + ofSlotCost(1) * 0.7, 10);
+  });
+
+  it('shows a two-tone uncertain icon for a slot on a byproduct source, not a chosen material', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const tools = TestBed.inject(BuildToolService);
+    const pos = placeOfOnMixedSource(engine);
+    engine.buyObservableSlot(pos);
+    tools.selectCell(pos);
+    const fixture = TestBed.createComponent(ObservableArgPickerComponent);
+    fixture.detectChanges();
+
+    const icon = fixture.nativeElement.querySelector('app-uncertain-material-icon');
+    expect(icon).toBeTruthy();
+    expect(icon.getAttribute('aria-label')).toBe('Not drawn yet — 80% Iron, 20% Slag');
+    const fills = [...icon.querySelectorAll('path')].map((path: SVGPathElement) =>
+      path.getAttribute('fill'),
+    );
+    expect(new Set(fills).size).toBe(2);
+  });
+
+  it('swaps the uncertain icon for what the source actually drew, once the slot has emitted', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const tools = TestBed.inject(BuildToolService);
+    const pos = placeOfOnMixedSource(engine);
+    engine.buyObservableSlot(pos);
+    const observable = Object.values(engine.state().observables)[0];
+    observable.sequence.push('slag');
+    observable.cursor = 1;
+    tools.selectCell(pos);
+    const fixture = TestBed.createComponent(ObservableArgPickerComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('app-uncertain-material-icon')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('app-material-icon').getAttribute('aria-label'),
+    ).toBe('Slag');
+  });
+
+  it('settles a slot on a single-yield source immediately, since there is nothing to roll', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const tools = TestBed.inject(BuildToolService);
+    const pos = placeOfObservable(engine);
+    engine.buyObservableSlot(pos);
+    tools.selectCell(pos);
+    const fixture = TestBed.createComponent(ObservableArgPickerComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('app-uncertain-material-icon')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('app-material-icon').getAttribute('aria-label'),
+    ).toBe('Sand');
   });
 
   it('stays hidden behind a blocking onboarding splash, then reopens once the splash is dismissed', () => {

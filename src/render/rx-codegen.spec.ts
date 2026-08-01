@@ -255,7 +255,7 @@ describe('declareObservable', () => {
 
   it("looks an 'of' observable up on the observable service, then reads its bought slots off the result", () => {
     const state = emptyState();
-    const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', sequence: carbons(1) });
+    const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', slots: 1 });
 
     expect(declareObservable(state, observable, 'carbon$')).toBe(
       "const carbonMaterials = sourceService.get('0,0').getMaterials();\n" +
@@ -265,14 +265,14 @@ describe('declareObservable', () => {
 
   it("renders 'of()' with no lookup line when nothing has been bought yet", () => {
     const state = emptyState();
-    const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', sequence: [] });
+    const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', slots: 0 });
 
     expect(declareObservable(state, observable, 'carbon$')).toBe('const carbon$ = of();');
   });
 
   it("wraps a long 'of' argument list onto multiple lines", () => {
     const state = emptyState();
-    const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', sequence: carbons(20) });
+    const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', slots: 20 });
 
     const code = declareObservable(state, observable, 'carbon$');
 

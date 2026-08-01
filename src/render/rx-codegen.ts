@@ -87,9 +87,9 @@ function sinkConsumer(sink: SinkEntity): string {
   return sink.sinkType === 'cash' ? 'subscriber.sell(value)' : 'research(value)';
 }
 
-/** `from`/`interval` have no settled `sequence` to name themselves after, so naming reads `yields` instead. */
+/** No kind settles on its materials before it emits them, so naming always reads `yields`. */
 function observableMaterials(observable: ObservableEntity): MaterialId[] {
-  return observable.kind === 'of' ? observable.sequence : observable.yields.map((y) => y.material);
+  return observable.yields.map((y) => y.material);
 }
 
 function observableVarBase(materials: MaterialId[]): string {
@@ -147,6 +147,12 @@ function slotValues(materialsVar: string, count: number): string[] {
   return Array.from({ length: count }, (_, i) => `${materialsVar}.get('${slotLetter(i)}')`);
 }
 
+/** `of` names one value per slot the player bought, whether or not it has been drawn yet; `from` can
+ * only name the ones it has actually drawn so far. */
+function slotCount(observable: ObservableEntity): number {
+  return observable.kind === 'of' ? observable.slotCosts.length : observable.sequence.length;
+}
+
 /**
  * The always-current shape of an observable's stream — its emitted items and any operators between it
  * and wherever the chain currently ends — with no `.subscribe()`. Pure function of topology, so
@@ -168,16 +174,13 @@ export function declareObservable(
       ? `const ${varName} = ${emission};`
       : `const ${varName} = ${emission}.pipe(\n${operators.map((operator) => `    ${operator}`).join(',\n')}\n);`;
 
-  const values = slotValues(materialsVar, observable.sequence.length);
+  const values = slotValues(materialsVar, slotCount(observable));
   const declaration = pipe(emissionFor(observable, values));
   const statement = needsMaterialsLookup(observable)
     ? `${materialsLookup(observable, materialsVar)}\n${declaration}`
     : declaration;
 
-  const showsOdds =
-    observable.kind !== 'of' &&
-    observable.yields.length > 1 &&
-    observable.cursor < observableCap(observable);
+  const showsOdds = observable.yields.length > 1 && observable.cursor < observableCap(observable);
   return showsOdds
     ? `${statement} // + weighted draws: ${oddsSummary(observable.yields)}`
     : statement;
@@ -203,7 +206,7 @@ function leadingOperators(observable: ObservableEntity, materialsVar: string): s
 function needsMaterialsLookup(observable: ObservableEntity): boolean {
   return observable.kind === 'interval'
     ? observable.periodTicks !== null
-    : observable.sequence.length > 0;
+    : slotCount(observable) > 0;
 }
 
 export function subscribeStatement(

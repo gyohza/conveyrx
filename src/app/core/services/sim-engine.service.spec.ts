@@ -270,10 +270,10 @@ describe('SimEngineService', () => {
 
       const result = engine.buyObservableSlot(sourcePos);
 
-      expect(result).toEqual({ ok: true, material: 'sand', cost: ofSlotCost(0) });
+      expect(result).toEqual({ ok: true, cost: ofSlotCost(0) });
       expect(engine.state().economy.cash).toBe(cashAfterPlacing - ofSlotCost(0));
       const observable = Object.values(engine.state().observables)[0];
-      expect(observable.sequence).toEqual(['sand']);
+      expect(observable.slotCosts).toEqual([ofSlotCost(0)]);
       expect(layoutSpy).toHaveBeenCalledTimes(1);
     });
 

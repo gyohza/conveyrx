@@ -918,17 +918,17 @@ describe('buyObservableSlot / removeObservableSlot', () => {
     return state;
   }
 
-  it('charges the first slot at $2 and appends the resolved material', () => {
+  it('charges the first slot at $2 and leaves its material undrawn', () => {
     const state = slotState();
     place(state, SOURCE_OF, PURE_MINE.position);
     const cashBefore = state.economy.cash;
 
     const result = buyObservableSlot(state, PURE_MINE.position);
 
-    expect(result).toEqual({ ok: true, material: 'sand', cost: 2 });
+    expect(result).toEqual({ ok: true, cost: 2 });
     expect(state.economy.cash).toBe(cashBefore - 2);
     const observable = Object.values(state.observables)[0];
-    expect(observable.sequence).toEqual(['sand']);
+    expect(observable.sequence).toEqual([]);
     expect(observable.slotCosts).toEqual([2]);
   });
 
@@ -944,15 +944,17 @@ describe('buyObservableSlot / removeObservableSlot', () => {
     expect(third).toMatchObject({ ok: true, cost: 8 });
   });
 
-  it('resolves a mixed source slot by its weighted odds, not player choice', () => {
+  it('carries the source odds onto the observable instead of resolving a slot', () => {
     const state = slotState();
     place(state, SOURCE_OF, MIXED_MINE.position);
 
-    const iron = buyObservableSlot(state, MIXED_MINE.position, () => 0);
-    const slag = buyObservableSlot(state, MIXED_MINE.position, () => 0.999);
+    buyObservableSlot(state, MIXED_MINE.position);
+    buyObservableSlot(state, MIXED_MINE.position);
 
-    expect(iron).toMatchObject({ ok: true, material: 'iron' });
-    expect(slag).toMatchObject({ ok: true, material: 'slag' });
+    const observable = Object.values(state.observables)[0];
+    expect(observable.sequence).toEqual([]);
+    expect(observable.slotCosts).toEqual([2, 4]);
+    expect(observable.yields).toEqual(MIXED_MINE.yields);
   });
 
   it('refuses to buy without enough cash, leaving the observable untouched', () => {
@@ -963,7 +965,7 @@ describe('buyObservableSlot / removeObservableSlot', () => {
     const result = buyObservableSlot(state, PURE_MINE.position);
 
     expect(result).toEqual({ ok: false, reason: 'insufficient-cash' });
-    expect(Object.values(state.observables)[0].sequence).toEqual([]);
+    expect(Object.values(state.observables)[0].slotCosts).toEqual([]);
   });
 
   it('refuses on a non-observable cell or a from observable', () => {
@@ -993,6 +995,20 @@ describe('buyObservableSlot / removeObservableSlot', () => {
     expect(result).toEqual({ ok: true, refund: 4 * 0.7 });
     expect(state.economy.cash).toBeCloseTo(cashBeforeRefund + 4 * 0.7, 10);
     const observable = Object.values(state.observables)[0];
+    expect(observable.slotCosts).toEqual([2]);
+  });
+
+  it('keeps what a removed slot already emitted, so the drawn history stays honest', () => {
+    const state = slotState();
+    place(state, SOURCE_OF, PURE_MINE.position);
+    const observable = Object.values(state.observables)[0];
+    buyObservableSlot(state, PURE_MINE.position);
+    buyObservableSlot(state, PURE_MINE.position);
+    observable.sequence.push('sand');
+    observable.cursor = 1;
+
+    removeObservableSlot(state, PURE_MINE.position);
+
     expect(observable.sequence).toEqual(['sand']);
     expect(observable.slotCosts).toEqual([2]);
   });
@@ -1002,7 +1018,7 @@ describe('buyObservableSlot / removeObservableSlot', () => {
     place(state, SOURCE_OF, PURE_MINE.position);
     const observable = Object.values(state.observables)[0];
     buyObservableSlot(state, PURE_MINE.position);
-    observable.cursor = observable.sequence.length;
+    observable.cursor = observable.slotCosts.length;
 
     expect(removeObservableSlot(state, PURE_MINE.position)).toEqual({
       ok: false,

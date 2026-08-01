@@ -18,7 +18,6 @@ import { computeEvalOrder } from './eval-order';
 import type { SimEvent } from './events';
 import { findEntityAt, findSource, inBounds } from './grid';
 import { createPort } from './port';
-import { pickWeighted } from './random';
 import { feederDirection, machinePorts, poweredConveyors } from './routing';
 import type { SimState } from './state';
 import { createSubscription } from './subscriber';
@@ -61,7 +60,7 @@ export type ReconfigureResult =
   | { ok: false; reason: 'not-a-machine' | 'kind-mismatch' | 'insufficient-cash' };
 
 export type BuyObservableSlotResult =
-  | { ok: true; material: MaterialId; cost: number }
+  | { ok: true; cost: number }
   | { ok: false; reason: 'not-a-observable' | 'kind-mismatch' | 'insufficient-cash' };
 
 export type RemoveObservableSlotResult =
@@ -156,26 +155,23 @@ export function reconfigureMachine(
   return { ok: true, costDelta };
 }
 
-/** On a source with a byproduct, the slot's material is resolved by the source's odds, not player choice. */
-export function buyObservableSlot(
-  state: SimState,
-  pos: GridPos,
-  random: () => number = Math.random,
-): BuyObservableSlotResult {
+/**
+ * Buying a slot buys an *empty* argument: which material fills it is left to the source's odds at
+ * the moment the observable emits it, so the same slot can come out different on the next
+ * subscription. Nothing here draws a material — see `stepObservable`.
+ */
+export function buyObservableSlot(state: SimState, pos: GridPos): BuyObservableSlotResult {
   const target = findEntityAt(state, pos);
   if (!target || target.kind !== 'observable') return { ok: false, reason: 'not-a-observable' };
   const observable = state.observables[target.id];
   if (observable.kind !== 'of') return { ok: false, reason: 'kind-mismatch' };
 
-  const cost = ofSlotCost(observable.sequence.length);
+  const cost = ofSlotCost(observable.slotCosts.length);
   if (state.economy.cash < cost) return { ok: false, reason: 'insufficient-cash' };
 
-  const source = findSource(state, pos)!;
-  const material = pickWeighted(source.yields, random);
-  observable.sequence.push(material);
   observable.slotCosts.push(cost);
   state.economy.cash -= cost;
-  return { ok: true, material, cost };
+  return { ok: true, cost };
 }
 
 /** Only the most recent slot is removable, and only before the observable has emitted it. */
@@ -184,11 +180,10 @@ export function removeObservableSlot(state: SimState, pos: GridPos): RemoveObser
   if (!target || target.kind !== 'observable') return { ok: false, reason: 'not-a-observable' };
   const observable = state.observables[target.id];
   if (observable.kind !== 'of') return { ok: false, reason: 'kind-mismatch' };
-  if (observable.cursor >= observable.sequence.length)
+  if (observable.cursor >= observable.slotCosts.length)
     return { ok: false, reason: 'nothing-to-remove' };
 
   const paid = observable.slotCosts.pop()!;
-  observable.sequence.pop();
   const refund = paid * SLOT_REFUND_RATE;
   state.economy.cash += refund;
   return { ok: true, refund };
@@ -355,7 +350,7 @@ export function place(state: SimState, request: BuildRequest, pos: GridPos): Pla
       kind: request.kind,
       sequence: [],
       slotCosts: [],
-      yields: request.kind === 'of' ? [] : source.yields.map((y) => ({ ...y })),
+      yields: source.yields.map((y) => ({ ...y })),
       periodTicks: null,
       cursor: 0,
       ticksSinceLastSpawn: 0,
