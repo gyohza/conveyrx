@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { applyExpansions } from './expansion';
 import type { WorldExpansion } from './expansion';
 import { emptyState } from '../testing/state-builder';
+import { makeSource } from '../content/sources';
 
 const IRON_RIDGE: WorldExpansion = {
   id: 'iron-ridge',
   gate: { kind: 'flag', flag: 'everPlacedTake' },
   grid: { width: 11, height: 7 },
-  sources: [{ position: { x: 9, y: 5 }, yields: [{ material: 'iron', weight: 1 }] }],
+  sources: [makeSource({ x: 9, y: 5 }, [{ material: 'iron', weight: 1 }])],
 };
 
 describe('applyExpansions', () => {

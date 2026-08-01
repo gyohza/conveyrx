@@ -18,10 +18,12 @@ import {
 import { textWidthAt } from '../label-fit';
 import { STAGE1_SOURCES, createStage1State } from '@sim/content/stage1-layout';
 import type { SourceSpec } from '@sim/core/entities';
+import { makeSource } from '@sim/content/sources';
 import { MATERIALS } from '@sim/content/materials';
 import { SELL_METHOD_NAMES, sellMethodTileLabel } from '@sim/content/market';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
 import { place, reconfigureMachine, redirectConveyor } from '@sim/core/editing';
+import { findSource } from '@sim/core/grid';
 import { createSubscription } from '@sim/core/subscriber';
 import { toggleSubscribe } from '@sim/core/subscription';
 import { addConveyor, addMachine, addObservable, emptyState } from '@sim/testing/state-builder';
@@ -253,13 +255,10 @@ describe('WorldRenderer', () => {
     it('shows a lettered packet icon and odds percentage for each material a byproduct source yields', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      const source: SourceSpec = {
-        position: { x: 2, y: 2 },
-        yields: [
-          { material: 'iron', weight: 3 },
-          { material: 'slag', weight: 2 },
-        ],
-      };
+      const source: SourceSpec = makeSource({ x: 2, y: 2 }, [
+        { material: 'iron', weight: 3 },
+        { material: 'slag', weight: 2 },
+      ]);
       state.sources.push(source);
 
       renderer.buildStatic(state);
@@ -274,10 +273,7 @@ describe('WorldRenderer', () => {
     it('shows the material name with no percentage for a pure source', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      const source: SourceSpec = {
-        position: { x: 2, y: 2 },
-        yields: [{ material: 'sand', weight: 1 }],
-      };
+      const source: SourceSpec = makeSource({ x: 2, y: 2 }, [{ material: 'sand', weight: 1 }]);
       state.sources.push(source);
 
       renderer.buildStatic(state);
@@ -290,13 +286,10 @@ describe('WorldRenderer', () => {
     it('stacks a source yield into one row per distinct material', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
-      const source: SourceSpec = {
-        position: { x: 2, y: 2 },
-        yields: [
-          { material: 'iron', weight: 3 },
-          { material: 'slag', weight: 2 },
-        ],
-      };
+      const source: SourceSpec = makeSource({ x: 2, y: 2 }, [
+        { material: 'iron', weight: 3 },
+        { material: 'slag', weight: 2 },
+      ]);
       state.sources.push(source);
 
       renderer.buildStatic(state);
@@ -873,6 +866,27 @@ describe('WorldRenderer', () => {
       expect(label.visible).not.toBe(startVisible);
       renderer.update(500);
       expect(label.visible).toBe(startVisible);
+    });
+
+    it('counts an endless interval down by what its source can still give this subscription', () => {
+      const { renderer } = buildRenderer();
+      const state = emptyState();
+      const observable = addObservable(
+        state,
+        { x: 0, y: 0 },
+        { kind: 'interval', periodTicks: 10 },
+      );
+      const source = findSource(state, observable.position)!;
+      source.capacity = 5;
+      renderer.buildStatic(state);
+      expect(labelsIn(renderer.entityLayer)).toContain('5');
+
+      source.extracted = 5;
+      renderer.applyEvents(state, [
+        { type: 'packetSpawned', packetId: 1, material: 'carbon', position: observable.position },
+      ]);
+
+      expect(labelsIn(renderer.entityLayer)).toContain('0');
     });
 
     it('leaves a non-empty counter fully visible across updates', () => {

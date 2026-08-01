@@ -15,7 +15,7 @@ import type {
   ObservableEntity,
 } from '@sim/core/entities';
 import type { SimEvent } from '@sim/core/events';
-import { findEntityAt } from '@sim/core/grid';
+import { findEntityAt, findSource } from '@sim/core/grid';
 import {
   conveyorInSide,
   conveyorLanes,
@@ -169,22 +169,25 @@ function machineSubLabel(machine: MachineEntity): string {
 }
 
 /**
- * How many packets are still coming. An unconfigured `interval` reports 0 so it blinks the same
- * "this one has nothing left to give" warning a drained observable does — it really will never
- * emit until a period is picked.
+ * How many packets are still coming: whichever runs out first, the observable's own length or the
+ * ground underneath it — which is why even an endless `interval` shows a number here. An
+ * unconfigured `interval` reports 0 so it blinks the same "this one has nothing left to give"
+ * warning a drained observable does — it really will never emit until a period is picked.
  */
-function remainingOf(observable: ObservableEntity): number {
-  if (observable.kind === 'interval') return observable.periodTicks === null ? 0 : Infinity;
-  return observableCap(observable) - observable.cursor;
+function remainingOf(state: SimState, observable: ObservableEntity): number {
+  if (observable.kind === 'interval' && observable.periodTicks === null) return 0;
+  const source = findSource(state, observable.position);
+  const inGround = source ? source.capacity - source.extracted : Infinity;
+  return Math.max(0, Math.min(observableCap(observable) - observable.cursor, inGround));
 }
 
 function isCreationKind(kind: CreationKind | MachineKind): kind is CreationKind {
   return kind in CREATION_KINDS;
 }
 
-function observableCounterText(observable: ObservableEntity): string {
-  if (observable.kind !== 'interval') return String(remainingOf(observable));
-  return observable.periodTicks === null ? '?' : '∞';
+function observableCounterText(state: SimState, observable: ObservableEntity): string {
+  if (observable.kind === 'interval' && observable.periodTicks === null) return '?';
+  return String(remainingOf(state, observable));
 }
 
 /** Rasterized past the world container's 2.4x max zoom (see TILE_TEXTURE_RESOLUTION in game-textures.ts) to stay crisp. */
@@ -451,7 +454,7 @@ export class WorldRenderer {
       }
       this.observableSprites.set(observable.id, sprite);
       this.addCaption(CREATION_KINDS[observable.kind].label, observable.position, 0xbfdbfe);
-      this.addObservableCounter(observable);
+      this.addObservableCounter(state, observable);
     }
     for (const source of state.sources) {
       if (findEntityAt(state, source.position)) continue;
@@ -515,7 +518,7 @@ export class WorldRenderer {
     for (const [observableId, sprite] of this.observableSprites) {
       sprite.tint = subscribed ? SUBSCRIBED_TINT : UNSUBSCRIBED_TINT;
       const observable = state.observables[observableId];
-      if (observable) this.updateObservableCounter(observable);
+      if (observable) this.updateObservableCounter(state, observable);
     }
     this.updateGlowPower(state);
     this.updateSubscriptionCtaLabel(subscribed);
@@ -545,7 +548,7 @@ export class WorldRenderer {
           this.spawn(event.packetId, event.material, event.position);
           const ref = findEntityAt(state, event.position);
           if (ref?.kind === 'observable') {
-            this.updateObservableCounter(state.observables[ref.id]);
+            this.updateObservableCounter(state, state.observables[ref.id]);
           }
           break;
         }
@@ -823,19 +826,22 @@ export class WorldRenderer {
   }
 
   /** Sits in the gap between the tile's own bracket/paren/clock glyphs (see shapes.ts's `drawObservableTile`), not floating above the tile. */
-  private addObservableCounter(observable: ObservableEntity): void {
-    const label = makeLabel(observableCounterText(observable), 10, COUNTER_COLOR, true);
+  private addObservableCounter(state: SimState, observable: ObservableEntity): void {
+    const label = makeLabel(observableCounterText(state, observable), 10, COUNTER_COLOR, true);
     const center = cellCenter(observable.position);
     label.position.set(center.x, center.y);
     this.entityLayer.addChild(label);
-    this.observableCounters.set(observable.id, { label, remaining: remainingOf(observable) });
+    this.observableCounters.set(observable.id, {
+      label,
+      remaining: remainingOf(state, observable),
+    });
   }
 
-  private updateObservableCounter(observable: ObservableEntity): void {
+  private updateObservableCounter(state: SimState, observable: ObservableEntity): void {
     const counter = this.observableCounters.get(observable.id);
     if (!counter) return;
-    counter.remaining = remainingOf(observable);
-    counter.label.text = observableCounterText(observable);
+    counter.remaining = remainingOf(state, observable);
+    counter.label.text = observableCounterText(state, observable);
   }
 
   /**

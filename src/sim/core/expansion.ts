@@ -2,6 +2,7 @@ import type { SourceSpec } from './entities';
 import { isGateSatisfied } from './gate-condition';
 import type { GateCondition } from './gate-condition';
 import type { GridSize, SimState } from './state';
+import { makeSource } from '../content/sources';
 
 /**
  * A parcel of new ground, plus whatever sources come with it, that appears once its gate opens. The
@@ -31,10 +32,7 @@ export function applyExpansions(state: SimState, expansions: readonly WorldExpan
       height: Math.max(state.grid.height, expansion.grid.height),
     };
     for (const source of expansion.sources) {
-      state.sources.push({
-        position: { ...source.position },
-        yields: source.yields.map((y) => ({ ...y })),
-      });
+      state.sources.push(makeSource(source.position, source.yields, source.capacity));
     }
     state.appliedExpansions.push(expansion.id);
     applied.push(expansion.id);

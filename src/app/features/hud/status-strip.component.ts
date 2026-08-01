@@ -37,6 +37,9 @@ import { MaterialIconComponent } from '@app/shared/material-icon.component';
             <app-material-icon [material]="yield.material" [size]="18" />
           }
         </span>
+        <span [class.text-amber-400]="source.extracted >= source.capacity">
+          {{ source.capacity - source.extracted }} of {{ source.capacity }} left this subscription
+        </span>
       } @else {
         <span>Hover a source to preview its yield, or select a built operator to configure it</span>
       }

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { observableCap, observableRateTicks, stepObservable } from './observable';
+import { findSource } from './grid';
+import { toggleSubscribe } from './subscription';
+import type { ObservableEntity } from './entities';
+import type { SimState } from './state';
 import { addConveyor, addObservable, emptyState } from '../testing/state-builder';
 import { CREATION_KINDS } from '../content/creation-kinds';
 import { SUBSCRIPTION_UPKEEP_PER_TICK } from '../content/economy';
@@ -280,6 +284,56 @@ describe('stepObservable', () => {
     expect(spawned).toEqual(['iron', 'slag', 'iron']);
     // An endless stream must never accumulate its own history — that would grow the save forever.
     expect(observable.sequence).toEqual([]);
+  });
+});
+
+describe('source ceiling', () => {
+  function intervalOnSource(capacity: number) {
+    const state = emptyState(20, 4, 1000);
+    const observable = addObservable(
+      state,
+      { x: 0, y: 0 },
+      { kind: 'interval', periodTicks: 10, outputCapacity: 20 },
+    );
+    findSource(state, { x: 0, y: 0 })!.capacity = capacity;
+    return { state, observable };
+  }
+
+  function runTicks(state: SimState, observable: ObservableEntity, ticks: number): number {
+    let spawned = 0;
+    for (let i = 0; i < ticks; i++) {
+      spawned += stepObservable(state, observable).filter((e) => e.type === 'packetSpawned').length;
+    }
+    return spawned;
+  }
+
+  it('cuts an endless interval off once its source has given all it has this subscription', () => {
+    const { state, observable } = intervalOnSource(3);
+
+    const spawned = runTicks(state, observable, 10 * 12);
+
+    expect(spawned).toBe(3);
+    expect(findSource(state, { x: 0, y: 0 })!.extracted).toBe(3);
+  });
+
+  it('refills the source on unsubscribe, so the next subscription draws a fresh batch', () => {
+    const { state, observable } = intervalOnSource(3);
+    runTicks(state, observable, 10 * 12);
+
+    toggleSubscribe(state); // unsubscribe
+    toggleSubscribe(state); // and back on
+    const spawned = runTicks(state, observable, 10 * 12);
+
+    expect(spawned).toBe(3);
+  });
+
+  it('leaves the source alone while unsubscribed', () => {
+    const { state, observable } = intervalOnSource(3);
+    state.subscribed = false;
+
+    runTicks(state, observable, 10 * 12);
+
+    expect(findSource(state, { x: 0, y: 0 })!.extracted).toBe(0);
   });
 });
 

@@ -32,10 +32,11 @@ function discardAllPackets(state: SimState): SimEvent[] {
   return events;
 }
 
-/** Every observable replays from scratch on its next subscription, matching RxJS's per-subscription semantics. */
+/** Every observable replays from scratch on its next subscription, matching RxJS's per-subscription semantics — and every source is back to full ground for it to draw on. */
 export function unsubscribeAll(state: SimState): void {
   state.subscribed = false;
   Object.values(state.observables).forEach(resetSequence);
+  state.sources.forEach((source) => (source.extracted = 0));
 }
 
 /**

@@ -11,9 +11,16 @@ export interface SourceYield {
   weight: number;
 }
 
+/**
+ * `capacity` is how many packets the ground here can give up over a single subscription, and
+ * `extracted` how many of those are gone. Unsubscribing refills it — a source is finite per
+ * subscription, not per save, so an `interval` can't mine one forever off a single subscribe.
+ */
 export interface SourceSpec {
   position: GridPos;
   yields: SourceYield[];
+  capacity: number;
+  extracted: number;
 }
 
 export interface MapConfig {

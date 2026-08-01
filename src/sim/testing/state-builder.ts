@@ -11,6 +11,8 @@ import type {
   ZipConfig,
 } from '../core/entities';
 import { machineInputCount } from '../content/machine-defs';
+import { makeSource } from '../content/sources';
+import { findSource } from '../core/grid';
 import { createPort } from '../core/port';
 import type { SimState } from '../core/state';
 import type { Direction, GridPos } from '../core/types';
@@ -70,6 +72,7 @@ export function addObservable(
   const yields =
     opts?.yields ??
     (kind === 'of' ? [] : sequence.length > 0 ? deriveYields(sequence) : DEFAULT_FROM_YIELDS);
+  if (!findSource(state, pos)) state.sources.push(makeSource(pos, yields));
   const observable: ObservableEntity = {
     id: state.nextEntityId++,
     position: pos,

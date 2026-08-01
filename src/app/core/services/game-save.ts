@@ -2,12 +2,12 @@ import type { SimState } from '@sim/core/state';
 
 export const SAVE_KEY = 'conveyrx.save.v1';
 /**
- * Bumped for `interval`: every observable gained a `periodTicks` field and `GateFlags` gained
- * `everPlacedFrom`. A version-10 save has neither, so an `interval` restored from one would read
- * as permanently unconfigured and the `interval` tool would never unlock. Discarded rather than
- * migrated, same precedent as every prior bump.
+ * Bumped for the source yield ceiling: every source gained `capacity`/`extracted` fields. A
+ * version-11 save has neither, so a restored source would read as having already given out
+ * everything and never emit again. Discarded rather than migrated, same precedent as every prior
+ * bump.
  */
-const SAVE_VERSION = 11;
+const SAVE_VERSION = 12;
 
 interface SavePayload {
   version: number;

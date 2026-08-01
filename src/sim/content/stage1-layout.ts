@@ -2,6 +2,7 @@ import { computeEvalOrder } from '../core/eval-order';
 import type { WorldExpansion } from '../core/expansion';
 import type { SimState } from '../core/state';
 import { INTERVAL_COST, START_CASH, takeCost } from './economy';
+import { COAL_SEAM, IRON_RIDGE, SAND_DUNE, makeSource, sourceSpec } from './sources';
 
 /**
  * Deliberately just wide enough for the setup arc — one source, a straight run of pipe, and the
@@ -9,12 +10,7 @@ import { INTERVAL_COST, START_CASH, takeCost } from './economy';
  */
 export const STAGE1_GRID = { width: 7, height: 5 };
 export const STAGE1_SINK_POS = { x: 5, y: 2 };
-export const STAGE1_SOURCES = [
-  {
-    position: { x: 1, y: 2 },
-    yields: [{ material: 'sand' as const, weight: 5 }],
-  },
-];
+export const STAGE1_SOURCES = [sourceSpec(SAND_DUNE)];
 
 export const IRON_RIDGE_EXPANSION_ID = 'iron-ridge';
 export const COAL_SEAM_EXPANSION_ID = 'coal-seam';
@@ -50,15 +46,7 @@ export const STAGE1_EXPANSIONS: readonly WorldExpansion[] = [
       ],
     },
     grid: { width: 11, height: 7 },
-    sources: [
-      {
-        position: { x: 9, y: 5 },
-        yields: [
-          { material: 'iron', weight: 4 },
-          { material: 'slag', weight: 1 },
-        ],
-      },
-    ],
+    sources: [sourceSpec(IRON_RIDGE)],
   },
   {
     id: COAL_SEAM_EXPANSION_ID,
@@ -70,12 +58,7 @@ export const STAGE1_EXPANSIONS: readonly WorldExpansion[] = [
       ],
     },
     grid: { width: 13, height: 9 },
-    sources: [
-      {
-        position: { x: 11, y: 7 },
-        yields: [{ material: 'carbon', weight: 5 }],
-      },
-    ],
+    sources: [sourceSpec(COAL_SEAM)],
   },
 ];
 
@@ -90,10 +73,7 @@ export function createStage1State(): SimState {
     machines: {},
     conveyors: {},
     packets: {},
-    sources: STAGE1_SOURCES.map((source) => ({
-      position: { ...source.position },
-      yields: source.yields.map((y) => ({ ...y })),
-    })),
+    sources: STAGE1_SOURCES.map((source) => makeSource(source.position, source.yields)),
     economy: {
       cash: START_CASH,
       research: 0,

@@ -24,6 +24,7 @@ import { CREATION_KINDS } from '../content/creation-kinds';
 import { RECIPES } from '../content/recipes';
 import { STAGE1_SOURCES, STAGE1_SINK_POS, createStage1State } from '../content/stage1-layout';
 import { addConveyor, addPacket, addObservable, emptyState } from '../testing/state-builder';
+import { makeSource } from '../content/sources';
 import { reachableFromObservables } from './routing';
 import { createSubscription } from './subscriber';
 import type { SourceSpec } from './entities';
@@ -901,21 +902,12 @@ describe('grid editing', () => {
 });
 
 describe('buyObservableSlot / removeObservableSlot', () => {
-  const PURE_MINE: SourceSpec = {
-    position: { x: 1, y: 0 },
-    yields: [{ material: 'sand', weight: 1 }],
-  };
-  const MIXED_MINE: SourceSpec = {
-    position: { x: 3, y: 0 },
-    yields: [
-      { material: 'iron', weight: 4 },
-      { material: 'slag', weight: 1 },
-    ],
-  };
-  const OTHER_MINE: SourceSpec = {
-    position: { x: 5, y: 0 },
-    yields: [{ material: 'carbon', weight: 1 }],
-  };
+  const PURE_MINE: SourceSpec = makeSource({ x: 1, y: 0 }, [{ material: 'sand', weight: 1 }]);
+  const MIXED_MINE: SourceSpec = makeSource({ x: 3, y: 0 }, [
+    { material: 'iron', weight: 4 },
+    { material: 'slag', weight: 1 },
+  ]);
+  const OTHER_MINE: SourceSpec = makeSource({ x: 5, y: 0 }, [{ material: 'carbon', weight: 1 }]);
 
   function slotState(): ReturnType<typeof emptyState> {
     const state = emptyState(8, 4, 75);
@@ -1043,7 +1035,7 @@ describe('setObservablePeriod', () => {
     state.base = null;
     state.subscriber = null;
     state.subscribed = false;
-    state.sources = [{ position: { x: 1, y: 0 }, yields: [{ material: 'sand', weight: 1 }] }];
+    state.sources = [makeSource({ x: 1, y: 0 }, [{ material: 'sand', weight: 1 }])];
     return state;
   }
 

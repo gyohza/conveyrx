@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blockedEntryEdge, edgeAxis, isInBaseBuffer, isInsideBase, stepBaseEdge } from './base';
+import { makeSource } from '../content/sources';
 import { createPort } from './port';
 import { addConveyor, emptyState } from '../testing/state-builder';
 
@@ -86,7 +87,7 @@ describe('stepBaseEdge', () => {
 
   it('refuses to expand into a cell marked as a source', () => {
     const state = withBase(8, 8, { min: [2, 2], max: [4, 4] });
-    state.sources.push({ position: { x: 5, y: 3 }, yields: [{ material: 'carbon', weight: 1 }] });
+    state.sources.push(makeSource({ x: 5, y: 3 }, [{ material: 'carbon', weight: 1 }]));
 
     const moved = stepBaseEdge(state, 'east', 1);
 

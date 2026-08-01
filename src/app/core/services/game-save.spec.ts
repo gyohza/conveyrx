@@ -32,6 +32,12 @@ describe('game-save', () => {
     expect(loadGame()).toBeNull();
   });
 
+  it('discards a save written before sources carried a ceiling (version 11)', () => {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 11, state: createStage1State() }));
+
+    expect(loadGame()).toBeNull();
+  });
+
   it('returns null for corrupted JSON instead of throwing', () => {
     localStorage.setItem(SAVE_KEY, 'not json');
 

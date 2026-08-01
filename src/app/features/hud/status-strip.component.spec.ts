@@ -6,6 +6,7 @@ import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
 import { STAGE1_SOURCES } from '@sim/content/stage1-layout';
 import type { SourceSpec } from '@sim/core/entities';
+import { makeSource } from '@sim/content/sources';
 
 function placeMachine(engine: SimEngineService, kind: 'map' | 'filter' | 'take') {
   engine.state().economy.cash = 500;
@@ -39,10 +40,7 @@ describe('StatusStripComponent', () => {
   it('shows the yield and one badge per distinct material for a pure source', () => {
     const ui = TestBed.inject(UiStateService);
     const engine = TestBed.inject(SimEngineService);
-    const source: SourceSpec = {
-      position: { x: 3, y: 3 },
-      yields: [{ material: 'carbon', weight: 3 }],
-    };
+    const source: SourceSpec = makeSource({ x: 3, y: 3 }, [{ material: 'carbon', weight: 3 }]);
     engine.state().sources.push(source);
     ui.hoveredPos.set(source.position);
     const fixture = TestBed.createComponent(StatusStripComponent);
@@ -56,16 +54,26 @@ describe('StatusStripComponent', () => {
     );
   });
 
+  it('says how much the source has left to give before the next unsubscribe refills it', () => {
+    const ui = TestBed.inject(UiStateService);
+    const engine = TestBed.inject(SimEngineService);
+    const source: SourceSpec = makeSource({ x: 3, y: 3 }, [{ material: 'carbon', weight: 3 }], 24);
+    source.extracted = 4;
+    engine.state().sources.push(source);
+    ui.hoveredPos.set(source.position);
+    const fixture = TestBed.createComponent(StatusStripComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('20 of 24 left this subscription');
+  });
+
   it('breaks a byproduct source down into a percentage per material', () => {
     const ui = TestBed.inject(UiStateService);
     const engine = TestBed.inject(SimEngineService);
-    const source: SourceSpec = {
-      position: { x: 3, y: 3 },
-      yields: [
-        { material: 'iron', weight: 4 },
-        { material: 'slag', weight: 1 },
-      ],
-    };
+    const source: SourceSpec = makeSource({ x: 3, y: 3 }, [
+      { material: 'iron', weight: 4 },
+      { material: 'slag', weight: 1 },
+    ]);
     engine.state().sources.push(source);
     ui.hoveredPos.set(source.position);
     const fixture = TestBed.createComponent(StatusStripComponent);

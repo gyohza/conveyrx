@@ -3,6 +3,7 @@ import { CREATION_KINDS } from '../content/creation-kinds';
 import { tryDeliverTo } from './delivery';
 import type { ObservableEntity } from './entities';
 import type { SimEvent } from './events';
+import { findSource } from './grid';
 import { peekPort, tryPushToPort, tryTakeFromPort } from './port';
 import { pickWeighted } from './random';
 import { machinePorts } from './routing';
@@ -47,6 +48,9 @@ export function stepObservable(
 
   if (observable.cursor >= observableCap(observable)) return events;
 
+  const source = findSource(state, observable.position);
+  if (source && source.extracted >= source.capacity) return events;
+
   const rateTicks = observableRateTicks(observable);
   if (rateTicks === null) return events;
 
@@ -59,6 +63,7 @@ export function stepObservable(
     ? pickWeighted(observable.yields, random)
     : observable.sequence[observable.cursor];
   if (observable.kind === 'from') observable.sequence.push(material);
+  if (source) source.extracted += 1;
   const packetId = state.nextPacketId++;
   state.packets[packetId] = { id: packetId, material, bornTick: state.tick };
   tryPushToPort(observable.output, packetId);
