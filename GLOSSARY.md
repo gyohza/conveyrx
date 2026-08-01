@@ -41,33 +41,38 @@ lives, what it costs, or what it is made of. Everything in the next table is our
 
 ## Game terms
 
-| Term          | Means                                                                                                                    | In code                                      |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
-| **Source**    | A **terrain tile** that yields material. An Observable must be built on one. Not a machine, not an entity — just ground. | `SourceSpec`, `SourceYield`, `state.sources` |
-| **Packet**    | One unit of material moving through the network. The single player-facing word for it — never "item", never "value".     | `Packet`, `state.packets`                    |
-| **Material**  | What a packet is made of: sand, iron, glass, slag, …                                                                     | `MaterialId`, `MATERIALS`                    |
-| **Yield**     | A source's weighted odds of producing each material.                                                                     | `SourceYield { material, weight }`           |
-| **Byproduct** | The unwanted material in a multi-yield source — slag. What makes `filter()` worth having.                                | `hasByproduct()`                             |
-| **Pipe**      | A conveyor tile. Named for `.pipe()`, which is what a chain of them represents.                                          | `ConveyorEntity`, `state.conveyors`          |
-| **Sink**      | Where packets are sold. Lives inside the Subscriber's base.                                                              | `SinkEntity`, `state.sinks`                  |
-| **Base**      | The walled, resizable region the Subscriber occupies.                                                                    | `state.base`, `GridRect`                     |
-| **Upkeep**    | Cash drained every tick while subscribed — the cost of a leaked subscription.                                            | `SUBSCRIPTION_UPKEEP_PER_TICK`               |
-| **Expansion** | A gated parcel of new grid, plus the sources on it, folded into the same save.                                           | `WorldExpansion`, `state.appliedExpansions`  |
-| **Milestone** | A single onboarding beat: a coach-mark, notice, or achievement.                                                          | `MilestoneDef`, `MILESTONES`                 |
-| **Gate**      | The condition that unlocks something — cash, production count, flag, or `any` of those.                                  | `GateCondition`, `isGateSatisfied`           |
-| **Join**      | An operator tile fed by two streams instead of one — `zip()` today. Its inputs are ports, one per feeding side.          | `machineInputCount`, `machineInputPort`      |
+| Term          | Means                                                                                                                                                                                         | In code                                                        |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| **Source**    | A **terrain tile** that yields material. An Observable must be built on one. Not a machine, not an entity — just ground.                                                                      | `SourceSpec`, `SourceYield`, `state.sources`                   |
+| **Packet**    | One unit of material moving through the network. The single player-facing word for it — never "item", never "value".                                                                          | `Packet`, `state.packets`                                      |
+| **Material**  | What a packet is made of: sand, iron, glass, slag, …                                                                                                                                          | `MaterialId`, `MATERIALS`                                      |
+| **Tuple**     | The pair a join packs, riding one packet. It is not a material — nothing sells it until a `map()` recipe turns it into a product.                                                             | `MaterialTuple`, `isTuple`, `isTupleRecipe`                    |
+| **Yield**     | A source's weighted odds of producing each material.                                                                                                                                          | `SourceYield { material, weight }`                             |
+| **Byproduct** | The unwanted material in a multi-yield source — slag. What makes `filter()` worth having.                                                                                                     | `hasByproduct()`                                               |
+| **Pipe**      | A conveyor tile. Named for `.pipe()`, which is what a chain of them represents.                                                                                                               | `ConveyorEntity`, `state.conveyors`                            |
+| **Sink**      | Where packets are sold. Lives inside the Subscriber's base.                                                                                                                                   | `SinkEntity`, `state.sinks`                                    |
+| **Base**      | The walled, resizable region the Subscriber occupies.                                                                                                                                         | `state.base`, `GridRect`                                       |
+| **Upkeep**    | Cash drained every tick while subscribed — the cost of a leaked subscription.                                                                                                                 | `SUBSCRIPTION_UPKEEP_PER_TICK`                                 |
+| **Expansion** | A gated parcel of new grid, plus the sources on it, folded into the same save.                                                                                                                | `WorldExpansion`, `state.appliedExpansions`                    |
+| **Milestone** | A single onboarding beat: a coach-mark, notice, or achievement.                                                                                                                               | `MilestoneDef`, `MILESTONES`                                   |
+| **Gate**      | The condition that unlocks something — cash, production count, flag, or `any` of those.                                                                                                       | `GateCondition`, `isGateSatisfied`                             |
+| **Join**      | An operator tile fed by two streams instead of one — `zip()` today. Its inputs are ports, one per feeding side, and they are its only arguments: it packs a **tuple** and transforms nothing. | `machineInputCount`, `machineInputPort`                        |
+| **Slot**      | One bought argument of an `of()`. It holds a _place_ in the emission, never a material — the source rolls that at emit time.                                                                  | `slotCosts`, `ofSlotCost`, `buyObservableSlot`                 |
+| **Ceiling**   | How many packets one source hands out per subscription. Unsubscribing refills it; nothing refills it while subscribed.                                                                        | `capacity`/`extracted` on `SourceSpec`, `SOURCE_YIELD_CEILING` |
 
 ### Named sources
 
 Individual sources have flavour names. **"Mine" is one of those names, not the category** — a dune
-is not a mine, and calling the category "mine" was the confusion this glossary exists to end.
+is not a mine, and calling the category "mine" was the confusion this glossary exists to end. The
+names, positions and yields all live in `sim/content/sources.ts`; the starting map and every
+expansion build their `SourceSpec`s from it.
 
-| Name        | Yields              | Arrives with               |
-| ----------- | ------------------- | -------------------------- |
-| Sand Dune   | Sand                | The starting map           |
-| Iron Ridge  | Iron 80% / Slag 20% | The `iron-ridge` expansion |
-| Coal Seam   | Carbon              | The `coal-seam` expansion  |
-| Copper Mine | Copper              | Designed, not yet placed   |
+| Name        | Yields              | Arrives with                 |
+| ----------- | ------------------- | ---------------------------- |
+| Sand Dune   | Sand                | The starting map             |
+| Iron Ridge  | Iron 80% / Slag 20% | The `iron-ridge` expansion   |
+| Coal Seam   | Carbon              | The `coal-seam` expansion    |
+| Copper Mine | Copper              | The `copper-flats` expansion |
 
 ---
 
@@ -105,6 +110,10 @@ collide with "operator" being the player's word for _any_ placed tile.
   own name again.
 - **Never say "mine" for the category.** Say "source". "Mine" is only ever part of a proper name.
 - **Never say "item" or "value" for a packet.** Say "packet".
+- **Never say a join "makes" anything.** `zip()` packs a tuple; the `map()` behind it makes the
+  product. Say "pairs" or "packs", never "combines" or "joins into".
 - **Never say "source" for an Observable**, or vice versa. They are a tile and the ground under it.
+- **Never say a slot "is" a material.** No creation operator picks what it emits — the source rolls
+  every packet against its yield odds as it emits it. Say "not drawn yet", not "chosen" or "set".
 - **Prefer the RxJS word when teaching, the game word when directing.** "Your subscription errored"
   teaches; "drag `of()` onto the marked source" directs.
