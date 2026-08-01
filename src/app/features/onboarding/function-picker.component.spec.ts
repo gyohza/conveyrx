@@ -5,6 +5,8 @@ import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
 import type { PixiGameApp } from '@render/pixi-app';
+import { SELL_METHOD_NAMES } from '@sim/content/market';
+import { submenuHeight } from './function-picker-placement';
 
 describe('FunctionPickerComponent', () => {
   beforeEach(() => {
@@ -110,6 +112,59 @@ describe('FunctionPickerComponent', () => {
     const menu: HTMLElement = fixture.nativeElement.querySelector('[role="menu"]');
     expect(parseFloat(menu.style.top)).toBe(0);
     expect(parseFloat(menu.style.left)).toBe(0);
+  });
+
+  it('flips above the target cell when there is no room for the menu below it', () => {
+    const ui = TestBed.inject(UiStateService);
+    const viewport = TestBed.inject(GameViewportService);
+    const rect = new DOMRect(100, window.innerHeight - 30, 40, 40);
+    viewport.register({ gridCellRect: () => rect } as unknown as PixiGameApp);
+    ui.functionPicker.set({ column: 'next', pos: { x: 2, y: 2 } });
+    const fixture = TestBed.createComponent(FunctionPickerComponent);
+    fixture.detectChanges();
+
+    const menu: HTMLElement = fixture.nativeElement.querySelector('[role="menu"]');
+    expect(parseFloat(menu.style.top)).toBeLessThan(rect.top);
+  });
+
+  it('lifts the submenu so its methods stay on screen near the bottom of the map', () => {
+    const ui = TestBed.inject(UiStateService);
+    const viewport = TestBed.inject(GameViewportService);
+    const rect = new DOMRect(100, window.innerHeight - 120, 40, 40);
+    viewport.register({ gridCellRect: () => rect } as unknown as PixiGameApp);
+    ui.functionPicker.set({ column: 'next', pos: { x: 2, y: 2 } });
+    const fixture = TestBed.createComponent(FunctionPickerComponent);
+    fixture.detectChanges();
+
+    const trigger: HTMLButtonElement = fixture.nativeElement.querySelector('[role="menuitem"]');
+    trigger.click();
+    fixture.detectChanges();
+
+    const menus: NodeListOf<HTMLElement> = fixture.nativeElement.querySelectorAll('[role="menu"]');
+    const menuTop = parseFloat(menus[0].style.top);
+    const submenuTop = menuTop + parseFloat(menus[1].style.top);
+    expect(submenuTop).toBeLessThan(menuTop);
+    expect(submenuTop + submenuHeight(SELL_METHOD_NAMES.length)).toBeLessThanOrEqual(
+      window.innerHeight,
+    );
+  });
+
+  it('keeps the submenu level with the menu when the whole list fits below', () => {
+    const ui = TestBed.inject(UiStateService);
+    const viewport = TestBed.inject(GameViewportService);
+    viewport.register({
+      gridCellRect: () => new DOMRect(100, 40, 40, 40),
+    } as unknown as PixiGameApp);
+    ui.functionPicker.set({ column: 'next', pos: { x: 2, y: 2 } });
+    const fixture = TestBed.createComponent(FunctionPickerComponent);
+    fixture.detectChanges();
+
+    const trigger: HTMLButtonElement = fixture.nativeElement.querySelector('[role="menuitem"]');
+    trigger.click();
+    fixture.detectChanges();
+
+    const menus: NodeListOf<HTMLElement> = fixture.nativeElement.querySelectorAll('[role="menu"]');
+    expect(parseFloat(menus[1].style.top)).toBe(0);
   });
 
   it('positions itself just below the target cell, once the viewport is ready', () => {

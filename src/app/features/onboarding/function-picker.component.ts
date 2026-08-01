@@ -3,6 +3,7 @@ import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
 import { SELL_METHOD_NAMES, sellMethodLabel, type SellMethodName } from '@sim/content/market';
+import { computeMenuPlacement, computeSubmenuOffset } from './function-picker-placement';
 
 @Component({
   selector: 'app-function-picker',
@@ -38,9 +39,10 @@ import { SELL_METHOD_NAMES, sellMethodLabel, type SellMethodName } from '@sim/co
           </button>
           @if (submenuOpen()) {
             <div
-              class="pointer-events-auto absolute top-0 left-full ml-1 w-40 rounded-lg border border-slate-700 bg-slate-900/95 p-1 shadow-xl"
+              class="pointer-events-auto absolute left-full ml-1 max-h-[calc(100vh-1rem)] w-40 overflow-y-auto rounded-lg border border-slate-700 bg-slate-900/95 p-1 shadow-xl"
               role="menu"
               aria-label="MarketService methods"
+              [style.top.px]="submenuOffset()"
             >
               @for (fn of methods; track fn) {
                 <button
@@ -60,6 +62,7 @@ import { SELL_METHOD_NAMES, sellMethodLabel, type SellMethodName } from '@sim/co
   `,
   host: {
     '(document:keydown.escape)': 'close()',
+    '(window:resize)': 'viewportTick.update(n => n + 1)',
   },
 })
 export class FunctionPickerComponent {
@@ -70,12 +73,22 @@ export class FunctionPickerComponent {
   protected readonly sellMethodLabel = sellMethodLabel;
   protected readonly target = this.ui.functionPicker;
   protected readonly submenuOpen = signal(false);
+  protected readonly viewportTick = signal(0);
+
+  protected readonly viewportSize = computed(() => {
+    this.viewportTick();
+    return { width: window.innerWidth, height: window.innerHeight };
+  });
 
   protected readonly placement = computed(() => {
     const t = this.target();
     const rect = t ? this.viewport.gridCellRect(t.pos) : null;
-    return rect ? { top: rect.bottom + 4, left: rect.left } : { top: 0, left: 0 };
+    return computeMenuPlacement(rect, this.viewportSize());
   });
+
+  protected readonly submenuOffset = computed(() =>
+    computeSubmenuOffset(this.placement().top, this.methods.length, this.viewportSize()),
+  );
 
   protected openSubmenu(): void {
     this.submenuOpen.set(true);
