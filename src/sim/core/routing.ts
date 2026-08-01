@@ -2,6 +2,7 @@ import type { MaterialId } from '../content/materials';
 import { RECIPES, isTupleRecipe } from '../content/recipes';
 import { findBaseEntryConveyor } from './base';
 import { findEntityAt } from './grid';
+import type { EntityRef } from './grid';
 import type { ConveyorEntity, MachineEntity, SinkEntity, ObservableEntity } from './entities';
 import type { Port } from './port';
 import type { SimState } from './state';
@@ -22,8 +23,31 @@ export interface MachinePorts {
  * direction of the conveyor it was slotted onto — so two machines built back-to-back with no
  * conveyor tile between them still chain. A machine with no recorded `pipeDirection` (e.g. one
  * built directly in tests without going through `place`) is treated as a dead end on that side.
+ *
+ * An observable has no stored direction of its own — it flows towards whichever neighbor it isn't
+ * fed by — so its outlet is resolved recursively, with observable neighbors skipped on that inner
+ * pass. That terminates (an observable never feeds another observable) and is what lets an operator
+ * slotted directly in front of an observable read as fed, exactly like one behind a conveyor.
  */
 export function machinePorts(state: SimState, position: GridPos): MachinePorts {
+  return portsAt(state, position, true);
+}
+
+function neighborFlow(
+  state: SimState,
+  neighbor: EntityRef,
+  neighborPos: GridPos,
+  withObservables: boolean,
+): Direction | undefined {
+  if (neighbor.kind === 'conveyor') return state.conveyors[neighbor.id].direction;
+  if (neighbor.kind === 'machine') return state.machines[neighbor.id].pipeDirection;
+  if (neighbor.kind === 'observable' && withObservables) {
+    return portsAt(state, neighborPos, false).outSide ?? undefined;
+  }
+  return undefined;
+}
+
+function portsAt(state: SimState, position: GridPos, withObservables: boolean): MachinePorts {
   let inSide: Direction | null = null;
   let outSide: Direction | null = null;
   const inSides: Direction[] = [];
@@ -34,19 +58,13 @@ export function machinePorts(state: SimState, position: GridPos): MachinePorts {
     const neighbor = findEntityAt(state, neighborPos);
     if (!neighbor) continue;
 
-    const neighborDirection =
-      neighbor.kind === 'conveyor'
-        ? state.conveyors[neighbor.id].direction
-        : neighbor.kind === 'machine'
-          ? state.machines[neighbor.id].pipeDirection
-          : undefined;
-    if (neighborDirection === undefined) continue;
+    const flow = neighborFlow(state, neighbor, neighborPos, withObservables);
+    if (flow === undefined) continue;
 
-    const feedsIn = samePos(translate(neighborPos, neighborDirection), position);
-    if (feedsIn) {
+    if (samePos(translate(neighborPos, flow), position)) {
       inSide = dir;
       inSides.push(dir);
-    } else {
+    } else if (neighbor.kind !== 'observable') {
       outSide = dir;
       outCount++;
     }

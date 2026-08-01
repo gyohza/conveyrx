@@ -7,6 +7,7 @@ import {
   inferConveyorDirection,
   isBasePowered,
   isObservableConnectedToBase,
+  machineInputPort,
   machinePorts,
   poweredConveyors,
   reachableFromObservables,
@@ -93,7 +94,7 @@ describe('machinePorts', () => {
     });
   });
 
-  it('ignores non-conveyor neighbors, such as an observable sitting directly next to the position', () => {
+  it('ignores an observable neighbor that has no outward direction of its own yet', () => {
     const state = emptyState();
     addObservable(state, { x: 2, y: 3 });
 
@@ -104,6 +105,44 @@ describe('machinePorts', () => {
       inCount: 0,
       outCount: 0,
     });
+  });
+
+  it('resolves the incoming side from an observable neighbor whose own output faces the position', () => {
+    const state = emptyState();
+    addObservable(state, { x: 2, y: 3 });
+    addConveyor(state, POS, 'east'); // the observable's only outlet, so it flows east into the position
+
+    expect(machinePorts(state, POS)).toEqual({
+      inSide: 'west',
+      inSides: ['west'],
+      outSide: null,
+      inCount: 1,
+      outCount: 0,
+    });
+  });
+
+  it('resolves an observable neighbor even when the operator slotted in front of it carries the flow', () => {
+    const state = emptyState();
+    addObservable(state, { x: 2, y: 3 });
+    addMachine(state, 'map', POS, undefined, 'east');
+
+    expect(machinePorts(state, POS)).toMatchObject({ inSide: 'west', inCount: 1 });
+  });
+
+  it('never counts an observable neighbor as an outlet, since nothing can be delivered into one', () => {
+    const state = emptyState();
+    addObservable(state, { x: 3, y: 2 }); // north of the position
+    addConveyor(state, { x: 4, y: 2 }, 'east'); // its outlet, pointing away from the position
+
+    expect(machinePorts(state, POS)).toMatchObject({ outSide: null, outCount: 0 });
+  });
+
+  it('does not count an observable neighbor that a conveyor at the position feeds back into', () => {
+    const state = emptyState();
+    addObservable(state, { x: 2, y: 3 });
+    addConveyor(state, POS, 'west'); // pointing back at the observable, so nothing flows out of it
+
+    expect(machinePorts(state, POS)).toMatchObject({ inSide: null, inCount: 0, outCount: 0 });
   });
 
   it('counts more than one incoming or outgoing neighbor instead of just picking one', () => {
@@ -843,5 +882,44 @@ describe('multi-input machines', () => {
     addConveyor(halfWired, { x: 2, y: 2 }, 'east');
 
     expect(hasUnwiredInput(halfWired, lonely)).toBe(true);
+  });
+
+  it('counts an observable wired straight into a join, with no conveyor in between', () => {
+    const state = emptyState();
+    const machine = addMachine(state, 'zip', { x: 3, y: 2 }, undefined, 'east');
+    const north = addObservable(state, { x: 3, y: 1 });
+    const west = addObservable(state, { x: 2, y: 2 });
+
+    expect(machinePorts(state, machine.position).inSides).toEqual(['north', 'west']);
+    expect(hasUnwiredInput(state, machine)).toBe(false);
+    expect(machineInputPort(state, machine, north.position)).toBe(machine.inputs[0]);
+    expect(machineInputPort(state, machine, west.position)).toBe(machine.inputs[1]);
+  });
+});
+
+describe('an operator slotted directly in front of an observable', () => {
+  function observableThenOperator() {
+    const state = emptyState();
+    const observable = addObservable(state, { x: 1, y: 2 }, { sequence: ['carbon'] });
+    const machine = addMachine(state, 'filter', { x: 2, y: 2 }, ['carbon'], 'east');
+    addConveyor(state, { x: 3, y: 2 }, 'east');
+    const sink = addSink(state, { x: 4, y: 2 });
+    return { state, observable, machine, sink };
+  }
+
+  it('reads as wired up, not as a join still waiting for its stream', () => {
+    const { state, machine } = observableThenOperator();
+
+    expect(hasUnwiredInput(state, machine)).toBe(false);
+  });
+
+  it('belongs to the observable chain, exactly as it would behind a conveyor', () => {
+    const { state, observable, machine, sink } = observableThenOperator();
+
+    expect(traceObservableChain(state, observable)).toEqual({
+      machines: [machine],
+      sink,
+      joinedAt: null,
+    });
   });
 });
