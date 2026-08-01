@@ -22,6 +22,7 @@ export interface ToolbarDrag {
 @Injectable({ providedIn: 'root' })
 export class UiStateService {
   readonly tutorialLogOpen = signal(false);
+  readonly recipesModalOpen = signal(false);
   readonly hoveredPos = signal<GridPos | null>(null);
   readonly rxSidebarOpen = signal(true);
   /** A confirmed reset request — the game canvas plays a dissolve transition before actually resetting. */

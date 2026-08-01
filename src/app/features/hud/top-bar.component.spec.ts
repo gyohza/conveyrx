@@ -49,6 +49,16 @@ describe('TopBarComponent', () => {
     expect(ui.tutorialLogOpen()).toBe(true);
   });
 
+  it('opens the recipe book on demand', () => {
+    const ui = TestBed.inject(UiStateService);
+    const fixture = TestBed.createComponent(TopBarComponent);
+    fixture.detectChanges();
+
+    findButton(fixture, 'Recipes').click();
+
+    expect(ui.recipesModalOpen()).toBe(true);
+  });
+
   it('shows a pointer cursor on its buttons', () => {
     const fixture = TestBed.createComponent(TopBarComponent);
     fixture.detectChanges();

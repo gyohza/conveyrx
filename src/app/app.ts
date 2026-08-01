@@ -10,6 +10,7 @@ import { FooterComponent } from './features/hud/footer.component';
 import { StatusStripComponent } from './features/hud/status-strip.component';
 import { TopBarComponent } from './features/hud/top-bar.component';
 import { ZoomControlsComponent } from './features/hud/zoom-controls.component';
+import { RecipesModalComponent } from './features/recipes/recipes-modal.component';
 import { RxSidebarComponent } from './features/rx-sidebar/rx-sidebar.component';
 import { ToolbarComponent } from './features/toolbar/toolbar.component';
 import { OnboardingService } from './core/services/onboarding.service';
@@ -25,6 +26,7 @@ import { UiStateService } from './core/services/ui-state.service';
     GameCanvasComponent,
     MachineArgPickerComponent,
     ObservableArgPickerComponent,
+    RecipesModalComponent,
     StatusStripComponent,
     RxSidebarComponent,
     SubscriberDestroyControlComponent,

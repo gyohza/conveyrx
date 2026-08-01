@@ -60,6 +60,9 @@ import { UiStateService } from '@app/core/services/ui-state.service';
         >
           &lt;/&gt; Code
         </button>
+        <button type="button" [class]="BUTTON_CLASS" (click)="ui.recipesModalOpen.set(true)">
+          Recipes
+        </button>
         <button type="button" [class]="BUTTON_CLASS" (click)="ui.tutorialLogOpen.set(true)">
           Tutorials
         </button>
