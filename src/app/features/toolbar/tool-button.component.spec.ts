@@ -10,14 +10,12 @@ function setInputs(
     label: string;
     detail: string;
     cost: number | null;
-    hotkey: string;
     affordable: boolean;
     docsUrl: string;
   }>,
 ): void {
   fixture.componentRef.setInput('label', inputs.label ?? 'map');
   fixture.componentRef.setInput('detail', inputs.detail ?? 'transforms items in a stream');
-  if (inputs.hotkey !== undefined) fixture.componentRef.setInput('hotkey', inputs.hotkey);
   if (inputs.cost !== undefined) fixture.componentRef.setInput('cost', inputs.cost);
   if (inputs.affordable !== undefined)
     fixture.componentRef.setInput('affordable', inputs.affordable);
@@ -25,13 +23,12 @@ function setInputs(
 }
 
 describe('ToolButtonComponent', () => {
-  it('shows the label, detail, cost, and hotkey', () => {
+  it('shows the label, detail, and cost', () => {
     const fixture = TestBed.createComponent(ToolButtonComponent);
     setInputs(fixture, {
       label: 'map',
       detail: 'transforms items in a stream',
       cost: 70,
-      hotkey: 'm',
     });
     fixture.detectChanges();
 
@@ -39,10 +36,9 @@ describe('ToolButtonComponent', () => {
     expect(text).toContain('map');
     expect(text).toContain('transforms items in a stream');
     expect(text).toContain('Ƶ70');
-    expect(text).toContain('m');
   });
 
-  it('renders no hotkey badge for a drag-only tool that has no hotkey', () => {
+  it('advertises no keyboard shortcut — every tool is drag-only, so a key press must never arm one', () => {
     const fixture = TestBed.createComponent(ToolButtonComponent);
     setInputs(fixture, {});
     fixture.detectChanges();
@@ -58,18 +54,6 @@ describe('ToolButtonComponent', () => {
     const truncated = fixture.nativeElement.querySelector('.truncate') as HTMLElement;
     expect(truncated.textContent?.trim()).toBe('starts a stream from an iterable');
     expect(fixture.nativeElement.textContent).toContain('Ƶ25');
-  });
-
-  it('emits picked when the main button is clicked', () => {
-    const fixture = TestBed.createComponent(ToolButtonComponent);
-    setInputs(fixture, {});
-    fixture.detectChanges();
-    let pickedCount = 0;
-    fixture.componentInstance.picked.subscribe(() => pickedCount++);
-
-    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
-
-    expect(pickedCount).toBe(1);
   });
 
   it('does not render a docs link when no docsUrl is given', () => {
@@ -90,18 +74,6 @@ describe('ToolButtonComponent', () => {
     expect(link.href).toBe(TEST_DOCS_URL);
     expect(link.target).toBe('_blank');
     expect(link.rel).toContain('noopener');
-  });
-
-  it("clicking the docs link doesn't also select the tool", () => {
-    const fixture = TestBed.createComponent(ToolButtonComponent);
-    setInputs(fixture, { docsUrl: TEST_DOCS_URL });
-    fixture.detectChanges();
-    let pickedCount = 0;
-    fixture.componentInstance.picked.subscribe(() => pickedCount++);
-
-    (fixture.nativeElement.querySelector('a') as HTMLAnchorElement).click();
-
-    expect(pickedCount).toBe(0);
   });
 
   it('disables the main button when unaffordable', () => {

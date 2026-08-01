@@ -20,14 +20,11 @@ import { DRAG_THRESHOLD_PX, exceedsDragThreshold } from '@render/pixi-app-geomet
 import { ToolButtonComponent } from './tool-button.component';
 
 interface ToolButton {
-  id: ToolId | null;
+  id: ToolId;
   label: string;
   detail: string;
   cost: number | null;
-  /** Absent for drag-only build tools — a plain click/hotkey press must never arm them. */
-  hotkey?: string;
   thumbnailKey?: ThumbnailKey;
-  icon?: 'cursor';
   tooltip?: string;
   docsUrl?: string;
 }
@@ -60,14 +57,10 @@ const HEADER_CLASSES =
               [label]="button.label"
               [detail]="button.detail"
               [cost]="button.cost"
-              [hotkey]="button.hotkey"
-              [icon]="button.icon"
-              [pressed]="button.id === null"
               [thumbnailUrl]="thumbnailUrl(button.thumbnailKey)"
               [tooltip]="button.tooltip"
               [docsUrl]="button.docsUrl"
               [affordable]="isAffordable(button)"
-              (picked)="onSelectButton(button.id)"
               (pointerdown)="onDragPointerDown($event, button)"
             />
           }
@@ -106,17 +99,6 @@ export class ToolbarComponent {
   private dragStart: { x: number; y: number } | null = null;
   private dragKind: CreationKind | MachineKind | null = null;
 
-  protected readonly toolButtons = computed<ToolButton[]>(() => [
-    {
-      id: null,
-      label: 'Cursor',
-      detail: 'select / inspect / draw pipe',
-      cost: null,
-      hotkey: 'c',
-      icon: 'cursor',
-    },
-  ]);
-
   protected readonly creationButtons = computed<ToolButton[]>(() => {
     const state = this.engine.state();
     return (['of', 'from', 'interval'] as const)
@@ -153,14 +135,7 @@ export class ToolbarComponent {
       .filter((button) => isGateSatisfied(state, unlockGateFor(button.id)));
   });
 
-  private readonly buttons = computed<ToolButton[]>(() => [
-    ...this.toolButtons(),
-    ...this.creationButtons(),
-    ...this.operatorButtons(),
-  ]);
-
   protected readonly groups = computed(() => [
-    { title: 'Tools', buttons: this.toolButtons() },
     { title: 'Creation', buttons: this.creationButtons() },
     { title: 'Operators', buttons: this.operatorButtons() },
   ]);
@@ -173,16 +148,12 @@ export class ToolbarComponent {
     return button.cost === null || this.engine.state().economy.cash >= button.cost;
   }
 
-  protected onSelectButton(id: ToolId | null): void {
-    if (id === null) this.tools.deselect();
-  }
-
   protected dragLabel(kind: CreationKind | MachineKind): string {
     return isCreationKind(kind) ? CREATION_KINDS[kind].label : MACHINE_DEFS[kind].label;
   }
 
   protected onDragPointerDown(event: PointerEvent, button: ToolButton): void {
-    if (!this.isAffordable(button) || button.id === null) return;
+    if (!this.isAffordable(button)) return;
     this.dragStart = { x: event.clientX, y: event.clientY };
     this.dragKind = button.id;
   }
@@ -234,10 +205,6 @@ export class ToolbarComponent {
           this.tools.selectCell(null);
         }
         break;
-      }
-      default: {
-        const match = this.buttons().find((b) => b.hotkey === key);
-        if (match && this.isAffordable(match)) this.onSelectButton(match.id);
       }
     }
   }

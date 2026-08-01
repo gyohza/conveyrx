@@ -43,7 +43,7 @@ describe('ToolbarComponent', () => {
     localStorage.clear();
   });
 
-  it('renders every tool, grouped into Tools, Creation, and Operators sections', () => {
+  it('renders every tool, grouped into Creation and Operators sections', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.peakCash = RECIPES.makeGlass.cost;
     const fixture = TestBed.createComponent(ToolbarComponent);
@@ -51,14 +51,20 @@ describe('ToolbarComponent', () => {
 
     const element = fixture.nativeElement as HTMLElement;
     const text = element.textContent ?? '';
-    expect(text).toContain('Cursor');
     expect(text).toContain(CREATION_KINDS.of.label);
     expect(text).toContain(`Ƶ${OF_PLACEMENT_COST}`);
     expect(text).toContain('map');
     expect(text).toContain(`Ƶ${RECIPES.makeGlass.cost}`);
 
     const headings = [...element.querySelectorAll('h2')].map((h) => h.textContent?.trim());
-    expect(headings).toEqual(['Tools', 'Creation', 'Operators']);
+    expect(headings).toEqual(['Creation', 'Operators']);
+  });
+
+  it('offers no cursor tool — pointing at the grid is the only mode there has ever been', () => {
+    const fixture = TestBed.createComponent(ToolbarComponent);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Cursor');
   });
 
   it('explains the "observable" RxJS terminology via a tooltip instead of the category name', () => {
@@ -85,49 +91,15 @@ describe('ToolbarComponent', () => {
   });
 
   it('ignores a click on a build-tool button — placing it is drag-only', () => {
-    const fixture = TestBed.createComponent(ToolbarComponent);
-    fixture.detectChanges();
-
-    const ofButton = findButton(fixture, CREATION_KINDS.of.label);
-    ofButton.click();
-    fixture.detectChanges();
-
-    expect(ofButton.getAttribute('aria-pressed')).toBe('false');
-  });
-
-  it('the cursor tool is pressed by default and deselects any active selection on click', () => {
     const tools = TestBed.inject(BuildToolService);
-    const fixture = TestBed.createComponent(ToolbarComponent);
-    fixture.detectChanges();
-
-    const cursorButton = findButton(fixture, 'Cursor');
-    expect(cursorButton.getAttribute('aria-pressed')).toBe('true');
-
     tools.selectCell({ x: 1, y: 1 });
-    fixture.detectChanges();
-
-    cursorButton.click();
-    fixture.detectChanges();
-
-    expect(tools.selectedCell()).toBeNull();
-    expect(cursorButton.getAttribute('aria-pressed')).toBe('true');
-  });
-
-  it('shows a discoverable letter hotkey badge on tools that have one, and a pointer cursor everywhere', () => {
     const fixture = TestBed.createComponent(ToolbarComponent);
     fixture.detectChanges();
 
-    const cursorButton = findButton(fixture, 'Cursor');
-    expect(cursorButton.textContent?.toUpperCase()).toContain('C');
-    expect(cursorButton.className).toContain('cursor-pointer');
-  });
-
-  it('shows no hotkey badge on a drag-only build tool, since a key press must never arm it', () => {
-    const fixture = TestBed.createComponent(ToolbarComponent);
+    findButton(fixture, CREATION_KINDS.of.label).click();
     fixture.detectChanges();
 
-    const ofHost = findToolButtonHost(fixture, CREATION_KINDS.of.label);
-    expect(ofHost.querySelector('[aria-hidden="true"]')).toBeNull();
+    expect(tools.selectedCell()).toEqual({ x: 1, y: 1 });
   });
 
   it('disables tools the player cannot afford', () => {
@@ -202,7 +174,7 @@ describe('ToolbarComponent', () => {
   });
 
   describe('keyboard shortcuts', () => {
-    it('leaves the selected cell untouched for every build-tool hotkey — all tools are drag-only', () => {
+    it('leaves the selected cell untouched for every letter key — no tool has a hotkey', () => {
       const tools = TestBed.inject(BuildToolService);
       const engine = TestBed.inject(SimEngineService);
       engine.state().economy.cash = 1000; // enough to afford every tool, including observable
@@ -216,11 +188,9 @@ describe('ToolbarComponent', () => {
       pressKey('f');
       pressKey('m');
       pressKey('e');
+      pressKey('c');
 
       expect(tools.selectedCell()).toEqual({ x: 2, y: 2 });
-
-      pressKey('c');
-      expect(tools.selectedCell()).toBeNull();
     });
 
     it('erases the selected cell with Delete or Backspace, and clears the selection', () => {
