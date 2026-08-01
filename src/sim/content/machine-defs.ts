@@ -1,8 +1,8 @@
 import type { MachineKind } from '../core/entities';
-import { FILTER_COST } from './economy';
+import { FILTER_COST, ZIP_COST } from './economy';
 import { MATERIALS } from './materials';
 import type { MaterialId } from './materials';
-import type { JoinRecipeId, RecipeId } from './recipes';
+import type { RecipeId } from './recipes';
 
 export interface MachineDef {
   kind: MachineKind;
@@ -13,7 +13,6 @@ export interface MachineDef {
   expandedDescription: string;
   docsUrl: string;
   availableRecipes?: RecipeId[];
-  availableJoinRecipes?: JoinRecipeId[];
   filterableMaterials?: MaterialId[];
   availableCounts?: number[];
   /** Defaults to 1 — see {@link machineInputCount}. */
@@ -26,9 +25,9 @@ export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
     label: 'map()',
     description: 'transforms packets in a stream',
     expandedDescription:
-      "Applies a function to every packet as it passes through, producing a new one from each using the machine's chosen recipe. The observable stream is untouched — map always produces a new one.",
+      "Applies a function to every packet as it passes through, producing a new one from each using the machine's chosen recipe. Some recipes take a lone packet, others destructure the tuple a zip() packed. The observable stream is untouched — map always produces a new one.",
     docsUrl: 'https://rxjs.dev/api/index/function/map',
-    availableRecipes: ['makeGlass', 'makeSilicon'],
+    availableRecipes: ['makeGlass', 'makeSilicon', 'makeSteel'],
   },
   filter: {
     kind: 'filter',
@@ -52,11 +51,11 @@ export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
   zip: {
     kind: 'zip',
     label: 'zip()',
-    description: 'pairs two streams into one',
+    cost: ZIP_COST,
+    description: 'packs two streams into pairs',
     expandedDescription:
-      'Waits until both of its inputs have a packet, then emits them as one pair and consumes both. It pairs strictly by arrival order and never looks at what it is pairing — feed it something its recipe cannot use and the whole subscription errors out, so filter upstream of it.',
+      'Waits until both of its inputs have a packet, then emits the two of them as one tuple and consumes both. Its arguments are the streams wired into its sides, so there is nothing to configure — and it transforms nothing: a tuple is a pair of materials, not a product, so put a map() behind it to turn the pair into something a Subscriber can sell.',
     docsUrl: 'https://rxjs.dev/api/index/function/zip',
-    availableJoinRecipes: ['makeSteel'],
     inputs: 2,
   },
 };

@@ -1,4 +1,4 @@
-import { RECIPES } from '../content/recipes';
+import { RECIPES, recipeAccepts } from '../content/recipes';
 import type { SimEvent } from '../core/events';
 import {
   peekPort,
@@ -11,6 +11,12 @@ import {
 import { drainOutput } from './shared';
 import type { MachineHandler } from './registry';
 
+/**
+ * The only operator that transforms anything. A recipe takes either a lone packet or the tuple a
+ * join packed, so this is where a tuple stops being a pair of materials and becomes a product —
+ * `zip` upstream only packs. A packet the recipe cannot consume is held at the input rather than
+ * dropped or errored, whatever its shape: the line backs up visibly instead of losing anything.
+ */
 export const mapHandler: MachineHandler = {
   kind: 'map',
   step({ state, machine }) {
@@ -30,7 +36,7 @@ export const mapHandler: MachineHandler = {
       }
       if (machine.config) {
         const recipe = RECIPES[machine.config.recipeId];
-        if (packet.material === recipe.from && portHasRoom(outputPort)) {
+        if (recipeAccepts(recipe, packet.material) && portHasRoom(outputPort)) {
           tryTakeFromPort(inputPort);
           packet.material = recipe.to;
           events.push({ type: 'packetTransformed', packetId: waitingId, material: recipe.to });

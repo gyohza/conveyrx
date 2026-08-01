@@ -290,25 +290,35 @@ describe('declareObservable', () => {
 });
 
 describe('joins', () => {
-  function boardWithJoin(configured = true) {
+  function boardWithJoin(mapRecipe: 'makeSteel' | null = 'makeSteel') {
     const state = emptyState(8, 5);
     const iron = addObservable(state, { x: 3, y: 0 }, { kind: 'from', sequence: ['iron'] });
     addConveyor(state, { x: 3, y: 1 }, 'south');
     const carbon = addObservable(state, { x: 1, y: 2 }, { kind: 'from', sequence: ['carbon'] });
     addConveyor(state, { x: 2, y: 2 }, 'east');
-    addMachine(state, 'zip', { x: 3, y: 2 }, configured ? undefined : null, 'east');
+    addMachine(state, 'zip', { x: 3, y: 2 }, undefined, 'east');
     addConveyor(state, { x: 4, y: 2 }, 'east');
-    addSink(state, { x: 5, y: 2 });
+    addMachine(state, 'map', { x: 5, y: 2 }, mapRecipe, 'east');
+    addConveyor(state, { x: 6, y: 2 }, 'east');
+    addSink(state, { x: 7, y: 2 });
     return { state, iron, carbon };
   }
 
-  it('reads as zipWith on the pipe, naming the other stream rather than inlining it', () => {
+  it('reads as zip(), naming the primary emission and the other stream as its two arguments', () => {
     const { state, iron } = boardWithJoin();
 
     const code = declareObservable(state, iron, observableVarName(state, iron));
 
-    expect(code).toContain('zipWith(carbon2$)');
+    expect(code).toContain("zip(from([iron1Materials.get('a')]), carbon2$)");
+  });
+
+  it('leaves the pairing to zip() and the product to the map behind it', () => {
+    const { state, iron } = boardWithJoin();
+
+    const code = declareObservable(state, iron, observableVarName(state, iron));
+
     expect(code).toContain('map(([iron, carbon]) => new Steel(iron, carbon))');
+    expect(code).not.toContain('zipWith');
   });
 
   it('says what is missing when only one stream is wired in', () => {
@@ -318,12 +328,12 @@ describe('joins', () => {
     addMachine(state, 'zip', { x: 3, y: 2 }, undefined, 'east');
 
     expect(declareObservable(state, iron, observableVarName(state, iron))).toContain(
-      'zipWith(/* connect a second stream */)',
+      "zip(from([ironMaterials.get('a')]), /* connect a second stream */)",
     );
   });
 
-  it('leaves the recipe as a to-do while the join is unconfigured', () => {
-    const { state, iron } = boardWithJoin(false);
+  it('leaves the recipe as a to-do while the map behind the join is unconfigured', () => {
+    const { state, iron } = boardWithJoin(null);
 
     expect(declareObservable(state, iron, observableVarName(state, iron))).toContain(
       'map(/* choose a recipe */)',

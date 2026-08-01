@@ -37,7 +37,7 @@ export class RxLogService {
 
   /**
    * One shared `.subscribe()`/`.unsubscribe()` call fans out to every observable currently on the
-   * board — except one folded into a join, which `zipWith` subscribes to internally.
+   * board — except one folded into a join, which `zip()` subscribes to internally.
    */
   private logToggle(subscribed: boolean): void {
     const state = this.engine.state();

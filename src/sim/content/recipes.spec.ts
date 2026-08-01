@@ -1,24 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { JOIN_RECIPES, joinProduct } from './recipes';
+import { RECIPES, isTupleRecipe, recipeAccepts } from './recipes';
 
-describe('join recipes', () => {
-  it('turns the paired inputs into the product', () => {
-    expect(joinProduct(JOIN_RECIPES.makeSteel, ['iron', 'carbon'])).toBe('steel');
+describe('recipes', () => {
+  it('marks the recipes whose callback destructures a tuple', () => {
+    expect(isTupleRecipe(RECIPES.makeSteel)).toBe(true);
+    expect(isTupleRecipe(RECIPES.makeGlass)).toBe(false);
   });
 
-  it('ignores which input side each half arrived on', () => {
-    expect(joinProduct(JOIN_RECIPES.makeSteel, ['carbon', 'iron'])).toBe('steel');
+  it('accepts the lone material a single-input recipe converts', () => {
+    expect(recipeAccepts(RECIPES.makeGlass, 'sand')).toBe(true);
+    expect(recipeAccepts(RECIPES.makeGlass, 'iron')).toBe(false);
   });
 
-  it('throws on a pair it cannot consume, rather than holding out for a better one', () => {
-    expect(() => joinProduct(JOIN_RECIPES.makeSteel, ['slag', 'carbon'])).toThrowError(
-      /makeSteel cannot join slag and carbon/,
-    );
+  it('accepts a tuple whichever side each half arrived on', () => {
+    expect(recipeAccepts(RECIPES.makeSteel, ['iron', 'carbon'])).toBe(true);
+    expect(recipeAccepts(RECIPES.makeSteel, ['carbon', 'iron'])).toBe(true);
   });
 
-  it('throws when one input is a duplicate of the other', () => {
-    expect(() => joinProduct(JOIN_RECIPES.makeSteel, ['iron', 'iron'])).toThrowError(
-      /makeSteel cannot join iron and iron/,
-    );
+  it('rejects a tuple it cannot consume', () => {
+    expect(recipeAccepts(RECIPES.makeSteel, ['slag', 'carbon'])).toBe(false);
+  });
+
+  it('rejects a tuple of duplicates', () => {
+    expect(recipeAccepts(RECIPES.makeSteel, ['iron', 'iron'])).toBe(false);
+  });
+
+  it('rejects a lone material for a tuple recipe', () => {
+    expect(recipeAccepts(RECIPES.makeSteel, 'iron')).toBe(false);
+  });
+
+  it('rejects a tuple for a single-material recipe', () => {
+    expect(recipeAccepts(RECIPES.makeGlass, ['sand', 'sand'])).toBe(false);
   });
 });

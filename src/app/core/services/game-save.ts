@@ -2,12 +2,11 @@ import type { SimState } from '@sim/core/state';
 
 export const SAVE_KEY = 'conveyrx.save.v1';
 /**
- * Bumped for the source yield ceiling: every source gained `capacity`/`extracted` fields. A
- * version-11 save has neither, so a restored source would read as having already given out
- * everything and never emit again. Discarded rather than migrated, same precedent as every prior
- * bump.
+ * Bumped for tuple packets: `zip` lost its recipe config (a version-12 save's join tiles carry one),
+ * and the join recipe it used to run moved onto `map`, whose recipe ids a restored map tile would
+ * otherwise be missing. Discarded rather than migrated, same precedent as every prior bump.
  */
-const SAVE_VERSION = 12;
+const SAVE_VERSION = 13;
 
 interface SavePayload {
   version: number;

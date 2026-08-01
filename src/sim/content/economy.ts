@@ -1,6 +1,10 @@
 export const CONVEYOR_COST = 1;
 export const FROM_COST = 140;
 export const FILTER_COST = 110;
+
+/** Flat, and the cheapest operator with two inputs: `zip` only packs packets into a tuple — the
+ * `map` that turns that tuple into a product is a second tile, priced by its recipe. */
+export const ZIP_COST = 60;
 export const SUBSCRIBER_COST = 5;
 export const START_CASH = 55;
 

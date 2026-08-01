@@ -1,7 +1,7 @@
-import { JOIN_RECIPES, joinProduct } from '../content/recipes';
 import type { SimEvent } from '../core/events';
+import { isTuple } from '../core/packet';
+import type { MaterialTuple } from '../core/packet';
 import { peekPort, portHasRoom, singleOutput, tryPushToPort, tryTakeFromPort } from '../core/port';
-import { errorSubscription } from '../core/subscription';
 import type { PacketId } from '../core/types';
 import { drainOutput } from './shared';
 import type { MachineHandler } from './registry';
@@ -12,8 +12,12 @@ import type { MachineHandler } from './registry';
  * dropped nor errored — and because its ports are capacity-1 like every other machine's, the queue
  * that forms is a visible line of packets backed up the conveyor, not a hidden buffer.
  *
- * Pairing is content-blind: whatever is at the head goes to the recipe, and a pair the recipe
- * cannot consume throws, which ends the subscription. See {@link joinProduct}.
+ * It transforms nothing: the heads it takes leave as one tuple packet carrying both materials, in
+ * input-port order, and it is `map` that turns a tuple into a product. Nothing it can be handed is
+ * an error, since it never looks at what it is packing.
+ *
+ * Zipping a tuple concatenates rather than nesting — the game's tuple is flat, so chaining two joins
+ * builds the three-wide tuple a three-input recipe will want, not RxJS's `[[a, b], c]`.
  */
 export const zipHandler: MachineHandler = {
   kind: 'zip',
@@ -23,7 +27,7 @@ export const zipHandler: MachineHandler = {
     const outputPort = singleOutput(machine.outputs);
 
     drainOutput(state, machine, events);
-    if (!machine.config || !portHasRoom(outputPort)) return events;
+    if (!portHasRoom(outputPort)) return events;
 
     const waiting = machine.inputs.map(peekPort);
     if (waiting.some((packetId) => packetId === undefined)) return events;
@@ -33,26 +37,13 @@ export const zipHandler: MachineHandler = {
     const packets = ids.map((packetId) => state.packets[packetId]).filter((packet) => !!packet);
     if (packets.length < ids.length) return events;
 
-    const materials = packets.map((packet) => packet.material);
+    const tuple: MaterialTuple = packets.flatMap((packet) =>
+      isTuple(packet.material) ? [...packet.material] : [packet.material],
+    );
     const [survivor, ...consumed] = packets;
-    try {
-      survivor.material = joinProduct(JOIN_RECIPES[machine.config.recipeId], materials);
-    } catch (error) {
-      events.push({
-        type: 'subscriptionErrored',
-        packetId: survivor.id,
-        material: survivor.material,
-        message: error instanceof Error ? error.message : String(error),
-      });
-      for (const packet of packets) {
-        delete state.packets[packet.id];
-        events.push({ type: 'packetDespawned', packetId: packet.id });
-      }
-      events.push(...errorSubscription(state));
-      return events;
-    }
+    survivor.material = tuple;
 
-    events.push({ type: 'packetTransformed', packetId: survivor.id, material: survivor.material });
+    events.push({ type: 'packetTransformed', packetId: survivor.id, material: tuple });
     for (const packet of consumed) {
       delete state.packets[packet.id];
       events.push({ type: 'packetDespawned', packetId: packet.id });

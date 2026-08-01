@@ -8,7 +8,6 @@ import type {
   SinkEntity,
   SinkType,
   ObservableEntity,
-  ZipConfig,
 } from '../core/entities';
 import { machineInputCount } from '../content/machine-defs';
 import { makeSource } from '../content/sources';
@@ -16,10 +15,10 @@ import { findSource } from '../core/grid';
 import { createPort } from '../core/port';
 import type { SimState } from '../core/state';
 import type { Direction, GridPos } from '../core/types';
-import type { Packet } from '../core/packet';
+import type { Packet, PacketMaterial } from '../core/packet';
 import type { MaterialId } from '../content/materials';
 import { SELL_METHOD_NAMES } from '../content/market';
-import type { JoinRecipeId, RecipeId } from '../content/recipes';
+import type { RecipeId } from '../content/recipes';
 import type { CreationKind } from '../content/creation-kinds';
 
 export function emptyState(width = 8, height = 4, cash = 100): SimState {
@@ -119,7 +118,7 @@ export function addMachine(
   state: SimState,
   kind: MachineKind,
   pos: GridPos,
-  config?: RecipeId | JoinRecipeId | MaterialId[] | number | null,
+  config?: RecipeId | MaterialId[] | number | null,
   pipeDirection?: Direction,
 ): MachineEntity {
   const id = state.nextEntityId++;
@@ -132,15 +131,7 @@ export function addMachine(
   };
   let machine: MachineEntity;
   if (kind === 'zip') {
-    machine = {
-      ...base,
-      internal: undefined,
-      kind,
-      config:
-        config === null
-          ? null
-          : ({ recipeId: (config as JoinRecipeId) ?? 'makeSteel' } as ZipConfig),
-    };
+    machine = { ...base, internal: undefined, kind };
   } else if (kind === 'map') {
     machine = {
       ...base,
@@ -171,7 +162,7 @@ export function addMachine(
   return machine;
 }
 
-export function addPacket<M extends MaterialId = 'carbon'>(
+export function addPacket<M extends PacketMaterial = 'carbon'>(
   state: SimState,
   material: M = 'carbon' as M,
 ): Packet & { material: M } {

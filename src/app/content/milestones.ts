@@ -467,7 +467,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'zip-unlocked',
     title: 'Pair them up',
-    body: '`zip()` waits for a packet on each of its two inputs, then emits them as one. Drop it on a pipe and run a second pipe into its free side.',
+    body: '`zip()` waits for a packet on each of its two inputs, then packs the two into one packet. It has no arguments to set — the streams you wire into its sides are its arguments. Drop it on a pipe and run a second pipe into its free side.',
     isTriggered: ({ state }) => isGateSatisfied(state, unlockGateFor('zip')),
     anchor: multiAnchor(domAnchor('[data-coachmark="tool-zip"]'), pipePathAnchor()),
     autoCompleteWhen: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'zip'),
@@ -476,7 +476,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'zip-placed',
     title: 'It needs both halves',
-    body: 'Until a packet is waiting on each input, `zip()` holds what it has and the pipe backs up behind it. It never checks what it is pairing either — feed it something the recipe cannot use and the subscription errors out, so `filter()` upstream first.',
+    body: 'Until a packet is waiting on each input, `zip()` holds what it has and the pipe backs up behind it. What comes out is a pair, not a product — `zip()` transforms nothing and never looks at what it packs. Put a `map()` behind it with a recipe that takes the pair, or the Subscriber gets a pair it cannot sell and the subscription errors out.',
     isTriggered: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'zip'),
     anchor: unwiredZipAnchor(),
     autoCompleteWhen: ({ state }) =>

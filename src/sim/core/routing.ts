@@ -1,5 +1,5 @@
 import type { MaterialId } from '../content/materials';
-import { RECIPES } from '../content/recipes';
+import { RECIPES, isTupleRecipe } from '../content/recipes';
 import { findBaseEntryConveyor } from './base';
 import { findEntityAt } from './grid';
 import type { ConveyorEntity, MachineEntity, SinkEntity, ObservableEntity } from './entities';
@@ -429,21 +429,25 @@ export function traceUpstreamObservable(
  * packets ever pass through; a `filter` intersects it with the allow list; a `take` doesn't affect
  * material identity). Empty when nothing upstream can ever arrive.
  *
- * Seeded from `observable.yields` for `from`, since its `sequence` only grows lazily as it draws.
+ * Seeded from `observable.yields` whatever the kind: no creation operator settles on a material
+ * before it emits it, so what a stream *could* carry is always the source's whole yield list.
+ *
+ * A tuple is not a material, so a `zip` empties the set; a `map` configured with a tuple recipe
+ * refills it with that recipe's product, since this walk follows one upstream path and never sees
+ * what the join's other input carries.
  */
 export function traceReachableMaterials(state: SimState, pos: GridPos): Set<MaterialId> {
   const upstream = findUpstreamPath(state, pos, new Set());
   if (!upstream) return new Set();
-  const seed =
-    upstream.observable.kind === 'from'
-      ? upstream.observable.yields.map((y) => y.material)
-      : upstream.observable.sequence;
+  const seed = upstream.observable.yields.map((y) => y.material);
   return upstream.machines.reduce((reachable, machine) => {
     if (machine.kind === 'map') {
       if (!machine.config) return new Set<MaterialId>();
       const recipe = RECIPES[machine.config.recipeId];
-      return reachable.has(recipe.from) ? new Set([recipe.to]) : new Set();
+      if (isTupleRecipe(recipe)) return new Set([recipe.to]);
+      return reachable.has(recipe.from[0]) ? new Set([recipe.to]) : new Set();
     }
+    if (machine.kind === 'zip') return new Set<MaterialId>();
     if (machine.kind === 'filter') {
       const { config } = machine;
       if (!config) return new Set<MaterialId>();

@@ -40,7 +40,7 @@ describe('zip handler', () => {
     expect(machine.outputs[0].queue).toEqual([]);
   });
 
-  it('consumes one packet from each input and emits a single joined product', () => {
+  it('packs one packet from each input into a tuple without transforming anything', () => {
     const iron = feed(state, machine, 0, 'iron');
     const carbon = feed(state, machine, 1, 'carbon');
 
@@ -49,43 +49,44 @@ describe('zip handler', () => {
     expect(machine.inputs[0].queue).toEqual([]);
     expect(machine.inputs[1].queue).toEqual([]);
     expect(machine.outputs[0].queue).toEqual([iron]);
-    expect(state.packets[iron].material).toBe('steel');
-    expect(events).toContainEqual({ type: 'packetTransformed', packetId: iron, material: 'steel' });
+    expect(state.packets[iron].material).toEqual(['iron', 'carbon']);
+    expect(events).toContainEqual({
+      type: 'packetTransformed',
+      packetId: iron,
+      material: ['iron', 'carbon'],
+    });
     expect(events).toContainEqual({ type: 'packetDespawned', packetId: carbon });
     expect(state.packets[carbon]).toBeUndefined();
   });
 
-  it('pairs regardless of which side each half arrives on', () => {
-    const carbon = feed(state, machine, 0, 'carbon');
-    feed(state, machine, 1, 'iron');
-
-    zipHandler.step({ state, machine });
-
-    expect(state.packets[carbon].material).toBe('steel');
-  });
-
-  it('stays inert while unconfigured, the way every other machine does', () => {
-    const unconfigured = addMachine(state, 'zip', { x: 6, y: 3 }, null) as ZipMachineEntity;
-    feed(state, unconfigured, 0, 'iron');
-    feed(state, unconfigured, 1, 'carbon');
-
-    expect(zipHandler.step({ state, machine: unconfigured })).toEqual([]);
-    expect(unconfigured.inputs[0].queue).toHaveLength(1);
-  });
-
-  it('errors the whole subscription on a pair its recipe cannot consume', () => {
+  it('pairs whatever is at the head, with no recipe to reject it', () => {
     const slag = feed(state, machine, 0, 'slag');
     feed(state, machine, 1, 'carbon');
 
     const events = zipHandler.step({ state, machine });
 
-    expect(events[0]).toMatchObject({
-      type: 'subscriptionErrored',
-      packetId: slag,
-      material: 'slag',
-    });
-    expect(state.subscribed).toBe(false);
-    expect(state.packets).toEqual({});
+    expect(state.packets[slag].material).toEqual(['slag', 'carbon']);
+    expect(state.subscribed).toBe(true);
+    expect(events.some((event) => event.type === 'subscriptionErrored')).toBe(false);
+  });
+
+  it('packs the tuple in input-port order, not arrival order', () => {
+    const carbon = feed(state, machine, 0, 'carbon');
+    feed(state, machine, 1, 'iron');
+
+    zipHandler.step({ state, machine });
+
+    expect(state.packets[carbon].material).toEqual(['carbon', 'iron']);
+  });
+
+  it('pairs a tuple that is itself already a tuple, nesting nothing', () => {
+    const pair = feed(state, machine, 0, 'iron');
+    state.packets[pair].material = ['iron', 'carbon'];
+    feed(state, machine, 1, 'sand');
+
+    zipHandler.step({ state, machine });
+
+    expect(state.packets[pair].material).toEqual(['iron', 'carbon', 'sand']);
   });
 
   it('clears a queued id whose packet is already gone instead of pairing a ghost', () => {

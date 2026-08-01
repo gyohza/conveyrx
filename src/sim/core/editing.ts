@@ -8,8 +8,8 @@ import {
 } from '../content/economy';
 import { MACHINE_DEFS, machineInputCount } from '../content/machine-defs';
 import type { MaterialId } from '../content/materials';
-import { JOIN_RECIPES, RECIPES } from '../content/recipes';
-import type { JoinRecipeId, RecipeId } from '../content/recipes';
+import { RECIPES } from '../content/recipes';
+import type { RecipeId } from '../content/recipes';
 import { CREATION_KINDS } from '../content/creation-kinds';
 import type { CreationKind } from '../content/creation-kinds';
 import { findBaseEntryConveyor, isBaseEntryPoint, isInBaseBuffer, isInsideBase } from './base';
@@ -49,11 +49,11 @@ export type PlaceResult =
         | 'already-placed';
     };
 
+/** No `zip` variant: a join's arguments are the streams wired into its sides, not a stored config. */
 export type ConfigUpdate =
   | { kind: 'map'; recipeId: RecipeId }
   | { kind: 'filter'; allow: MaterialId[] }
-  | { kind: 'take'; count: number }
-  | { kind: 'zip'; recipeId: JoinRecipeId };
+  | { kind: 'take'; count: number };
 
 export type ReconfigureResult =
   | { ok: true; costDelta: number }
@@ -81,13 +81,12 @@ type MachineCostInput =
   | { kind: 'map'; recipeId: RecipeId }
   | { kind: 'filter' }
   | { kind: 'take'; count: number }
-  | { kind: 'zip'; recipeId: JoinRecipeId };
+  | { kind: 'zip' };
 
 /** Single source of truth for pricing a machine kind — by its default config, a placed entity's own
  * config, or a pending {@link ConfigUpdate} — since all three only ever vary in `kind`/`recipeId`/`count`. */
 function costFor(input: MachineCostInput): number {
   if (input.kind === 'map') return RECIPES[input.recipeId].cost;
-  if (input.kind === 'zip') return JOIN_RECIPES[input.recipeId].cost;
   if (input.kind === 'take') return takeCost(input.count);
   return MACHINE_DEFS[input.kind].cost!;
 }
@@ -100,7 +99,6 @@ function costFor(input: MachineCostInput): number {
  */
 function unconfiguredMachineCost(kind: MachineKind): number {
   if (kind === 'map') return costFor({ kind, recipeId: MACHINE_DEFS.map.availableRecipes![0] });
-  if (kind === 'zip') return costFor({ kind, recipeId: MACHINE_DEFS.zip.availableJoinRecipes![0] });
   if (kind === 'take') return costFor({ kind, count: MACHINE_DEFS.take.availableCounts![0] });
   return costFor({ kind });
 }
@@ -117,11 +115,6 @@ export function machineCost(machine: MachineEntity): number {
     return machine.config
       ? costFor({ kind: machine.kind, recipeId: machine.config.recipeId })
       : unconfiguredMachineCost('map');
-  }
-  if (machine.kind === 'zip') {
-    return machine.config
-      ? costFor({ kind: machine.kind, recipeId: machine.config.recipeId })
-      : unconfiguredMachineCost('zip');
   }
   if (machine.kind === 'take') {
     return machine.config
@@ -147,7 +140,6 @@ export function reconfigureMachine(
   if (state.economy.cash < costDelta) return { ok: false, reason: 'insufficient-cash' };
 
   if (update.kind === 'map') machine.config = { recipeId: update.recipeId };
-  else if (update.kind === 'zip') machine.config = { recipeId: update.recipeId };
   else if (update.kind === 'filter') machine.config = { allow: update.allow };
   else machine.config = { count: update.count };
 

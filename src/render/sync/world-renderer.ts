@@ -1,8 +1,9 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
 import { MATERIALS } from '@sim/content/materials';
-import type { MaterialId } from '@sim/content/materials';
-import { JOIN_RECIPES, RECIPES } from '@sim/content/recipes';
+import { RECIPES } from '@sim/content/recipes';
+import { isTuple } from '@sim/core/packet';
+import type { PacketMaterial } from '@sim/core/packet';
 import { TICK_MS } from '@sim/content/timing';
 import { SUBSCRIBER_COST } from '@sim/content/economy';
 import type { CreationKind } from '@sim/content/creation-kinds';
@@ -80,6 +81,23 @@ interface PacketView {
   despawning: boolean;
 }
 
+/**
+ * A tuple wears no material's colour, because it is not one: it is the pair a join packed, riding
+ * the pipe in a neutral shell labelled with both halves until a `map` behind the join turns it into
+ * a product and it takes that product's colour.
+ */
+const TUPLE_TINT = 0xe2e8f0;
+
+function packetTint(material: PacketMaterial): number {
+  return isTuple(material) ? TUPLE_TINT : MATERIALS[material].color;
+}
+
+function packetLabel(material: PacketMaterial): string {
+  return isTuple(material)
+    ? material.map((part) => MATERIALS[part].shortLabel).join('+')
+    : MATERIALS[material].shortLabel;
+}
+
 const SUBSCRIBED_TINT = 0x4ade80;
 const UNSUBSCRIBED_TINT = 0x64748b;
 
@@ -151,19 +169,22 @@ export function cellCenter(pos: GridPos): { x: number; y: number } {
 
 /** What sits under a machine's name: its arguments only, never the name again — the tile already
  * carries `take()` above, so repeating it in `take 3` just spends the cell's width twice. */
+/** `zip` takes its arguments as the streams wired into its sides, so it is never waiting on a menu
+ * the way every other operator is — it reads as configured from the moment it is placed. */
+function isConfigured(machine: MachineEntity): boolean {
+  return machine.kind === 'zip' || machine.config !== null;
+}
+
 function machineSubLabel(machine: MachineEntity): string {
+  if (machine.kind === 'zip') return 'pairs';
   if (!machine.config) return 'set args';
   if (machine.kind === 'map') {
     const recipe = RECIPES[machine.config.recipeId];
-    return `${MATERIALS[recipe.from].shortLabel}→${MATERIALS[recipe.to].shortLabel}`;
+    const inputs = recipe.from.map((m) => MATERIALS[m].shortLabel).join('+');
+    return `${inputs}→${MATERIALS[recipe.to].shortLabel}`;
   }
   if (machine.kind === 'filter') {
     return `pass ${machine.config.allow.map((m) => MATERIALS[m].shortLabel).join('')}`;
-  }
-  if (machine.kind === 'zip') {
-    const recipe = JOIN_RECIPES[machine.config.recipeId];
-    const inputs = recipe.from.map((m) => MATERIALS[m].shortLabel).join('+');
-    return `${inputs}→${MATERIALS[recipe.to].shortLabel}`;
   }
   return `n = ${machine.config.count}`;
 }
@@ -472,7 +493,7 @@ export class WorldRenderer {
         machine.position,
         outSide ?? 'east',
       );
-      if (!reachable.has(machine.id) || !machine.config || hasUnwiredInput(state, machine)) {
+      if (!reachable.has(machine.id) || !isConfigured(machine) || hasUnwiredInput(state, machine)) {
         tile.alpha = STRANDED_ALPHA;
         this.addStrandedMark(machine.position);
       }
@@ -489,7 +510,7 @@ export class WorldRenderer {
       const sub = makeLabel(
         subText,
         cellLabelFontSize(subText),
-        machine.config ? 0xc7d2fe : UNCONFIGURED_LABEL_COLOR,
+        isConfigured(machine) ? 0xc7d2fe : UNCONFIGURED_LABEL_COLOR,
       );
       sub.position.set(center.x, center.y + 9);
       this.entityLayer.addChild(name, sub);
@@ -1020,12 +1041,12 @@ export class WorldRenderer {
     });
   }
 
-  private spawn(packetId: PacketId, material: MaterialId, pos: GridPos): void {
+  private spawn(packetId: PacketId, material: PacketMaterial, pos: GridPos): void {
     const view = this.viewPool.pop() ?? this.createView();
     const center = cellCenter(pos);
     view.body.texture = this.textures.packet;
-    view.body.tint = MATERIALS[material].color;
-    view.label.text = MATERIALS[material].shortLabel;
+    view.body.tint = packetTint(material);
+    view.label.text = packetLabel(material);
     view.fx = view.tx = center.x;
     view.fy = view.ty = center.y;
     view.progress = 1;
@@ -1051,11 +1072,11 @@ export class WorldRenderer {
     view.progress = 0;
   }
 
-  private transform(packetId: PacketId, material: MaterialId): void {
+  private transform(packetId: PacketId, material: PacketMaterial): void {
     const view = this.packetViews.get(packetId);
     if (!view) return;
-    view.body.tint = MATERIALS[material].color;
-    view.label.text = MATERIALS[material].shortLabel;
+    view.body.tint = packetTint(material);
+    view.label.text = packetLabel(material);
     view.pulse = 1;
   }
 

@@ -1,6 +1,7 @@
 import { MATERIALS } from '@sim/content/materials';
 import type { MaterialId } from '@sim/content/materials';
-import { JOIN_RECIPES, RECIPES } from '@sim/content/recipes';
+import { RECIPES, isTupleRecipe } from '@sim/content/recipes';
+import type { RecipeDef } from '@sim/content/recipes';
 import type {
   MachineEntity,
   SourceYield,
@@ -39,39 +40,18 @@ function wrapCallArgs(fnName: string, items: string[]): string {
   return `${fnName}(\n${inner}\n)`;
 }
 
-/**
- * A join reads as `zipWith` rather than the standalone `zip(a$, b$)` for one reason: on the board it
- * is a tile sitting on a belt, exactly like `map` and `filter`, and `zipWith` is the form that keeps
- * it inside the same `.pipe()`. The stream on the join's other input is named, not inlined — it is a
- * real observable declared above, and `zipWith` subscribes to it internally, which is why nothing
- * ever calls `.subscribe()` on it directly.
- */
-function joinOperators(state: SimState, machine: MachineEntity): string[] {
-  if (machine.kind !== 'zip') return [];
-  const partner = observableAtInput(state, machine, 1);
-  const partnerVar = partner ? observableVarName(state, partner) : '/* connect a second stream */';
-  if (!machine.config) return [`zipWith(${partnerVar})`, 'map(/* choose a recipe */)'];
-
-  const recipe = JOIN_RECIPES[machine.config.recipeId];
-  const [left, right] = recipe.from.map(materialIdentifier);
-  const product = MATERIALS[recipe.to].label;
-  return [
-    `zipWith(${partnerVar})`,
-    `map(([${left}, ${right}]) => new ${product}(${left}, ${right}))`,
-  ];
-}
-
-function operatorsFor(state: SimState, machine: MachineEntity): string[] {
-  return machine.kind === 'zip' ? joinOperators(state, machine) : [operatorFor(machine)];
+/** A recipe that consumes a tuple destructures it in the callback's parameter list, which is the
+ * whole difference between the two arities on the page. */
+function mapCallback(recipe: RecipeDef): string {
+  const params = recipe.from.map(materialIdentifier);
+  const binding = isTupleRecipe(recipe) ? `([${params.join(', ')}])` : params[0];
+  return `map(${binding} => new ${MATERIALS[recipe.to].label}(${params.join(', ')}))`;
 }
 
 function operatorFor(machine: Exclude<MachineEntity, ZipMachineEntity>): string {
   if (machine.kind === 'map') {
     if (!machine.config) return 'map(/* choose a recipe */)';
-    const recipe = RECIPES[machine.config.recipeId];
-    const fromLabel = materialIdentifier(recipe.from);
-    const toLabel = MATERIALS[recipe.to].label;
-    return `map(${fromLabel} => new ${toLabel}(${fromLabel}))`;
+    return mapCallback(RECIPES[machine.config.recipeId]);
   }
   if (machine.kind === 'filter') {
     if (!machine.config) return 'filter(/* choose materials to allow */)';
@@ -81,6 +61,44 @@ function operatorFor(machine: Exclude<MachineEntity, ZipMachineEntity>): string 
   }
   if (!machine.config) return 'take(/* choose a count */)';
   return `take(${machine.config.count})`;
+}
+
+function nonZipOperators(machines: readonly MachineEntity[]): string[] {
+  return machines
+    .filter(
+      (machine): machine is Exclude<MachineEntity, ZipMachineEntity> => machine.kind !== 'zip',
+    )
+    .map(operatorFor);
+}
+
+function pipeExpr(emission: string, operators: string[]): string {
+  if (operators.length === 0) return emission;
+  return `${emission}.pipe(\n${operators.map((operator) => `    ${operator}`).join(',\n')}\n)`;
+}
+
+/**
+ * A join reads as the standalone `zip(a$, b$)`, not the pipeable `zipWith` — the in-game tool is
+ * literally named `zip()`, and generated code should show the player the exact operator they placed
+ * rather than a same-but-differently-spelled pipeable form. The stream on the join's other input is
+ * named, not inlined — it is a real observable declared above, and `zip()` subscribes to it
+ * internally, which is why nothing ever calls `.subscribe()` on it directly.
+ *
+ * `zip()` takes no callback and never appears with one: it emits the pair exactly as it packed it,
+ * and turning that pair into a product is the job of whatever `map` the player puts behind it.
+ */
+function joinedExpression(
+  state: SimState,
+  emission: string,
+  leading: string[],
+  machines: readonly MachineEntity[],
+  zipIndex: number,
+): string {
+  const zipMachine = machines[zipIndex] as ZipMachineEntity;
+  const preZip = pipeExpr(emission, [...leading, ...nonZipOperators(machines.slice(0, zipIndex))]);
+  const partner = observableAtInput(state, zipMachine, 1);
+  const partnerVar = partner ? observableVarName(state, partner) : '/* connect a second stream */';
+  const postZip = nonZipOperators(machines.slice(zipIndex + 1));
+  return pipeExpr(`zip(${preZip}, ${partnerVar})`, postZip);
 }
 
 function sinkConsumer(sink: SinkEntity): string {
@@ -165,17 +183,17 @@ export function declareObservable(
 ): string {
   const { machines } = traceObservableChain(state, observable);
   const materialsVar = `${varName.replace('$', '')}Materials`;
-  const operators = [
-    ...leadingOperators(observable, materialsVar),
-    ...machines.flatMap((machine) => operatorsFor(state, machine)),
-  ];
-  const pipe = (emission: string): string =>
-    operators.length === 0
-      ? `const ${varName} = ${emission};`
-      : `const ${varName} = ${emission}.pipe(\n${operators.map((operator) => `    ${operator}`).join(',\n')}\n);`;
-
   const values = slotValues(materialsVar, slotCount(observable));
-  const declaration = pipe(emissionFor(observable, values));
+  const emission = emissionFor(observable, values);
+  const leading = leadingOperators(observable, materialsVar);
+
+  const zipIndex = machines.findIndex((machine) => machine.kind === 'zip');
+  const expression =
+    zipIndex === -1
+      ? pipeExpr(emission, [...leading, ...nonZipOperators(machines)])
+      : joinedExpression(state, emission, leading, machines, zipIndex);
+
+  const declaration = `const ${varName} = ${expression};`;
   const statement = needsMaterialsLookup(observable)
     ? `${materialsLookup(observable, materialsVar)}\n${declaration}`
     : declaration;
@@ -228,7 +246,7 @@ export function unsubscribeStatement(subName: string): string {
 
 /**
  * True for a stream that ends by being folded into a join rather than by reaching a subscriber.
- * `zipWith` subscribes it internally, so it is declared but never subscribed to in its own right —
+ * `zip()` subscribes it internally, so it is declared but never subscribed to in its own right —
  * and it has to be declared *before* the stream that names it.
  */
 export function feedsAnotherStream(state: SimState, observable: ObservableEntity): boolean {

@@ -1,4 +1,5 @@
 import { MATERIALS, type MaterialId } from './materials';
+import { isTuple, materialText } from '../core/packet';
 import type { Packet } from '../core/packet';
 import type { SinkEntity } from '../core/entities';
 import type { SimState } from '../core/state';
@@ -31,7 +32,9 @@ export function sellMethodTileLabel(name: SellMethodName): string {
 function sellAtListPrice<M extends MaterialId>(material: M) {
   return (state: SimState, sink: SinkEntity, packet: Packet & { material: M }): number => {
     if (packet.material !== material) {
-      throw new Error(`${sellMethodName(material)} cannot sell a ${packet.material} packet`);
+      throw new Error(
+        `${sellMethodName(material)} cannot sell a ${materialText(packet.material)} packet`,
+      );
     }
     const amount = MATERIALS[material].sellPrice;
     if (sink.sinkType === 'cash') {
@@ -79,6 +82,10 @@ export class MarketService {
  * cannot correlate a runtime string lookup with a runtime field, hence the cast, with each method's
  * own guard in {@link sellAtListPrice} backing it up. Direct `MarketService.sellX` calls keep the
  * full compile-time guarantee.
+ *
+ * There is no sell method for a tuple and never will be — a tuple is a pair of materials, not a
+ * product — so one that reaches a Subscriber lands on the first installed method and throws. That is
+ * `zip` without a `map` behind it, failing exactly where RxJS would.
  */
 export function sellThroughSubscriber(
   state: SimState,
@@ -86,7 +93,10 @@ export function sellThroughSubscriber(
   packet: Packet,
   installed: readonly SellMethodName[],
 ): number {
-  const name = installed.find((method) => method === sellMethodName(packet.material));
+  const { material } = packet;
+  const name = isTuple(material)
+    ? undefined
+    : installed.find((method) => method === sellMethodName(material));
   const sell = MarketService[name ?? installed[0]] as (
     state: SimState,
     sink: SinkEntity,

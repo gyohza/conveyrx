@@ -17,6 +17,19 @@ describe('filterHandler', () => {
     expect(state.packets[packet.id].material).toBe('carbon');
   });
 
+  it('drops a tuple, which is a pair of materials rather than any one of them', () => {
+    const state = emptyState();
+    const machine = addMachine(state, 'filter', { x: 1, y: 0 }, ['carbon', 'iron']);
+    const packet = addPacket(state, ['iron', 'carbon']);
+    machine.inputs[0].queue.push(packet.id);
+
+    const events = filterHandler.step({ state, machine });
+
+    expect(events).toEqual([{ type: 'packetDespawned', packetId: packet.id }]);
+    expect(machine.outputs[0].queue).toEqual([]);
+    expect(state.packets[packet.id]).toBeUndefined();
+  });
+
   it('passes a packet matching any of several allowed materials', () => {
     const state = emptyState();
     const machine = addMachine(state, 'filter', { x: 1, y: 0 }, ['carbon', 'iron']);

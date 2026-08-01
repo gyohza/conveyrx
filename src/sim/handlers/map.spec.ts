@@ -33,6 +33,52 @@ describe('mapHandler', () => {
     expect(state.packets[packet.id].material).toBe('glass');
   });
 
+  it('turns a tuple into the product its recipe destructures it into', () => {
+    const state = emptyState();
+    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'makeSteel');
+    const packet = addPacket(state, ['iron', 'carbon']);
+    machine.inputs[0].queue.push(packet.id);
+
+    const events = mapHandler.step({ state, machine });
+
+    expect(state.packets[packet.id].material).toBe('steel');
+    expect(machine.outputs[0].queue).toEqual([packet.id]);
+    expect(events).toEqual([{ type: 'packetTransformed', packetId: packet.id, material: 'steel' }]);
+  });
+
+  it('holds a tuple its recipe cannot consume rather than dropping it', () => {
+    const state = emptyState();
+    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'makeSteel');
+    const packet = addPacket(state, ['slag', 'carbon']);
+    machine.inputs[0].queue.push(packet.id);
+
+    const events = mapHandler.step({ state, machine });
+
+    expect(events).toEqual([]);
+    expect(machine.inputs[0].queue).toEqual([packet.id]);
+    expect(state.packets[packet.id].material).toEqual(['slag', 'carbon']);
+  });
+
+  it('holds a lone packet handed to a tuple recipe', () => {
+    const state = emptyState();
+    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'makeSteel');
+    const packet = addPacket(state, 'iron');
+    machine.inputs[0].queue.push(packet.id);
+
+    expect(mapHandler.step({ state, machine })).toEqual([]);
+    expect(machine.inputs[0].queue).toEqual([packet.id]);
+  });
+
+  it('holds a tuple handed to a single-material recipe', () => {
+    const state = emptyState();
+    const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'makeGlass');
+    const packet = addPacket(state, ['sand', 'sand']);
+    machine.inputs[0].queue.push(packet.id);
+
+    expect(mapHandler.step({ state, machine })).toEqual([]);
+    expect(machine.inputs[0].queue).toEqual([packet.id]);
+  });
+
   it('drains a finished packet onto the conveyor it faces', () => {
     const state = emptyState();
     const machine = addMachine(state, 'map', { x: 1, y: 0 }, 'makeGlass');

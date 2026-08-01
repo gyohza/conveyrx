@@ -3,8 +3,8 @@ import { takeCost } from '@sim/content/economy';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
 import { MATERIALS } from '@sim/content/materials';
 import type { MaterialId } from '@sim/content/materials';
-import { JOIN_RECIPES, RECIPES } from '@sim/content/recipes';
-import type { JoinRecipeId, RecipeId } from '@sim/content/recipes';
+import { RECIPES } from '@sim/content/recipes';
+import type { RecipeId } from '@sim/content/recipes';
 import { machineCost } from '@sim/core/editing';
 import type { MachineEntity } from '@sim/core/entities';
 import { findEntityAt } from '@sim/core/grid';
@@ -54,7 +54,12 @@ interface PickerTarget {
               (click)="pickRecipe(t.pos, id)"
             >
               <span class="inline-flex items-center gap-1 align-middle">
-                <app-material-icon [material]="RECIPES[id].from" [size]="16" />
+                @for (input of RECIPES[id].from; track $index) {
+                  @if (!$first) {
+                    +
+                  }
+                  <app-material-icon [material]="input" [size]="16" />
+                }
                 →
                 <app-material-icon [material]="RECIPES[id].to" [size]="16" />
               </span>
@@ -78,31 +83,6 @@ interface PickerTarget {
               <app-material-icon [material]="material" [size]="16" />
               {{ MATERIALS[material].label }}
               {{ isAllowed(t.machine, material) ? '· pass' : '· block' }}
-            </button>
-          }
-        }
-        @if (t.machine.kind === 'zip') {
-          @for (id of MACHINE_DEFS.zip.availableJoinRecipes; track id) {
-            <button
-              type="button"
-              [class]="CHIP_BASE"
-              [class.border-emerald-500]="isSelectedJoin(t.machine, id)"
-              [class.bg-emerald-950]="isSelectedJoin(t.machine, id)"
-              [class.text-emerald-300]="isSelectedJoin(t.machine, id)"
-              [class.border-slate-700]="!isSelectedJoin(t.machine, id)"
-              [class.text-slate-300]="!isSelectedJoin(t.machine, id)"
-              [attr.aria-pressed]="isSelectedJoin(t.machine, id)"
-              [disabled]="!canAfford(joinCostDelta(t.machine, id))"
-              (click)="pickJoinRecipe(t.pos, id)"
-            >
-              <span class="inline-flex items-center gap-1 align-middle">
-                <app-material-icon [material]="JOIN_RECIPES[id].from[0]" [size]="16" />
-                +
-                <app-material-icon [material]="JOIN_RECIPES[id].from[1]" [size]="16" />
-                →
-                <app-material-icon [material]="JOIN_RECIPES[id].to" [size]="16" />
-              </span>
-              (Ƶ{{ JOIN_RECIPES[id].cost }})
             </button>
           }
         }
@@ -139,18 +119,22 @@ export class MachineArgPickerComponent {
   protected readonly MACHINE_DEFS = MACHINE_DEFS;
   protected readonly MATERIALS = MATERIALS;
   protected readonly RECIPES = RECIPES;
-  protected readonly JOIN_RECIPES = JOIN_RECIPES;
   protected readonly takeCost = takeCost;
   protected readonly CHIP_BASE = CHIP_BASE;
 
-  /** A blocking onboarding splash takes precedence over this popover — see `isBlockingSplashActive`. */
+  /**
+   * A blocking onboarding splash takes precedence over this popover — see `isBlockingSplashActive`.
+   * A `zip` never opens one at all: its arguments are the streams wired into its sides, so it has
+   * nothing to pick and an empty popover would only imply otherwise.
+   */
   protected readonly target = computed<PickerTarget | null>(() => {
     if (this.onboarding.isBlockingSplashActive()) return null;
     const pos = this.tools.selectedCell();
     if (!pos) return null;
     const entity = findEntityAt(this.engine.state(), pos);
     if (!entity || entity.kind !== 'machine') return null;
-    return { pos, machine: this.engine.state().machines[entity.id] };
+    const machine = this.engine.state().machines[entity.id];
+    return machine.kind === 'zip' ? null : { pos, machine };
   });
 
   /** To the cell's right, matching the `of` observable arg picker's placement. */
@@ -166,18 +150,6 @@ export class MachineArgPickerComponent {
 
   protected isAllowed(machine: MachineEntity, material: MaterialId): boolean {
     return machine.kind === 'filter' && (machine.config?.allow.includes(material) ?? false);
-  }
-
-  protected isSelectedJoin(machine: MachineEntity, id: JoinRecipeId): boolean {
-    return machine.kind === 'zip' && machine.config?.recipeId === id;
-  }
-
-  protected joinCostDelta(machine: MachineEntity, id: JoinRecipeId): number {
-    return JOIN_RECIPES[id].cost - machineCost(machine);
-  }
-
-  protected pickJoinRecipe(pos: GridPos, recipeId: JoinRecipeId): void {
-    this.engine.reconfigureMachine(pos, { kind: 'zip', recipeId });
   }
 
   protected isSelectedCount(machine: MachineEntity, count: number): boolean {

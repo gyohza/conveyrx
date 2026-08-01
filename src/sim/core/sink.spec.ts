@@ -114,6 +114,25 @@ describe('stepSink', () => {
     expect(state.economy.cash).toBe(100);
   });
 
+  it('errors on a tuple that reached it with no map behind the join to turn it into a product', () => {
+    const state = emptyState();
+    state.subscriber!.functions.next = ['sellSteel'];
+    const sink = addSink(state, { x: 0, y: 0 });
+    const pair = addPacket(state, ['iron', 'carbon']);
+    sink.input.queue.push(pair.id);
+
+    const events = stepSink(state, sink);
+
+    expect(events).toContainEqual({
+      type: 'subscriptionErrored',
+      packetId: pair.id,
+      material: ['iron', 'carbon'],
+      message: 'sellSteel cannot sell a [iron, carbon] packet',
+    });
+    expect(state.subscribed).toBe(false);
+    expect(state.economy.cash).toBe(100);
+  });
+
   it('sells what it can before the unsellable packet, then errors on that one', () => {
     const state = emptyState();
     state.subscriber!.functions.next = ['sellIron'];

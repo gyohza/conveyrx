@@ -7,7 +7,7 @@ import { OnboardingService } from '@app/core/services/onboarding.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { skipMilestonesBefore } from '@app/testing/onboarding';
 import { STAGE1_SOURCES } from '@sim/content/stage1-layout';
-import { JOIN_RECIPES, RECIPES } from '@sim/content/recipes';
+import { RECIPES } from '@sim/content/recipes';
 import type { PixiGameApp } from '@render/pixi-app';
 
 function placeMachine(
@@ -58,7 +58,7 @@ describe('MachineArgPickerComponent', () => {
     const chips = [
       ...fixture.nativeElement.querySelectorAll('[role="group"] button'),
     ] as HTMLElement[];
-    expect(chips).toHaveLength(2);
+    expect(chips).toHaveLength(Object.keys(RECIPES).length);
     expect(chips.every((c) => c.getAttribute('aria-pressed') === 'false')).toBe(true);
   });
 
@@ -247,16 +247,27 @@ describe('MachineArgPickerComponent', () => {
   });
 });
 
-describe('MachineArgPickerComponent, join recipes', () => {
+describe('MachineArgPickerComponent, joins', () => {
   beforeEach(() => {
     localStorage.clear();
     TestBed.inject(OnboardingService).dismiss('welcome');
   });
 
-  it('shows a chip per join recipe for a zip machine, none selected while unconfigured', () => {
+  it('opens no popover at all for a zip machine, which takes streams rather than arguments', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);
     const pos = placeMachine(engine, 'zip');
+    tools.selectCell(pos);
+    const fixture = TestBed.createComponent(MachineArgPickerComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="group"]')).toBeNull();
+  });
+
+  it('offers the tuple recipe on map, where the callback that destructures a pair belongs', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const tools = TestBed.inject(BuildToolService);
+    const pos = placeMachine(engine, 'map');
     tools.selectCell(pos);
     const fixture = TestBed.createComponent(MachineArgPickerComponent);
     fixture.detectChanges();
@@ -264,38 +275,13 @@ describe('MachineArgPickerComponent, join recipes', () => {
     const chips = [
       ...fixture.nativeElement.querySelectorAll('[role="group"] button'),
     ] as HTMLElement[];
-    expect(chips).toHaveLength(Object.keys(JOIN_RECIPES).length);
-    expect(chips.every((c) => c.getAttribute('aria-pressed') === 'false')).toBe(true);
-  });
-
-  it('clicking a join chip configures the zip machine and marks it selected', () => {
-    const engine = TestBed.inject(SimEngineService);
-    const tools = TestBed.inject(BuildToolService);
-    const pos = placeMachine(engine, 'zip');
-    tools.selectCell(pos);
-    const fixture = TestBed.createComponent(MachineArgPickerComponent);
-    fixture.detectChanges();
-
-    const chip = fixture.nativeElement.querySelector('[role="group"] button') as HTMLButtonElement;
-    chip.click();
+    const steel = chips[Object.keys(RECIPES).indexOf('makeSteel')];
+    steel.click();
     fixture.detectChanges();
 
     const machine = Object.values(engine.state().machines)[0];
-    expect(machine.kind).toBe('zip');
-    if (machine.kind === 'zip') expect(machine.config?.recipeId).toBe('makeSteel');
-    expect(chip.getAttribute('aria-pressed')).toBe('true');
-  });
-
-  it('labels the popover as the join operator’s arguments', () => {
-    const engine = TestBed.inject(SimEngineService);
-    const tools = TestBed.inject(BuildToolService);
-    const pos = placeMachine(engine, 'zip');
-    tools.selectCell(pos);
-    const fixture = TestBed.createComponent(MachineArgPickerComponent);
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('[role="group"]').getAttribute('aria-label')).toBe(
-      'zip() arguments',
-    );
+    expect(machine.kind).toBe('map');
+    if (machine.kind === 'map') expect(machine.config?.recipeId).toBe('makeSteel');
+    expect(steel.getAttribute('aria-pressed')).toBe('true');
   });
 });

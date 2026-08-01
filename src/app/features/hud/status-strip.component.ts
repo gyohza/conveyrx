@@ -18,7 +18,7 @@ import { MaterialIconComponent } from '@app/shared/material-icon.component';
       @if (selectedMachine(); as machine) {
         <span class="font-semibold text-sky-300">{{ MACHINE_DEFS[machine.kind].label }}</span>
         <span>{{ MACHINE_DEFS[machine.kind].description }}</span>
-        @if (!machine.config) {
+        @if (needsConfig(machine)) {
           <span class="font-semibold text-amber-400"
             >configure it on the map to start the flow</span
           >
@@ -60,6 +60,11 @@ export class StatusStripComponent {
     if (!entity || entity.kind !== 'machine') return null;
     return this.engine.state().machines[entity.id];
   });
+
+  /** `zip` is the one operator with nothing to pick — it takes streams, not arguments. */
+  protected needsConfig(machine: MachineEntity): boolean {
+    return machine.kind !== 'zip' && machine.config === null;
+  }
 
   protected readonly hoveredSource = computed(() => {
     const pos = this.ui.hoveredPos();
