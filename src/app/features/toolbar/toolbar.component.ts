@@ -99,7 +99,7 @@ export class ToolbarComponent {
   private dragStart: { x: number; y: number } | null = null;
   private dragKind: CreationKind | MachineKind | null = null;
 
-  protected readonly creationButtons = computed<ToolButton[]>(() => {
+  protected readonly observableButtons = computed<ToolButton[]>(() => {
     const state = this.engine.state();
     return (['of', 'from', 'interval'] as const)
       .map((kind) => {
@@ -136,7 +136,7 @@ export class ToolbarComponent {
   });
 
   protected readonly groups = computed(() => [
-    { title: 'Creation', buttons: this.creationButtons() },
+    { title: 'Observables', buttons: this.observableButtons() },
     { title: 'Operators', buttons: this.operatorButtons() },
   ]);
 

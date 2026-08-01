@@ -253,7 +253,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'place-observable',
     title: 'Place your observable',
-    body: 'Drag `of()` from the Creation section onto the marked source to build your observable there.',
+    body: 'Drag `of()` from the Observables section onto the marked source to build your observable there.',
     isTriggered: () => true,
     anchor: multiAnchor(domAnchor('[data-coachmark="tool-of"]'), sourceAnchor()),
     autoCompleteWhen: ({ state }) => Object.keys(state.observables).length > 0,

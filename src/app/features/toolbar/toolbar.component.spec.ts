@@ -43,7 +43,7 @@ describe('ToolbarComponent', () => {
     localStorage.clear();
   });
 
-  it('renders every tool, grouped into Creation and Operators sections', () => {
+  it('renders every tool, grouped into Observables and Operators sections', () => {
     const engine = TestBed.inject(SimEngineService);
     engine.state().economy.peakCash = RECIPES.makeGlass.cost;
     const fixture = TestBed.createComponent(ToolbarComponent);
@@ -57,7 +57,7 @@ describe('ToolbarComponent', () => {
     expect(text).toContain(`Ƶ${RECIPES.makeGlass.cost}`);
 
     const headings = [...element.querySelectorAll('h2')].map((h) => h.textContent?.trim());
-    expect(headings).toEqual(['Creation', 'Operators']);
+    expect(headings).toEqual(['Observables', 'Operators']);
   });
 
   it('offers no cursor tool — pointing at the grid is the only mode there has ever been', () => {
