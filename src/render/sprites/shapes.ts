@@ -206,9 +206,10 @@ function drawOutputNotch(g: Graphics, color: number): Graphics {
 }
 
 /**
- * The four tones every operator tile is built from: its body, its border, the glyph drawn on it,
- * and the notch marking its outlet. One record so a tile's art can never drift out of step with
- * its own kind, and so the tones can be reasoned about together rather than hunted down per shape.
+ * Every operator tile carries its name and argument as text drawn straight over its own glyph
+ * (see world-renderer.ts's machine pass), so `glyph` is deliberately the darkest tone of each
+ * tile's hue: the light label reads against it, while the shape still separates from `fill`.
+ * `notch` stays bright — it sits past {@link OUTPUT_NOTCH_START_X}, clear of the label.
  */
 export interface MachineTilePalette {
   fill: number;
@@ -218,11 +219,16 @@ export interface MachineTilePalette {
 }
 
 export const MACHINE_TILE_PALETTE: Record<MachineKind, MachineTilePalette> = {
-  map: { fill: 0x4f46e5, edge: 0x3730a3, glyph: 0xa5b4fc, notch: 0xa5b4fc },
-  filter: { fill: 0x0d9488, edge: 0x115e59, glyph: 0xccfbf1, notch: 0x5eead4 },
-  take: { fill: 0xbe123c, edge: 0x7f1d1d, glyph: 0xfda4af, notch: 0xfda4af },
-  zip: { fill: 0xa16207, edge: 0x713f12, glyph: 0xfef3c7, notch: 0xfde68a },
+  map: { fill: 0x4f46e5, edge: 0x3730a3, glyph: 0x1e1b4b, notch: 0xa5b4fc },
+  filter: { fill: 0x0d9488, edge: 0x115e59, glyph: 0x042f2e, notch: 0x5eead4 },
+  take: { fill: 0xbe123c, edge: 0x7f1d1d, glyph: 0x3f0413, notch: 0xfda4af },
+  zip: { fill: 0xa16207, edge: 0x713f12, glyph: 0x422006, notch: 0xfde68a },
 };
+
+/** The operator name, its configured argument, and the same argument while still unconfigured — kept beside {@link MACHINE_TILE_PALETTE} because the glyph tone underneath is picked to contrast with them. */
+export const MACHINE_LABEL_COLOR = 0xe0e7ff;
+export const MACHINE_SUB_LABEL_COLOR = 0xc7d2fe;
+export const MACHINE_UNCONFIGURED_LABEL_COLOR = 0xfca5a5;
 
 /** A funnel: everything goes in at the top, only some of it comes out the spout. */
 function drawFilterGlyph(g: Graphics, color: number): void {

@@ -1,7 +1,11 @@
 import { Graphics } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import {
+  MACHINE_LABEL_COLOR,
   OUTPUT_NOTCH_START_X,
+  MACHINE_SUB_LABEL_COLOR,
+  MACHINE_TILE_PALETTE,
+  MACHINE_UNCONFIGURED_LABEL_COLOR,
   PLUG_PRONG_LENGTH,
   STUB_RAIL_REACH,
   drawMachineGlyph,
@@ -58,8 +62,44 @@ describe('procedural shapes', () => {
 });
 
 describe('operator tile art', () => {
+  /** WCAG relative luminance, so the palette can be asserted against real contrast ratios. */
+  function relativeLuminance(color: number): number {
+    const channel = (shift: number) => {
+      const srgb = ((color >> shift) & 0xff) / 255;
+      return srgb <= 0.03928 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0);
+  }
+
+  function contrastRatio(a: number, b: number): number {
+    const [lighter, darker] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+    return (lighter + 0.05) / (darker + 0.05);
+  }
+
+  const LABEL_CONTRAST_MIN = 7;
+  /** A glyph is a big solid shape rather than text, so it stays legible well under the AA text bar. */
+  const TILE_CONTRAST_MIN = 2.5;
+
   it.each(TILE_MACHINE_KINDS)('keeps the %s glyph clear of the output notch', (kind) => {
     expect(drawMachineGlyph(kind).bounds.maxX).toBeLessThan(OUTPUT_NOTCH_START_X);
+  });
+
+  it.each(TILE_MACHINE_KINDS)('sinks the %s glyph far below the label sitting on it', (kind) => {
+    const { glyph } = MACHINE_TILE_PALETTE[kind];
+
+    for (const labelColor of [
+      MACHINE_LABEL_COLOR,
+      MACHINE_SUB_LABEL_COLOR,
+      MACHINE_UNCONFIGURED_LABEL_COLOR,
+    ]) {
+      expect(contrastRatio(glyph, labelColor)).toBeGreaterThanOrEqual(LABEL_CONTRAST_MIN);
+    }
+  });
+
+  it.each(TILE_MACHINE_KINDS)('still reads the %s glyph against its own tile', (kind) => {
+    const { glyph, fill } = MACHINE_TILE_PALETTE[kind];
+
+    expect(contrastRatio(glyph, fill)).toBeGreaterThanOrEqual(TILE_CONTRAST_MIN);
   });
 });
 
