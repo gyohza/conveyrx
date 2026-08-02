@@ -9,6 +9,7 @@ import { isGateSatisfied } from '@sim/core/gate-condition';
 import type { GridPos } from '@sim/core/types';
 import { BuildToolService } from '@app/core/services/build-tool.service';
 import type { ToolId } from '@app/core/services/build-tool.service';
+import { buildRequestFor, isCreationKind } from '@app/core/build-request';
 import { canEraseCell } from '@app/core/erase-policy';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { OnboardingService } from '@app/core/services/onboarding.service';
@@ -27,10 +28,6 @@ interface ToolButton {
   thumbnailKey?: ThumbnailKey;
   tooltip?: string;
   docsUrl?: string;
-}
-
-function isCreationKind(kind: CreationKind | MachineKind): kind is CreationKind {
-  return kind in CREATION_KINDS;
 }
 
 const SECTION_CLASSES =
@@ -174,10 +171,7 @@ export class ToolbarComponent {
     this.ui.toolbarDrag.set(null);
     const pos = this.viewport.cellAtClientPoint(event.clientX, event.clientY);
     if (!pos) return;
-    const request = isCreationKind(drag.kind)
-      ? ({ type: 'observable', kind: drag.kind } as const)
-      : ({ type: 'machine', kind: drag.kind } as const);
-    const result = this.engine.place(request, pos);
+    const result = this.engine.place(buildRequestFor(drag.kind), pos);
     if (result.ok && drag.kind !== 'from') this.tools.selectCell(pos);
   }
 
