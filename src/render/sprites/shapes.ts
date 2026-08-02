@@ -198,47 +198,74 @@ function drawBaseTile(g: Graphics, fill: number, edge: number): Graphics {
   return g;
 }
 
+export const OUTPUT_NOTCH_START_X = 16;
+
 function drawOutputNotch(g: Graphics, color: number): Graphics {
-  g.poly([16, -7, 25, 0, 16, 7]).fill({ color });
+  g.poly([OUTPUT_NOTCH_START_X, -7, 25, 0, OUTPUT_NOTCH_START_X, 7]).fill({ color });
   return g;
 }
 
-function drawFilterTile(): Graphics {
-  const g = new Graphics();
-  drawBaseTile(g, 0x0d9488, 0x115e59);
-  drawOutputNotch(g, 0x5eead4);
-  g.poly([-9, -8, 9, -8, 2, 3, 2, 9, -2, 9, -2, 3]).fill({ color: 0xccfbf1 });
-  return g;
+/**
+ * The four tones every operator tile is built from: its body, its border, the glyph drawn on it,
+ * and the notch marking its outlet. One record so a tile's art can never drift out of step with
+ * its own kind, and so the tones can be reasoned about together rather than hunted down per shape.
+ */
+export interface MachineTilePalette {
+  fill: number;
+  edge: number;
+  glyph: number;
+  notch: number;
 }
 
-function drawTakeTile(): Graphics {
-  const g = new Graphics();
-  drawBaseTile(g, 0xbe123c, 0x7f1d1d);
-  drawOutputNotch(g, 0xfda4af);
-  g.poly([-7, -8, 7, -8, 0, 0]).fill({ color: 0xfda4af });
-  g.poly([-7, 8, 7, 8, 0, 0]).fill({ color: 0xfda4af });
-  return g;
+export const MACHINE_TILE_PALETTE: Record<MachineKind, MachineTilePalette> = {
+  map: { fill: 0x4f46e5, edge: 0x3730a3, glyph: 0xa5b4fc, notch: 0xa5b4fc },
+  filter: { fill: 0x0d9488, edge: 0x115e59, glyph: 0xccfbf1, notch: 0x5eead4 },
+  take: { fill: 0xbe123c, edge: 0x7f1d1d, glyph: 0xfda4af, notch: 0xfda4af },
+  zip: { fill: 0xa16207, edge: 0x713f12, glyph: 0xfef3c7, notch: 0xfde68a },
+};
+
+/** A funnel: everything goes in at the top, only some of it comes out the spout. */
+function drawFilterGlyph(g: Graphics, color: number): void {
+  g.poly([-9, -8, 9, -8, 2, 3, 2, 9, -2, 9, -2, 3]).fill({ color });
 }
 
-/** Two strands running in and leaving as one — the only tile whose art has to read as a merge. */
-function drawZipTile(): Graphics {
-  const g = new Graphics();
-  drawBaseTile(g, 0xa16207, 0x713f12);
-  drawOutputNotch(g, 0xfde68a);
-  const stroke = { color: 0xfef3c7, width: 2.5 };
+/** Two chevrons pinched to a waist — an hourglass, for the operator that ends the stream once its count runs out. */
+function drawTakeGlyph(g: Graphics, color: number): void {
+  g.poly([-7, -8, 7, -8, 0, 0]).fill({ color });
+  g.poly([-7, 8, 7, 8, 0, 0]).fill({ color });
+}
+
+/** Two strands running in and leaving as one — the only glyph that has to read as a merge. */
+function drawZipGlyph(g: Graphics, color: number): void {
+  const stroke = { color, width: 2.5 };
   g.moveTo(-10, -8).lineTo(-1, -8).lineTo(5, 0).stroke(stroke);
   g.moveTo(-10, 8).lineTo(-1, 8).lineTo(5, 0).stroke(stroke);
   g.moveTo(5, 0).lineTo(11, 0).stroke(stroke);
+}
+
+function paintMachineGlyph(g: Graphics, kind: MachineKind): void {
+  const { glyph } = MACHINE_TILE_PALETTE[kind];
+  if (kind === 'filter') drawFilterGlyph(g, glyph);
+  else if (kind === 'take') drawTakeGlyph(g, glyph);
+  else if (kind === 'zip') drawZipGlyph(g, glyph);
+}
+
+/**
+ * Exported so a glyph can be measured on its own — through {@link drawMachineTile} the base tile's
+ * own bounds swallow it (see {@link curveRailPath}'s doc for the same pattern).
+ */
+export function drawMachineGlyph(kind: MachineKind): Graphics {
+  const g = new Graphics();
+  paintMachineGlyph(g, kind);
   return g;
 }
 
 export function drawMachineTile(kind: MachineKind): Graphics {
-  if (kind === 'filter') return drawFilterTile();
-  if (kind === 'take') return drawTakeTile();
-  if (kind === 'zip') return drawZipTile();
+  const { fill, edge, notch } = MACHINE_TILE_PALETTE[kind];
   const g = new Graphics();
-  drawBaseTile(g, 0x4f46e5, 0x3730a3);
-  drawOutputNotch(g, 0xa5b4fc);
+  drawBaseTile(g, fill, edge);
+  drawOutputNotch(g, notch);
+  paintMachineGlyph(g, kind);
   return g;
 }
 

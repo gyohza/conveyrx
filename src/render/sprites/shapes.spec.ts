@@ -1,8 +1,10 @@
 import { Graphics } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import {
+  OUTPUT_NOTCH_START_X,
   PLUG_PRONG_LENGTH,
   STUB_RAIL_REACH,
+  drawMachineGlyph,
   curveRailPath,
   drawCellHighlight,
   drawConveyorCurveGlow,
@@ -23,6 +25,7 @@ import {
   drawObservableTile,
   straightRailPath,
 } from './shapes';
+import { TILE_MACHINE_KINDS } from './tile-registry';
 
 describe('procedural shapes', () => {
   it.each([
@@ -51,6 +54,12 @@ describe('procedural shapes', () => {
     expect(g).toBeInstanceOf(Graphics);
     expect(g.width).toBeGreaterThan(0);
     expect(g.height).toBeGreaterThan(0);
+  });
+});
+
+describe('operator tile art', () => {
+  it.each(TILE_MACHINE_KINDS)('keeps the %s glyph clear of the output notch', (kind) => {
+    expect(drawMachineGlyph(kind).bounds.maxX).toBeLessThan(OUTPUT_NOTCH_START_X);
   });
 });
 
