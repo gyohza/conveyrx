@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import type { Subscription } from 'rxjs';
+import { buildRequestFor } from '@app/core/build-request';
 import { BuildToolService } from '@app/core/services/build-tool.service';
 import { canEraseCell } from '@app/core/erase-policy';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
@@ -16,14 +17,18 @@ import { PixiAppFactory } from '@app/core/services/pixi-app-factory.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { TileThumbnailService } from '@app/core/services/tile-thumbnail.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
+import type { ToolbarDrag } from '@app/core/services/ui-state.service';
 import type { PixiGameApp } from '@render/pixi-app';
 import { TILE_CREATION_KINDS, TILE_MACHINE_KINDS } from '@render/sprites/tile-registry';
 import type { Preview } from '@render/sync/world-renderer';
 import { findBaseEntryConveyor } from '@sim/core/base';
 import { findEntityAt } from '@sim/core/grid';
-import { feederDirection, inferConveyorDirection } from '@sim/core/routing';
+import { feederDirection, inferConveyorDirection, machinePorts } from '@sim/core/routing';
 import type { SubscriberColumn } from '@sim/core/subscriber';
 import type { Direction, GridPos } from '@sim/core/types';
+
+/** Matches how world-renderer.ts aims a tile with no resolved outlet of its own. */
+const DEFAULT_GHOST_DIRECTION: Direction = 'east';
 
 type SubscriberClickAction =
   { kind: 'place' } | { kind: 'toggle' } | { kind: 'pick'; column: SubscriberColumn; row?: number };
@@ -60,6 +65,7 @@ export class GameCanvasComponent {
     inject(DestroyRef).onDestroy(() => this.teardown());
     effect(() => {
       this.engine.state();
+      this.ui.toolbarDrag();
       this.refreshPreview();
     });
     // Read `selectedCell()` unconditionally before the `pixiApp?.` check: gating it behind the
@@ -239,7 +245,34 @@ export class GameCanvasComponent {
     this.pixiApp.setPreview(this.buildPreview());
   }
 
+  /**
+   * The ghost riding a toolbar drag, painted on the cell the drop would actually land on — disabled
+   * wherever that tool cannot go, so carrying an observable across the pipe stream shows a refusal
+   * before the drop rather than nothing at all.
+   */
+  private toolbarDragPreview(drag: ToolbarDrag): Preview | null {
+    const pos = this.viewport.cellAtClientPoint(drag.x, drag.y);
+    if (!pos) return null;
+    return {
+      kind: 'build',
+      pos,
+      tool: drag.kind,
+      direction: this.ghostDirection(pos),
+      valid: this.engine.canPlace(buildRequestFor(drag.kind), pos),
+    };
+  }
+
+  /** How the ghost is turned: an operator inherits the pipe it would slot onto, anything else faces the way its own tile would once placed. */
+  private ghostDirection(pos: GridPos): Direction {
+    const state = this.engine.state();
+    const occupant = findEntityAt(state, pos);
+    if (occupant?.kind === 'conveyor') return state.conveyors[occupant.id].direction;
+    return machinePorts(state, pos).outSide ?? DEFAULT_GHOST_DIRECTION;
+  }
+
   private buildPreview(): Preview | null {
+    const drag = this.ui.toolbarDrag();
+    if (drag) return this.toolbarDragPreview(drag);
     const pos = this.hoveredCell;
     if (!pos) return null;
     if (this.layingPipe) {

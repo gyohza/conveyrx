@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameCanvasComponent } from './game-canvas.component';
 import { BuildToolService } from '@app/core/services/build-tool.service';
+import type { ToolId } from '@app/core/services/build-tool.service';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { OnboardingService } from '@app/core/services/onboarding.service';
 import { PixiAppFactory } from '@app/core/services/pixi-app-factory.service';
@@ -11,6 +12,7 @@ import { UiStateService } from '@app/core/services/ui-state.service';
 import type { InteractionHandlers } from '@render/pixi-app';
 import { SETUP_HALLMARK_ID } from '@app/content/milestones';
 import { STAGE1_SOURCES } from '@sim/content/stage1-layout';
+import type { GridPos } from '@sim/core/types';
 
 /** Fast-forwards past the scripted onboarding arc, as if the player had already completed it. */
 function completeOnboardingSetup(): void {
@@ -44,6 +46,7 @@ function buildFakeApp() {
       }),
       setInteractionHandlers: vi.fn((h: InteractionHandlers) => (handlers.current = h)),
       gridCellRect: vi.fn().mockReturnValue(null),
+      cellAtClientPoint: vi.fn().mockReturnValue(null),
       destroy: vi.fn(),
     },
   };
@@ -669,6 +672,68 @@ describe('GameCanvasComponent', () => {
     expect(app.setPreview).toHaveBeenLastCalledWith(
       expect.objectContaining({ kind: 'erase', pos: { x: 4, y: 4 }, valid: true }),
     );
+  });
+
+  describe('a tool being dragged over the map from the toolbar', () => {
+    const PIPE_CELL = { x: 4, y: 4 };
+
+    async function dragOver(kind: ToolId, cell: GridPos | null) {
+      const mounted = await mount();
+      const engine = TestBed.inject(SimEngineService);
+      engine.state().economy.cash = 1000;
+      engine.place({ type: 'conveyor', direction: 'east' }, PIPE_CELL);
+      mounted.app.cellAtClientPoint.mockReturnValue(cell);
+
+      TestBed.inject(UiStateService).toolbarDrag.set({ kind, x: 120, y: 240 });
+      mounted.fixture.detectChanges();
+      return mounted;
+    }
+
+    it('ghosts the observable it would build on a free source', async () => {
+      const { app } = await dragOver('of', STAGE1_SOURCES[0].position);
+
+      expect(app.setPreview).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          kind: 'build',
+          tool: 'of',
+          pos: STAGE1_SOURCES[0].position,
+          valid: true,
+        }),
+      );
+    });
+
+    it('ghosts an observable carried over the pipe stream as disabled, since it cannot land there', async () => {
+      const { app } = await dragOver('of', PIPE_CELL);
+
+      expect(app.setPreview).toHaveBeenLastCalledWith(
+        expect.objectContaining({ kind: 'build', tool: 'of', pos: PIPE_CELL, valid: false }),
+      );
+    });
+
+    it('ghosts an operator over that same pipe cell as valid — it is the operator that belongs there', async () => {
+      const { app } = await dragOver('filter', PIPE_CELL);
+
+      expect(app.setPreview).toHaveBeenLastCalledWith(
+        expect.objectContaining({ kind: 'build', tool: 'filter', valid: true }),
+      );
+    });
+
+    it('shows no ghost at all once the drag leaves the map', async () => {
+      const { app } = await dragOver('of', null);
+
+      expect(app.setPreview).toHaveBeenLastCalledWith(null);
+    });
+
+    it('drops the ghost again as soon as the drag ends', async () => {
+      const { app, fixture } = await dragOver('of', PIPE_CELL);
+
+      TestBed.inject(UiStateService).toolbarDrag.set(null);
+      fixture.detectChanges();
+
+      expect(app.setPreview).not.toHaveBeenLastCalledWith(
+        expect.objectContaining({ kind: 'build' }),
+      );
+    });
   });
 
   it('does not erase conveyors that existed before the pipe-lay drag started', async () => {

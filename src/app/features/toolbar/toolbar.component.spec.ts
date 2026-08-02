@@ -347,6 +347,21 @@ describe('ToolbarComponent', () => {
       ).toBeNull();
     });
 
+    it('dropping onto the pipe stream builds nothing — an observable belongs on a source', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const pipeCell = { x: 4, y: 2 };
+      engine.place({ type: 'conveyor', direction: 'east' }, pipeCell);
+      registerViewport(pipeCell);
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      fixture.detectChanges();
+
+      startDrag(fixture, CREATION_KINDS.of.label);
+      document.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 200 }));
+
+      expect(Object.values(engine.state().observables)).toHaveLength(0);
+      expect(Object.values(engine.state().conveyors)).toHaveLength(1);
+    });
+
     it('dropping outside the canvas entirely builds nothing', () => {
       const engine = TestBed.inject(SimEngineService);
       const ui = TestBed.inject(UiStateService);
