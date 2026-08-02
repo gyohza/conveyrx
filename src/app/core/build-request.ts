@@ -1,11 +1,7 @@
-import { CREATION_KINDS } from '@sim/content/creation-kinds';
+import { isCreationKind } from '@sim/content/creation-kinds';
 import type { CreationKind } from '@sim/content/creation-kinds';
 import type { BuildRequest } from '@sim/core/editing';
 import type { MachineKind } from '@sim/core/entities';
-
-export function isCreationKind(kind: CreationKind | MachineKind): kind is CreationKind {
-  return kind in CREATION_KINDS;
-}
 
 /**
  * The single place a dragged tool becomes a build request, so the ghost a drag paints and the drop

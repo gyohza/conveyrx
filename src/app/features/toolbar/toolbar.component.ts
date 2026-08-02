@@ -1,6 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
-import { CREATION_KINDS } from '@sim/content/creation-kinds';
+import { CREATION_KINDS, isCreationKind } from '@sim/content/creation-kinds';
 import type { CreationKind } from '@sim/content/creation-kinds';
 import { unlockGateFor } from '@sim/content/unlock-gates';
 import { buildCost } from '@sim/core/editing';
@@ -9,7 +9,7 @@ import { isGateSatisfied } from '@sim/core/gate-condition';
 import type { GridPos } from '@sim/core/types';
 import { BuildToolService } from '@app/core/services/build-tool.service';
 import type { ToolId } from '@app/core/services/build-tool.service';
-import { buildRequestFor, isCreationKind } from '@app/core/build-request';
+import { buildRequestFor } from '@app/core/build-request';
 import { canEraseCell } from '@app/core/erase-policy';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { OnboardingService } from '@app/core/services/onboarding.service';

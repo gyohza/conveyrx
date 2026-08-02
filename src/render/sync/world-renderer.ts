@@ -43,7 +43,7 @@ import type {
 } from '@sim/core/subscriber';
 import { directionToRadians, oppositeDirection, translate } from '@sim/core/types';
 import type { Direction, EntityId, GridPos, GridRect, PacketId } from '@sim/core/types';
-import { CREATION_KINDS } from '@sim/content/creation-kinds';
+import { CREATION_KINDS, isCreationKind } from '@sim/content/creation-kinds';
 import { sellMethodTileLabel } from '@sim/content/market';
 import { createHash2 } from '../hash-utils';
 import { fitFontSize } from '../label-fit';
@@ -207,10 +207,6 @@ function remainingOf(state: SimState, observable: ObservableEntity): number {
   const source = findSource(state, observable.position);
   const inGround = source ? source.capacity - source.extracted : Infinity;
   return Math.max(0, Math.min(observableCap(observable) - observable.cursor, inGround));
-}
-
-function isCreationKind(kind: CreationKind | MachineKind): kind is CreationKind {
-  return kind in CREATION_KINDS;
 }
 
 function observableCounterText(state: SimState, observable: ObservableEntity): string {
