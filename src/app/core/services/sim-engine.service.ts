@@ -79,12 +79,20 @@ export class SimEngineService {
   readonly sandboxed = computed(() => this.sandboxFactory() !== null);
   private parked: { state: SimState; undoStack: SimState[]; redoStack: SimState[] } | null = null;
 
+  /**
+   * `take` and `takeUntil` both end the subscription from inside a handler, so a tick can flip
+   * `subscribed` with nothing else knowing. Announcing it here is what keeps the sub/unsub control
+   * honest — left unannounced it still reads "subscribed", and the next click on it silently
+   * re-subscribes instead of unsubscribing.
+   */
   tick(): void {
+    const wasSubscribed = this.stateSignal().subscribed;
     const { state, events } = tickSim(this.stateSignal());
     this.publish(state);
     if (events.length > 0) {
       this.events.next(events);
     }
+    this.notifySubscriptionChange(wasSubscribed, state);
   }
 
   place(request: BuildRequest, pos: GridPos): PlaceResult {

@@ -7,6 +7,7 @@ import { RECIPES } from '@sim/content/recipes';
 import {
   IRON_RIDGE_EXPANSION_ID,
   STAGE1_GRID,
+  STAGE1_SINK_POS,
   STAGE1_SOURCES,
   createStage1State,
 } from '@sim/content/stage1-layout';
@@ -219,6 +220,50 @@ describe('SimEngineService', () => {
       engine.subscriptionChanged.subscribe((change) => subscriptionChanges.push(change));
 
       engine.place(MAP, { x: 3, y: 1 });
+
+      expect(subscriptionChanges).toEqual([]);
+    });
+  });
+
+  describe('a subscription the sim tears down by itself', () => {
+    /**
+     * `take` and `takeUntil` both call `unsubscribeAll` from inside a handler, mid-tick. Without an
+     * announcement the sub/unsub control keeps reading "subscribed" while the sim has already
+     * stopped — and the next click on it silently *re*-subscribes instead of unsubscribing.
+     */
+    it('announces the change when an operator unsubscribes the stream during a tick', () => {
+      const engine = TestBed.inject(SimEngineService);
+      engine.state().economy.cash = 5000;
+      const sourcePos = STAGE1_SOURCES[0].position;
+      engine.place({ type: 'observable', kind: 'from' }, sourcePos);
+      const y = sourcePos.y;
+      for (let x = sourcePos.x + 1; x < STAGE1_SINK_POS.x; x++) {
+        engine.place(CONVEYOR_EAST, { x, y });
+      }
+      const takePos = { x: sourcePos.x + 2, y };
+      engine.place({ type: 'machine', kind: 'take' }, takePos);
+      engine.reconfigureMachine(takePos, { kind: 'take', count: 1 });
+      engine.place({ type: 'subscriber' }, { x: STAGE1_SINK_POS.x, y });
+      engine.addSubscriberFunction('next', 'sellSand');
+      const subscriptionChanges: unknown[] = [];
+      engine.subscriptionChanged.subscribe((change) => subscriptionChanges.push(change));
+      engine.toggleSubscribe();
+
+      for (let i = 0; i < 120; i++) engine.tick();
+
+      expect(engine.state().subscribed).toBe(false);
+      expect(subscriptionChanges).toEqual([{ subscribed: true }, { subscribed: false }]);
+    });
+
+    it('announces nothing on a tick that leaves the subscription alone', () => {
+      const engine = TestBed.inject(SimEngineService);
+      engine.state().economy.cash = 5000;
+      engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
+      engine.toggleSubscribe();
+      const subscriptionChanges: unknown[] = [];
+      engine.subscriptionChanged.subscribe((change) => subscriptionChanges.push(change));
+
+      for (let i = 0; i < 20; i++) engine.tick();
 
       expect(subscriptionChanges).toEqual([]);
     });
