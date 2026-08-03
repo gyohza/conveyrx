@@ -50,6 +50,16 @@ internal process notes, not feature planning — ideas move here once they're re
   go through `releaseMachinePackets` — a held packet is in flight, and nothing in flight survives a
   teardown. Its tile wraps the name across both rows with the argument inside the tail's parens
   (`debounce` / `Time(600)`), since `debounceTime()` will not fit one legible row.
+- **`throttleTime` — the other edge.** `debounceTime` inverted: the packet that opens the window is
+  the one that gets through, and everything behind it is dropped until the window closes. Together
+  they are the whole leading-vs-trailing lesson — a stream that never pauses starves a `debounce`
+  and still pays a `throttle` one packet per window, forever. Gated on `everPlacedDebounceTime` OR
+  its build cost, priced above `DEBOUNCE_TIME_COST` so the cash branch cannot open the contrast
+  before the thing it contrasts with. Its glyph is the debounce glyph mirrored: the surviving dot
+  leads, and the ticks it shuts out crowd in behind it. Both take their window off the shared
+  `isWindowedKind` predicate, derived from `availableTicks` the way `isJoinKind` is derived from
+  `inputs`, so the arg picker, the tile label and the codegen cannot drift apart about which kinds
+  take a span of ticks.
 - **Milestone-driven onboarding**: contextual coach-marks triggered by actual play progress, plus a
   Tutorials log of everything triggered so far.
 - **Subscriber base**: the sell block is a walled, player-resizable region (`src/sim/core/base.ts`)
@@ -353,11 +363,8 @@ at placement time, since incremental building has to stay possible. `hasUnwiredI
 the same stranded-tile warning an unconfigured machine gets; the `zip-placed` milestone anchors on
 it.
 
-**Tier 4 — time-windowed, still single-cell.** Unblocked by `interval`, which is what makes the
-tier compelling: the operator that waits for a pause, against the stream that never gives one.
-
-- **`throttleTime`** (still to build) — leading-edge pass-then-suppress, contrasting debounce's
-  trailing-edge collapse.
+**Tier 4 — time-windowed, still single-cell. Shipped in full**; see `debounceTime` and
+`throttleTime` above.
 
 The planned `arrivedTick` stamp on `MachineEntityBase.internal` turned out unnecessary: what a
 time-windowed operator needs is how long _it_ has been waiting, which is a counter on its own
