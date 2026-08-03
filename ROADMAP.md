@@ -40,6 +40,16 @@ internal process notes, not feature planning — ideas move here once they're re
   Copper Flats' steel ≥ 8 so the two reveals stagger: the contrast only reads once `zip` spending
   both halves has actually been felt. Priced at 8× `ZIP_COST`, because as a crafting machine it
   strictly beats the join it contrasts with, and the price is what stops it simply replacing it.
+- **`debounceTime` — the operator that waits for a pause.** Holds one packet plus a quiet-window
+  counter; every arrival replaces what it was holding and restarts the window, so only the last
+  packet of a burst gets out and a stream that never pauses emits nothing at all. That dead end is
+  the lesson, not a bug — its gate is `everPlacedInterval` OR its build cost, so the metronome it
+  cannot handle is already on the map when it arrives. Priced flat (`DEBOUNCE_TIME_COST`) rather
+  than per-tick like `take`: a longer window is not a stronger machine, it is a greedier one.
+  The first operator to park a packet outside its ports, which is why unsubscribing and erasing both
+  go through `releaseMachinePackets` — a held packet is in flight, and nothing in flight survives a
+  teardown. Its tile wraps the name across both rows with the argument inside the tail's parens
+  (`debounce` / `Time(600)`), since `debounceTime()` will not fit one legible row.
 - **Milestone-driven onboarding**: contextual coach-marks triggered by actual play progress, plus a
   Tutorials log of everything triggered so far.
 - **Subscriber base**: the sell block is a walled, player-resizable region (`src/sim/core/base.ts`)
@@ -343,15 +353,15 @@ at placement time, since incremental building has to stay possible. `hasUnwiredI
 the same stranded-tile warning an unconfigured machine gets; the `zip-placed` milestone anchors on
 it.
 
-**Tier 4 — time-windowed, still single-cell.** Unblocked now that `interval` has shipped — what
-makes this tier compelling. **Prerequisite**: `arrivedTick` convention on
-`MachineEntityBase.internal` (see BACKLOG.md) — `debounceTime`/`throttleTime` need a countdown
-measured from arrival at the machine, not packet birth.
+**Tier 4 — time-windowed, still single-cell.** Unblocked by `interval`, which is what makes the
+tier compelling: the operator that waits for a pause, against the stream that never gives one.
 
-- **`debounceTime`** — holds one pending packet plus a per-tick countdown that resets on every new
-  arrival; emits only after N ticks of silence.
-- **`throttleTime`** (likely companion) — leading-edge pass-then-suppress, contrasting debounce's
-  trailing-edge collapse. Add in the same tier once `debounceTime` ships.
+- **`throttleTime`** (still to build) — leading-edge pass-then-suppress, contrasting debounce's
+  trailing-edge collapse.
+
+The planned `arrivedTick` stamp on `MachineEntityBase.internal` turned out unnecessary: what a
+time-windowed operator needs is how long _it_ has been waiting, which is a counter on its own
+`internal` (`TakeInternal`'s precedent), not an arrival time carried on the packet.
 
 **Tier 5 — higher-order flattening** (deliberately not scoped here):
 
