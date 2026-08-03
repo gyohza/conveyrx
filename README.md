@@ -94,7 +94,7 @@ Six RxJS lessons are baked into the core loop:
 build time (Sand → Glass or Sand → Silicon). A first playthrough is normally: lay a plain conveyor from your
 Observable to the Subscriber and subscribe to get cash flowing, then place `map` once you can afford it to sell
 refined materials. `zip` works the same way — Iron + Carbon → Steel, both spent.
-Later stages introduce more operators (`scan`, `debounceTime`, `combineLatest`, `switchMap`, …), each
+Later stages introduce more operators (`scan`, `combineLatest`, `takeUntil`, `switchMap`, …), each
 mirroring the real operator's semantics — see [ROADMAP.md](./ROADMAP.md) for the full progression.
 
 ## Project structure (developer's perspective)

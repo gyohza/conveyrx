@@ -34,7 +34,7 @@ Used exactly as RxJS uses them.
 
 ### Things RxJS does _not_ have
 
-`interval`, `debounceTime`, and friends aside, RxJS has no notion of where a stream physically
+`interval`, `take`, and friends aside, RxJS has no notion of where a stream physically
 lives, what it costs, or what it is made of. Everything in the next table is ours.
 
 ---
