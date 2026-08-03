@@ -30,6 +30,16 @@ internal process notes, not feature planning — ideas move here once they're re
 - **Machines**: `map` (recipe-based transform), `filter` (material allow-list, drops non-matching
   packets), `take` (count-based, auto-unsubscribes the upstream Observable after N items, resets per
   fresh subscription).
+- **`combineLatest` — the join that spends nothing.** Same two capacity-1 ports as `zip` and the
+  opposite bookkeeping: every arrival replaces that input's remembered material and emits the whole
+  set, so one carbon pairs with every iron that follows it. One arrival, one emission, one input
+  served per step (round-robin, so a fast stream can't starve a slow one out of ever refreshing).
+  Silent until every input has delivered once, exactly like RxJS. `latest` is cleared on every fresh
+  subscription — a value surviving an unsubscribe would be one exploit past the lesson. Gated on
+  steel sold ≥ 16 (`COMBINE_LATEST_UNLOCK_STEEL_SALE_COUNT`) OR its build cost, landing clear of
+  Copper Flats' steel ≥ 8 so the two reveals stagger: the contrast only reads once `zip` spending
+  both halves has actually been felt. Priced at 8× `ZIP_COST`, because as a crafting machine it
+  strictly beats the join it contrasts with, and the price is what stops it simply replacing it.
 - **Milestone-driven onboarding**: contextual coach-marks triggered by actual play progress, plus a
   Tutorials log of everything triggered so far.
 - **Subscriber base**: the sell block is a walled, player-resizable region (`src/sim/core/base.ts`)
@@ -236,11 +246,12 @@ architecture changes needed):
   `RECIPES` pattern, like a streak counter upgrading every Nth match) — resolve in that stage's own
   plan-mode session.
 
-**Tier 3 — multi-input single-cell — `zip` shipped.** Pays off the dashed half of the dependency
-graph (Steel → Motor/Solar Panel → Rover) and is the only thing that makes a second and third source
-worth owning. `combineLatest` and `forkJoin` remain.
+**Tier 3 — multi-input single-cell — `zip` and `combineLatest` shipped.** Pays off the dashed half
+of the dependency graph (Steel → Motor/Solar Panel → Rover) and is the only thing that makes a
+second and third source worth owning. `forkJoin` remains.
 
-The joining operator is **`zip`**, not `combineLatest` and not `forkJoin`:
+The joining operator taught first is **`zip`**, with `combineLatest` behind it as the contrast, and
+`forkJoin` last:
 
 - **`zip` (shipped)** — pairs inputs 1:1 and _consumes one from each_: half a crafting machine —
   one Iron + one Carbon leave as one packet holding the pair, both spent, and a `map` behind it
@@ -248,12 +259,12 @@ The joining operator is **`zip`**, not `combineLatest` and not `forkJoin`:
   mechanic reads as obvious while the RxJS name does the teaching. Its real footgun — an unbounded
   internal buffer when one input outpaces the other — becomes literally visible as a backed-up belt,
   good company for the upkeep-drain lesson.
-- **`combineLatest` (later, as the contrast)** — emits on every arrival, reusing the _last_ value
+- **`combineLatest` (shipped, as the contrast)** — emits on every arrival, reusing the _last_ value
   from other inputs, so nothing is consumed. One carbon arrives once and every iron thereafter
   becomes steel from that same lump: matter from nothing, breaking the exact thing Iron + Carbon →
-  Steel teaches. Worth shipping _after_ `zip` precisely because it's the wrong crafting tool — the
-  contrast is the lesson. Multi-port routing makes it near-free now, differing from `zip` only in
-  the handler's internal state. Its honest use is an input that _shouldn't_ be consumed (a
+  Steel teaches. Shipped _after_ `zip` precisely because it's the wrong crafting tool — the
+  contrast is the lesson. Multi-port routing made it near-free, differing from `zip` only in the
+  handler's internal state. Its honest use is an input that _shouldn't_ be consumed (a
   control/recipe-selector stream), not an ingredient.
 - **`forkJoin` (last)** — waits for every input to complete, then emits one combined value and
   completes: one Steel per subscription, economically dead as a production machine. Also the most
