@@ -2,11 +2,11 @@ import type { SimState } from '@sim/core/state';
 
 export const SAVE_KEY = 'conveyrx.save.v1';
 /**
- * Bumped for `combineLatest`, the first machine kind to carry its own `internal` bookkeeping beyond
- * `take`'s: a version-13 save has no shape for it. Discarded rather than migrated, same precedent as
- * every prior bump.
+ * Bumped for `debounceTime`, which adds both a machine `internal` shape and the `everPlacedInterval`
+ * gate flag: a version-14 save has neither, and a missing flag would silently read as "never placed
+ * one". Discarded rather than migrated, same precedent as every prior bump.
  */
-const SAVE_VERSION = 14;
+const SAVE_VERSION = 15;
 
 interface SavePayload {
   version: number;

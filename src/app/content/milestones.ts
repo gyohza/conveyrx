@@ -13,6 +13,7 @@ import {
   IRON_RIDGE_EXPANSION_ID,
   STAGE1_SINK_POS,
 } from '@sim/content/stage1-layout';
+import { isJoinMachine } from '@sim/content/machine-defs';
 import { unlockGateFor } from '@sim/content/unlock-gates';
 
 export interface MilestoneContext {
@@ -95,6 +96,17 @@ function unconfiguredIntervalAnchor(): SingleMilestoneAnchor {
     pos: ({ state }) =>
       Object.values(state.observables).find(
         (observable) => observable.kind === 'interval' && observable.periodTicks === null,
+      )?.position ?? null,
+  };
+}
+
+/** The operator of this kind still waiting on an argument — the one a "pick a window" step is about. */
+function unconfiguredMachineAnchor(kind: MachineKind): SingleMilestoneAnchor {
+  return {
+    kind: 'grid',
+    pos: ({ state }) =>
+      Object.values(state.machines).find(
+        (machine) => machine.kind === kind && !isJoinMachine(machine) && machine.config === null,
       )?.position ?? null,
   };
 }
@@ -509,6 +521,29 @@ export const MILESTONES: readonly MilestoneDef[] = [
       ),
     intensity: 'notice',
   },
+  {
+    id: 'debounce-time-unlocked',
+    title: 'Waiting for a pause',
+    body: '`debounceTime()` holds each packet back and waits. Every new arrival replaces the one it was holding and restarts the wait, so only the last packet of a burst ever gets through.',
+    isTriggered: ({ state }) => isGateSatisfied(state, unlockGateFor('debounceTime')),
+    anchor: domAnchor('[data-coachmark="tool-debounceTime"]'),
+    autoCompleteWhen: ({ state }) =>
+      Object.values(state.machines).some((m) => m.kind === 'debounceTime'),
+    intensity: 'notice',
+  },
+  {
+    id: 'debounce-time-placed',
+    title: 'A stream that never pauses never emits',
+    body: 'Pick how much silence it waits for, then watch it on an `interval()`: the packets keep coming, the wait keeps restarting, and nothing ever comes out. It needs a gap — put it after something bursty, not after a metronome.',
+    isTriggered: ({ state }) =>
+      Object.values(state.machines).some((m) => m.kind === 'debounceTime'),
+    anchor: unconfiguredMachineAnchor('debounceTime'),
+    autoCompleteWhen: ({ state }) =>
+      Object.values(state.machines).some(
+        (machine) => machine.kind === 'debounceTime' && machine.config !== null,
+      ),
+    intensity: 'notice',
+  },
 ];
 
 /**
@@ -542,12 +577,18 @@ export const COMBINE_LATEST_INTRO_GROUP = [
   'combine-latest-placed',
 ] as const;
 
+export const DEBOUNCE_TIME_INTRO_GROUP = [
+  'debounce-time-unlocked',
+  'debounce-time-placed',
+] as const;
+
 export const MILESTONE_GROUPS: readonly (readonly string[])[] = [
   SETUP_GROUP,
   FILTER_INTRO_GROUP,
   INTERVAL_INTRO_GROUP,
   ZIP_INTRO_GROUP,
   COMBINE_LATEST_INTRO_GROUP,
+  DEBOUNCE_TIME_INTRO_GROUP,
 ];
 
 export function groupContaining(id: string): readonly string[] | null {

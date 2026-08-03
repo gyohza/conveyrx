@@ -16,6 +16,7 @@ import {
   emptyState,
 } from '@sim/testing/state-builder';
 import type { MaterialId } from '@sim/content/materials';
+import { ticksToMs } from '@sim/content/timing';
 
 function carbons(n: number): MaterialId[] {
   return Array.from({ length: n }, () => 'carbon');
@@ -286,6 +287,34 @@ describe('declareObservable', () => {
         .slice(1)
         .every((line) => line.length <= 60),
     ).toBe(true);
+  });
+});
+
+describe('debounceTime', () => {
+  function boardWithDebounce(ticks: number | null) {
+    const state = emptyState(8, 5);
+    const iron = addObservable(state, { x: 1, y: 2 }, { kind: 'from', sequence: ['iron'] });
+    addConveyor(state, { x: 2, y: 2 }, 'east');
+    addMachine(state, 'debounceTime', { x: 3, y: 2 }, ticks, 'east');
+    addConveyor(state, { x: 4, y: 2 }, 'east');
+    addSink(state, { x: 5, y: 2 });
+    return { state, iron };
+  }
+
+  it('spells its window in milliseconds, the unit its own RxJS argument takes', () => {
+    const { state, iron } = boardWithDebounce(4);
+
+    expect(declareObservable(state, iron, observableVarName(state, iron))).toContain(
+      `debounceTime(${ticksToMs(4)})`,
+    );
+  });
+
+  it('says what is missing while no window has been picked', () => {
+    const { state, iron } = boardWithDebounce(null);
+
+    expect(declareObservable(state, iron, observableVarName(state, iron))).toContain(
+      'debounceTime(/* choose a quiet window */)',
+    );
   });
 });
 

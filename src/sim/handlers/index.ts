@@ -1,4 +1,5 @@
 import { combineLatestHandler } from './combine-latest';
+import { debounceTimeHandler } from './debounce-time';
 import { filterHandler } from './filter';
 import { mapHandler } from './map';
 import { registerHandlers } from './registry';
@@ -11,6 +12,7 @@ registerHandlers({
   take: takeHandler,
   zip: zipHandler,
   combineLatest: combineLatestHandler,
+  debounceTime: debounceTimeHandler,
 });
 
 export { getHandler } from './registry';

@@ -53,6 +53,17 @@ export function unlockGateFor(toolKind: UnlockableToolKind): GateCondition {
           { kind: 'cash', threshold: buildCost({ type: 'machine', kind: 'zip' }) },
         ],
       };
+    // The lesson only lands against a stream that never pauses, so it waits on `interval` being
+    // placed rather than on anything sold: without one, "it emits nothing at all" is just a
+    // broken-looking tile.
+    case 'debounceTime':
+      return {
+        kind: 'any',
+        conditions: [
+          { kind: 'flag', flag: 'everPlacedInterval' },
+          { kind: 'cash', threshold: buildCost({ type: 'machine', kind: 'debounceTime' }) },
+        ],
+      };
     case 'combineLatest':
       return {
         kind: 'any',

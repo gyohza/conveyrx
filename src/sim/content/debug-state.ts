@@ -26,7 +26,12 @@ export function createDebugState(): SimState {
       Object.keys(MATERIALS).map((material) => [material, DEBUG_SALE_COUNT]),
     ) as Record<MaterialId, number>,
   };
-  state.flags = { everPlacedFilter: true, everPlacedTake: true, everPlacedFrom: true };
+  state.flags = {
+    everPlacedFilter: true,
+    everPlacedTake: true,
+    everPlacedFrom: true,
+    everPlacedInterval: true,
+  };
   applyExpansions(state, STAGE1_EXPANSIONS);
   return state;
 }

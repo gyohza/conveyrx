@@ -29,6 +29,7 @@ export interface GateFlags {
   everPlacedFilter: boolean;
   everPlacedTake: boolean;
   everPlacedFrom: boolean;
+  everPlacedInterval: boolean;
 }
 
 export interface GridSize {

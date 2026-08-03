@@ -10,6 +10,7 @@ import {
 } from './unlock-gates';
 import { COPPER_FLATS_STEEL_COUNT } from './stage1-layout';
 import { CREATION_KINDS } from './creation-kinds';
+import { INTERVAL_COST } from './economy';
 
 describe('unlockGateFor', () => {
   it("of is gated on its own (zero) placement cost, so it's unlocked from the start", () => {
@@ -75,6 +76,30 @@ describe('zip unlock', () => {
     state.economy.peakCash = buildCost({ type: 'machine', kind: 'zip' });
 
     expect(isGateSatisfied(state, unlockGateFor('zip'))).toBe(true);
+  });
+});
+
+describe('debounceTime unlock', () => {
+  it('waits on an interval being placed, since the lesson needs a stream that never pauses', () => {
+    const state = emptyState();
+    state.economy.peakCash = 0;
+    const gate = unlockGateFor('debounceTime');
+
+    expect(isGateSatisfied(state, gate)).toBe(false);
+
+    state.flags.everPlacedInterval = true;
+    expect(isGateSatisfied(state, gate)).toBe(true);
+  });
+
+  it('also opens on cash alone, so never placing an interval only delays the reveal', () => {
+    const state = emptyState();
+    state.economy.peakCash = buildCost({ type: 'machine', kind: 'debounceTime' });
+
+    expect(isGateSatisfied(state, unlockGateFor('debounceTime'))).toBe(true);
+  });
+
+  it('prices that escape hatch above an interval, so it cannot outrun the stream it fails against', () => {
+    expect(buildCost({ type: 'machine', kind: 'debounceTime' })).toBeGreaterThan(INTERVAL_COST);
   });
 });
 

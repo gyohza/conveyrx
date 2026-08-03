@@ -4,7 +4,7 @@ import { MATERIALS } from '@sim/content/materials';
 import { RECIPES } from '@sim/content/recipes';
 import { isTuple } from '@sim/core/packet';
 import type { PacketMaterial } from '@sim/core/packet';
-import { TICK_MS } from '@sim/content/timing';
+import { TICK_MS, ticksToMs } from '@sim/content/timing';
 import { SUBSCRIBER_COST } from '@sim/content/economy';
 import type { CreationKind } from '@sim/content/creation-kinds';
 import { findBaseEntryConveyor } from '@sim/core/base';
@@ -192,14 +192,27 @@ function machineSubLabel(machine: MachineEntity): string {
   if (machine.kind === 'filter') {
     return `pass ${machine.config.allow.map((m) => MATERIALS[m].shortLabel).join('')}`;
   }
+  if (machine.kind === 'debounceTime') return `${ticksToMs(machine.config.ticks)}`;
   return `n = ${machine.config.count}`;
 }
 
-/** The two rows of text a machine tile carries: its name, and its arguments underneath — unless the
- * kind spells both rows out itself, which only a join, having no arguments to show, ever does. */
+/** What goes inside the parens of a wrapped name — a join has nothing to pick, so its parens stay
+ * empty, and an operator still waiting on its arg picker shows the same `?` the picker itself does. */
+function tileArgText(machine: MachineEntity): string {
+  if (isJoinMachine(machine)) return '';
+  return machine.config ? machineSubLabel(machine) : '?';
+}
+
+/**
+ * The two rows of text a machine tile carries: its name, and its arguments underneath. A name too
+ * long for one legible row wraps instead, and the argument rides in the parens of the tail — see
+ * {@link MachineDef.nameSplit}.
+ */
 export function machineTileRows(machine: MachineEntity): [name: string, sub: string] {
-  const { tileRows, label } = MACHINE_DEFS[machine.kind];
-  return tileRows ? [...tileRows] : [label, machineSubLabel(machine)];
+  const { tileRows, nameSplit, label } = MACHINE_DEFS[machine.kind];
+  if (tileRows) return [...tileRows];
+  if (nameSplit) return [nameSplit[0], `${nameSplit[1]}(${tileArgText(machine)})`];
+  return [label, machineSubLabel(machine)];
 }
 
 /**

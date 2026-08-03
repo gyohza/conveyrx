@@ -34,7 +34,12 @@ export function emptyState(width = 8, height = 4, cash = 100): SimState {
     packets: {},
     sources: [],
     economy: { cash, research: 0, peakCash: cash, saleCount: 0, materialSaleCounts: {} },
-    flags: { everPlacedFilter: false, everPlacedTake: false, everPlacedFrom: false },
+    flags: {
+      everPlacedFilter: false,
+      everPlacedTake: false,
+      everPlacedFrom: false,
+      everPlacedInterval: false,
+    },
     appliedExpansions: [],
     evalOrder: [],
     base: { min: { x: 0, y: 0 }, max: { x: 0, y: 0 } },
@@ -142,6 +147,13 @@ export function addMachine(
         nextPort: 0,
         wasSubscribed: false,
       },
+    };
+  } else if (kind === 'debounceTime') {
+    machine = {
+      ...base,
+      kind,
+      config: config === null ? null : { ticks: (config as number) ?? 2 },
+      internal: { pending: null, quietTicks: 0 },
     };
   } else if (kind === 'map') {
     machine = {

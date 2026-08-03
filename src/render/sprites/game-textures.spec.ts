@@ -24,11 +24,12 @@ describe('warmGameTextures', () => {
       'take',
       'zip',
       'combineLatest',
+      'debounceTime',
     ]);
     expect(Object.keys(textures.observable)).toEqual(['of', 'from', 'interval']);
-    // 1 packet + 5 machines + conveyor + curve + glow + curve glow + stub + curve stub + plug
+    // 1 packet + 6 machines + conveyor + curve + glow + curve glow + stub + curve stub + plug
     // + plugged plug + 3 observable kinds + source + source byproduct + highlight + omni ghost
-    expect(bakeCount()).toBe(21);
+    expect(bakeCount()).toBe(22);
     expect(textures.packet).toBeDefined();
   });
 

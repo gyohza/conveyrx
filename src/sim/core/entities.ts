@@ -5,7 +5,7 @@ import type { Direction, EntityId, GridPos, PacketId } from './types';
 import type { PacketMaterial } from './packet';
 import type { Port } from './port';
 
-export type MachineKind = 'map' | 'filter' | 'take' | 'zip' | 'combineLatest';
+export type MachineKind = 'map' | 'filter' | 'take' | 'zip' | 'combineLatest' | 'debounceTime';
 
 export interface SourceYield {
   material: MaterialId;
@@ -51,6 +51,21 @@ export interface CombineLatestInternal {
   latest: (PacketMaterial | null)[];
   nextPort: number;
   wasSubscribed: boolean;
+}
+
+export interface DebounceTimeConfig {
+  /** Ticks of silence required before the held packet is released. */
+  ticks: number;
+}
+
+/**
+ * The packet being held back, and how long the stream has been quiet since it landed. Counted per
+ * machine rather than stamped on the packet: the window starts when the packet reaches this tile,
+ * so a long belt upstream must not eat into it.
+ */
+export interface DebounceTimeInternal {
+  pending: PacketId | null;
+  quietTicks: number;
 }
 
 interface MachineEntityBase {
@@ -107,8 +122,23 @@ export interface CombineLatestMachineEntity extends Omit<MachineEntityBase, 'int
 
 export type JoinMachineEntity = ZipMachineEntity | CombineLatestMachineEntity;
 
+/**
+ * The one operator that parks a packet outside its ports, which is why erasing the tile and tearing
+ * the subscription down both have to go through {@link releaseMachinePackets} rather than sweeping
+ * ports alone.
+ */
+export interface DebounceTimeMachineEntity extends Omit<MachineEntityBase, 'internal'> {
+  kind: 'debounceTime';
+  config: DebounceTimeConfig | null;
+  internal: DebounceTimeInternal;
+}
+
 export type MachineEntity =
-  MapMachineEntity | FilterMachineEntity | TakeMachineEntity | JoinMachineEntity;
+  | MapMachineEntity
+  | FilterMachineEntity
+  | TakeMachineEntity
+  | JoinMachineEntity
+  | DebounceTimeMachineEntity;
 
 /**
  * No `direction` field: like machines, an observable's output side is derived from adjacent conveyor

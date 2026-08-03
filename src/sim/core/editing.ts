@@ -17,6 +17,7 @@ import type { MachineEntity, MachineKind, ObservableEntity } from './entities';
 import { computeEvalOrder } from './eval-order';
 import type { SimEvent } from './events';
 import { findEntityAt, findSource, inBounds } from './grid';
+import { releaseMachinePackets } from './machine-packets';
 import { createPort } from './port';
 import { feederDirection, machinePorts, poweredConveyors } from './routing';
 import type { SimState } from './state';
@@ -53,7 +54,8 @@ export type PlaceResult =
 export type ConfigUpdate =
   | { kind: 'map'; recipeId: RecipeId }
   | { kind: 'filter'; allow: MaterialId[] }
-  | { kind: 'take'; count: number };
+  | { kind: 'take'; count: number }
+  | { kind: 'debounceTime'; ticks: number };
 
 export type ReconfigureResult =
   | { ok: true; costDelta: number }
@@ -82,7 +84,8 @@ type MachineCostInput =
   | { kind: 'filter' }
   | { kind: 'take'; count: number }
   | { kind: 'zip' }
-  | { kind: 'combineLatest' };
+  | { kind: 'combineLatest' }
+  | { kind: 'debounceTime' };
 
 /** Single source of truth for pricing a machine kind — by its default config, a placed entity's own
  * config, or a pending {@link ConfigUpdate} — since all three only ever vary in `kind`/`recipeId`/`count`. */
@@ -142,6 +145,7 @@ export function reconfigureMachine(
 
   if (update.kind === 'map') machine.config = { recipeId: update.recipeId };
   else if (update.kind === 'filter') machine.config = { allow: update.allow };
+  else if (update.kind === 'debounceTime') machine.config = { ticks: update.ticks };
   else machine.config = { count: update.count };
 
   state.economy.cash -= costDelta;
@@ -315,6 +319,9 @@ function createMachineEntity(
       },
     };
   }
+  if (kind === 'debounceTime') {
+    return { ...base, kind, config: null, internal: { pending: null, quietTicks: 0 } };
+  }
   if (kind === 'map' || kind === 'filter' || kind === 'zip') {
     return { ...base, internal: undefined, kind, config: null };
   }
@@ -362,6 +369,7 @@ export function place(state: SimState, request: BuildRequest, pos: GridPos): Pla
       output: createPort(1),
     };
     if (request.kind === 'from') state.flags.everPlacedFrom = true;
+    if (request.kind === 'interval') state.flags.everPlacedInterval = true;
   } else if (request.type === 'subscriber') {
     state.sinks[id] = { id, position: pos, sinkType: 'cash', input: createPort(4) };
     state.base = { min: { ...pos }, max: { ...pos } };
@@ -437,7 +445,7 @@ function deleteEntity(state: SimState, pos: GridPos): EraseResult {
     refund = observableCost(observable);
   } else {
     const machine = state.machines[target.id];
-    [...machine.inputs, ...machine.outputs].forEach((port) => port.queue.forEach(despawn));
+    releaseMachinePackets(machine).forEach(despawn);
     delete state.machines[target.id];
     refund = machineCost(machine);
     if (machine.pipeDirection) {

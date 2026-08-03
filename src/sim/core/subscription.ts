@@ -1,5 +1,6 @@
 import type { MaterialId } from '../content/materials';
 import type { SimEvent } from './events';
+import { releaseMachinePackets } from './machine-packets';
 import type { SimState } from './state';
 import type { PacketId } from './types';
 
@@ -32,9 +33,7 @@ function discardAllPackets(state: SimState): SimEvent[] {
     observable.output.queue.splice(0).forEach(despawn),
   );
   Object.values(state.machines).forEach((machine) =>
-    [...machine.inputs, ...machine.outputs].forEach((port) =>
-      port.queue.splice(0).forEach(despawn),
-    ),
+    releaseMachinePackets(machine).forEach(despawn),
   );
   Object.values(state.sinks).forEach((sink) => sink.input.queue.splice(0).forEach(despawn));
   return events;

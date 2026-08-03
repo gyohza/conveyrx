@@ -1,5 +1,5 @@
 import type { MachineEntity, MachineKind, JoinMachineEntity } from '../core/entities';
-import { COMBINE_LATEST_COST, FILTER_COST, ZIP_COST } from './economy';
+import { COMBINE_LATEST_COST, DEBOUNCE_TIME_COST, FILTER_COST, ZIP_COST } from './economy';
 import { MATERIALS } from './materials';
 import type { MaterialId } from './materials';
 import type { RecipeId } from './recipes';
@@ -15,15 +15,22 @@ export interface MachineDef {
   availableRecipes?: RecipeId[];
   filterableMaterials?: MaterialId[];
   availableCounts?: number[];
+  /** Quiet-window lengths, in ticks, a time-windowed operator can be configured with. */
+  availableTicks?: number[];
   /** Defaults to 1 — see {@link machineInputCount}. */
   inputs?: number;
   /**
-   * The tile's two rows of text, spelled out rather than derived. Only a join sets this: with no
-   * arguments to put on the second row it spends that row either on a hint, or — where the name is
-   * too long to stay legible on one row of a 48px tile — on the rest of its own name. Abbreviating
-   * is not an option: an RxJS name is borrowed and has to be spelled exactly.
+   * Both rows of tile text, spelled out rather than derived — for an operator with no arguments to
+   * put on the second row, which spends it on a hint instead. Only `zip` needs this.
    */
   tileRows?: readonly [string, string];
+  /**
+   * Where the name breaks when it is too long for one legible row of a 48px tile. The tail keeps the
+   * parens, so the argument rides inside them and the two rows still read as one exact call —
+   * `debounce` / `Time(600)`. Abbreviating is not an option: an RxJS name is borrowed, not coined,
+   * and has to be spelled the way RxJS spells it.
+   */
+  nameSplit?: readonly [head: string, tail: string];
 }
 
 export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
@@ -75,7 +82,18 @@ export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
       'Emits every time either input delivers a packet, pairing it with whatever the other input delivered last — and consuming nothing, so the same remembered packet pairs again and again. That makes it the wrong tool for a recipe: one carbon arriving once turns every iron after it into steel, out of nothing. Its honest use is an input that should not be spent.',
     docsUrl: 'https://rxjs.dev/api/index/function/combineLatest',
     inputs: 2,
-    tileRows: ['combine', 'Latest()'],
+    nameSplit: ['combine', 'Latest'],
+  },
+  debounceTime: {
+    kind: 'debounceTime',
+    label: 'debounceTime()',
+    cost: DEBOUNCE_TIME_COST,
+    description: 'emits only after the stream goes quiet',
+    expandedDescription:
+      'Holds each packet back and waits. Every new arrival replaces the one it was holding and restarts the wait, so only the last packet of a burst ever gets out — everything before it is dropped. A stream that never pauses never gives it the silence it is waiting for, and nothing comes out at all.',
+    docsUrl: 'https://rxjs.dev/api/index/function/debounceTime',
+    availableTicks: [2, 4, 6, 8, 12],
+    nameSplit: ['debounce', 'Time'],
   },
 };
 

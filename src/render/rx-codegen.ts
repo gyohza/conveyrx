@@ -60,6 +60,10 @@ function operatorFor(machine: Exclude<MachineEntity, JoinMachineEntity>): string
     if (allowLabels.length === 1) return `filter(value => value instanceof ${allowLabels[0]})`;
     return `filter(value => [${allowLabels.join(', ')}].some(T => value instanceof T))`;
   }
+  if (machine.kind === 'debounceTime') {
+    if (!machine.config) return 'debounceTime(/* choose a quiet window */)';
+    return `debounceTime(${ticksToMs(machine.config.ticks)})`;
+  }
   if (!machine.config) return 'take(/* choose a count */)';
   return `take(${machine.config.count})`;
 }

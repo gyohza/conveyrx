@@ -4,6 +4,7 @@ import { MACHINE_DEFS, isJoinMachine } from '@sim/content/machine-defs';
 import { MATERIALS } from '@sim/content/materials';
 import type { MaterialId } from '@sim/content/materials';
 import { RECIPES } from '@sim/content/recipes';
+import { ticksToMs } from '@sim/content/timing';
 import type { RecipeId } from '@sim/content/recipes';
 import { machineCost } from '@sim/core/editing';
 import type { MachineEntity } from '@sim/core/entities';
@@ -86,6 +87,23 @@ interface PickerTarget {
             </button>
           }
         }
+        @if (t.machine.kind === 'debounceTime') {
+          @for (ticks of MACHINE_DEFS.debounceTime.availableTicks; track ticks) {
+            <button
+              type="button"
+              [class]="CHIP_BASE"
+              [class.border-emerald-500]="isSelectedWindow(t.machine, ticks)"
+              [class.bg-emerald-950]="isSelectedWindow(t.machine, ticks)"
+              [class.text-emerald-300]="isSelectedWindow(t.machine, ticks)"
+              [class.border-slate-700]="!isSelectedWindow(t.machine, ticks)"
+              [class.text-slate-300]="!isSelectedWindow(t.machine, ticks)"
+              [attr.aria-pressed]="isSelectedWindow(t.machine, ticks)"
+              (click)="pickWindow(t.pos, ticks)"
+            >
+              {{ ticksToMs(ticks) }}ms quiet
+            </button>
+          }
+        }
         @if (t.machine.kind === 'take') {
           @for (n of MACHINE_DEFS.take.availableCounts; track n) {
             <button
@@ -120,6 +138,7 @@ export class MachineArgPickerComponent {
   protected readonly MATERIALS = MATERIALS;
   protected readonly RECIPES = RECIPES;
   protected readonly takeCost = takeCost;
+  protected readonly ticksToMs = ticksToMs;
   protected readonly CHIP_BASE = CHIP_BASE;
 
   /**
@@ -156,6 +175,10 @@ export class MachineArgPickerComponent {
     return machine.kind === 'take' && machine.config?.count === count;
   }
 
+  protected isSelectedWindow(machine: MachineEntity, ticks: number): boolean {
+    return machine.kind === 'debounceTime' && machine.config?.ticks === ticks;
+  }
+
   protected recipeCostDelta(machine: MachineEntity, id: RecipeId): number {
     return RECIPES[id].cost - machineCost(machine);
   }
@@ -183,6 +206,10 @@ export class MachineArgPickerComponent {
 
   protected pickCount(pos: GridPos, count: number): void {
     this.engine.reconfigureMachine(pos, { kind: 'take', count });
+  }
+
+  protected pickWindow(pos: GridPos, ticks: number): void {
+    this.engine.reconfigureMachine(pos, { kind: 'debounceTime', ticks });
   }
 
   protected close(): void {
