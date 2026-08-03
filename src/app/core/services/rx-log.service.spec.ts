@@ -80,6 +80,7 @@ describe('RxLogService', () => {
       periodTicks: null,
       cursor: 0,
       ticksSinceLastSpawn: 0,
+      completed: false,
       output: createPort(1),
     };
 

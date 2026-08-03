@@ -2,12 +2,12 @@ import type { SimState } from '@sim/core/state';
 
 export const SAVE_KEY = 'conveyrx.save.v1';
 /**
- * Bumped for the removal of `debounceTime`/`throttleTime`: a version-16 save can hold tiles of a
- * `MachineKind` that no longer exists and an `everPlacedDebounceTime` flag nothing reads, and a
- * machine with no registered handler would sit on the belt blocking it forever. Discarded rather
- * than migrated, same precedent as every prior bump.
+ * Bumped for `ObservableEntity.completed`: a version-17 save restores it as `undefined`, which is
+ * falsy, so an already-finished stream would announce its completion a second time on load — and
+ * once completion drives a signal, that is a spurious teardown. Discarded rather than migrated,
+ * same precedent as every prior bump.
  */
-const SAVE_VERSION = 17;
+const SAVE_VERSION = 18;
 
 interface SavePayload {
   version: number;

@@ -3,6 +3,7 @@ import { observableCap, observableRateTicks, stepObservable } from './observable
 import { findSource } from './grid';
 import { toggleSubscribe } from './subscription';
 import type { ObservableEntity } from './entities';
+import type { SimEvent } from './events';
 import type { SimState } from './state';
 import { addConveyor, addObservable, emptyState } from '../testing/state-builder';
 import { CREATION_KINDS } from '../content/creation-kinds';
@@ -346,6 +347,96 @@ describe('source ceiling', () => {
     runTicks(state, observable, 10 * 12);
 
     expect(findSource(state, { x: 0, y: 0 })!.extracted).toBe(0);
+  });
+});
+
+describe('completion', () => {
+  function runTicks(state: SimState, observable: ObservableEntity, ticks: number): SimEvent[] {
+    const events: SimEvent[] = [];
+    for (let i = 0; i < ticks; i++) events.push(...stepObservable(state, observable));
+    return events;
+  }
+
+  it('announces completion exactly once when a from has emitted its whole sequence', () => {
+    const state = emptyState(20, 4, 1000);
+    const observable = addObservable(
+      state,
+      { x: 0, y: 0 },
+      { outputCapacity: CREATION_KINDS.from.sequenceLength },
+    );
+
+    const events = runTicks(
+      state,
+      observable,
+      CREATION_KINDS.from.rateTicks! * (CREATION_KINDS.from.sequenceLength! + 5),
+    );
+
+    expect(events.filter((e) => e.type === 'observableCompleted')).toEqual([
+      { type: 'observableCompleted', observableId: observable.id },
+    ]);
+    expect(observable.completed).toBe(true);
+  });
+
+  it('announces completion when the source runs dry, even for an endless interval', () => {
+    const state = emptyState(20, 4, 1000);
+    const observable = addObservable(
+      state,
+      { x: 0, y: 0 },
+      { kind: 'interval', periodTicks: 10, outputCapacity: 20 },
+    );
+    findSource(state, { x: 0, y: 0 })!.capacity = 2;
+
+    const events = runTicks(state, observable, 10 * 6);
+
+    expect(events.filter((e) => e.type === 'observableCompleted')).toHaveLength(1);
+  });
+
+  it('never completes an interval whose source still has ground to give', () => {
+    const state = emptyState(20, 4, 1000);
+    const observable = addObservable(
+      state,
+      { x: 0, y: 0 },
+      { kind: 'interval', periodTicks: 10, outputCapacity: 50 },
+    );
+
+    const events = runTicks(state, observable, 10 * 12);
+
+    expect(events.filter((e) => e.type === 'observableCompleted')).toEqual([]);
+    expect(observable.completed).toBe(false);
+  });
+
+  it('completes an of with no slots bought on its first subscribed tick, like of() with no args', () => {
+    const state = emptyState();
+    const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', slots: 0 });
+
+    const events = runTicks(state, observable, 1);
+
+    expect(events).toEqual([{ type: 'observableCompleted', observableId: observable.id }]);
+  });
+
+  it('never completes while unsubscribed, however long it sits there', () => {
+    const state = emptyState();
+    state.subscribed = false;
+    const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', slots: 0 });
+
+    const events = runTicks(state, observable, 50);
+
+    expect(events).toEqual([]);
+    expect(observable.completed).toBe(false);
+  });
+
+  it('clears completion on resubscribe, so the stream can announce it again', () => {
+    const state = emptyState();
+    const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', slots: 0 });
+    runTicks(state, observable, 1);
+
+    toggleSubscribe(state); // unsubscribe
+    expect(observable.completed).toBe(false);
+
+    toggleSubscribe(state); // and back on
+    const events = runTicks(state, observable, 1);
+
+    expect(events).toEqual([{ type: 'observableCompleted', observableId: observable.id }]);
   });
 });
 

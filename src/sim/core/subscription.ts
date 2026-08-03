@@ -10,10 +10,12 @@ export function resetSequence(observable: {
   cursor: number;
   ticksSinceLastSpawn: number;
   sequence: MaterialId[];
+  completed: boolean;
 }): void {
   observable.cursor = 0;
   observable.ticksSinceLastSpawn = 0;
   observable.sequence.length = 0;
+  observable.completed = false;
 }
 
 /** Unsubscribing tears down the whole pipeline — nothing already in flight gets to finish its trip. */

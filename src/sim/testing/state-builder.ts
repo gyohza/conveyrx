@@ -86,6 +86,7 @@ export function addObservable(
     periodTicks: opts?.periodTicks ?? null,
     cursor: 0,
     ticksSinceLastSpawn: 0,
+    completed: false,
     output: createPort(opts?.outputCapacity ?? 1),
   };
   state.observables[observable.id] = observable;

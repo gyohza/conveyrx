@@ -13,4 +13,5 @@ export type SimEvent =
   | { type: 'packetDespawned'; packetId: PacketId }
   | { type: 'packetSold'; packetId: PacketId; material: PacketMaterial }
   | { type: 'subscriptionErrored'; packetId: PacketId; material: PacketMaterial; message: string }
-  | { type: 'observableUnsubscribed'; observableId: EntityId; packetId: PacketId };
+  | { type: 'observableUnsubscribed'; observableId: EntityId; packetId: PacketId }
+  | { type: 'observableCompleted'; observableId: EntityId };

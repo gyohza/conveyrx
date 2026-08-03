@@ -132,6 +132,11 @@ export interface ObservableEntity {
   periodTicks: number | null;
   cursor: number;
   ticksSinceLastSpawn: number;
+  /**
+   * Latched once the stream has nothing left to emit this subscription — its cap is spent or its
+   * source is mined out. Cleared on resubscribe, because a cold Observable runs again from scratch.
+   */
+  completed: boolean;
   output: Port;
 }
 

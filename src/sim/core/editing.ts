@@ -360,6 +360,7 @@ export function place(state: SimState, request: BuildRequest, pos: GridPos): Pla
       periodTicks: null,
       cursor: 0,
       ticksSinceLastSpawn: 0,
+      completed: false,
       output: createPort(1),
     };
     if (request.kind === 'from') state.flags.everPlacedFrom = true;
