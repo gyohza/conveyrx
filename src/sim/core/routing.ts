@@ -1,10 +1,18 @@
 import { isJoinMachine } from '../content/machine-defs';
 import type { MaterialId } from '../content/materials';
-import { RECIPES, isTupleRecipe } from '../content/recipes';
+import { RECIPES, recipeAccepts } from '../content/recipes';
 import { findBaseEntryConveyor } from './base';
 import { findEntityAt } from './grid';
 import type { EntityRef } from './grid';
-import type { ConveyorEntity, MachineEntity, SinkEntity, ObservableEntity } from './entities';
+import type {
+  ConveyorEntity,
+  JoinMachineEntity,
+  MachineEntity,
+  SinkEntity,
+  ObservableEntity,
+} from './entities';
+import { isTuple } from './packet';
+import type { MaterialTuple, PacketMaterial } from './packet';
 import type { Port } from './port';
 import type { SimState } from './state';
 import { DIRECTIONS, samePos, translate } from './types';
@@ -368,7 +376,7 @@ export function observableAtInput(
   const neighbor = findEntityAt(state, neighborPos);
   if (!neighbor) return undefined;
   if (neighbor.kind === 'observable') return state.observables[neighbor.id];
-  return findUpstreamPath(state, neighborPos, new Set())?.observable;
+  return findUpstreamObservable(state, neighborPos, new Set());
 }
 
 function feedsInto(
@@ -403,17 +411,18 @@ export function conveyorInSide(state: SimState, pos: GridPos): Direction | null 
   return null;
 }
 
-interface UpstreamPath {
-  observable: ObservableEntity;
-  /** Machines strictly between the observable and the traced position, in observable→position (flow) order. */
-  machines: MachineEntity[];
-}
-
-function findUpstreamPath(
+/**
+ * `visited` is cloned rather than mutated on the way into a branch: a cell can be fed from more than
+ * one side, and a shared set would let whichever branch is walked first mark entities the others
+ * still need to see.
+ */
+function branchesFeeding<T>(
   state: SimState,
   pos: GridPos,
-  visited: Set<string>,
-): UpstreamPath | undefined {
+  visited: ReadonlySet<string>,
+  walk: (neighbor: EntityRef, neighborPos: GridPos, visited: ReadonlySet<string>) => T,
+): T[] {
+  const branches: T[] = [];
   for (const dir of DIRECTIONS) {
     const neighborPos = translate(pos, dir);
     const neighbor = findEntityAt(state, neighborPos);
@@ -421,25 +430,143 @@ function findUpstreamPath(
 
     const key = `${neighbor.kind}:${neighbor.id}`;
     if (visited.has(key)) continue;
-    visited.add(key);
-
-    if (neighbor.kind === 'observable')
-      return { observable: state.observables[neighbor.id], machines: [] };
-    if (neighbor.kind === 'conveyor') return findUpstreamPath(state, neighborPos, visited);
-    if (neighbor.kind === 'machine') {
-      const upstream = findUpstreamPath(state, neighborPos, visited);
-      if (upstream) upstream.machines.push(state.machines[neighbor.id]);
-      return upstream;
-    }
+    branches.push(walk(neighbor, neighborPos, new Set(visited).add(key)));
   }
-  return undefined;
+  return branches;
 }
 
+function findUpstreamObservable(
+  state: SimState,
+  pos: GridPos,
+  visited: ReadonlySet<string>,
+): ObservableEntity | undefined {
+  const branches = branchesFeeding(state, pos, visited, (neighbor, neighborPos, seen) =>
+    neighbor.kind === 'observable'
+      ? state.observables[neighbor.id]
+      : findUpstreamObservable(state, neighborPos, seen),
+  );
+  return branches.find((observable) => observable !== undefined);
+}
+
+/**
+ * The first observable, in compass order, with a path down to `pos`. A branch that dead-ends is
+ * skipped rather than ending the search, so a join still names the stream it does have while its
+ * other side is only half built.
+ */
 export function traceUpstreamObservable(
   state: SimState,
   pos: GridPos,
 ): ObservableEntity | undefined {
-  return findUpstreamPath(state, pos, new Set())?.observable;
+  return findUpstreamObservable(state, pos, new Set());
+}
+
+/**
+ * What can arrive at a point in the pipeline: loose materials, plus every tuple a join upstream
+ * could pack out of its branches. Tuples are kept apart from materials because a tuple is not one —
+ * only a `map` with a recipe that destructures it turns one back into something the set can hold.
+ */
+interface ReachablePackets {
+  materials: Set<MaterialId>;
+  tuples: MaterialTuple[];
+}
+
+function nothingReachable(): ReachablePackets {
+  return { materials: new Set(), tuples: [] };
+}
+
+function mergeReachable(branches: ReachablePackets[]): ReachablePackets {
+  return {
+    materials: new Set(branches.flatMap((branch) => [...branch.materials])),
+    tuples: branches.flatMap((branch) => branch.tuples),
+  };
+}
+
+/** Every packet shape a branch can put on the pipe, tuples included, as `recipeAccepts` reads them. */
+function arrivals(reachable: ReachablePackets): PacketMaterial[] {
+  return [...reachable.materials, ...reachable.tuples];
+}
+
+/** What each side feeding `pos` can deliver, in the compass order that ports are numbered by. */
+function branchArrivals(
+  state: SimState,
+  pos: GridPos,
+  visited: ReadonlySet<string>,
+): ReachablePackets[] {
+  return branchesFeeding(state, pos, visited, (neighbor, neighborPos, seen) =>
+    emittedBy(state, neighbor, neighborPos, seen),
+  );
+}
+
+function reachableAt(
+  state: SimState,
+  pos: GridPos,
+  visited: ReadonlySet<string>,
+): ReachablePackets {
+  return mergeReachable(branchArrivals(state, pos, visited));
+}
+
+function emittedBy(
+  state: SimState,
+  neighbor: EntityRef,
+  neighborPos: GridPos,
+  visited: ReadonlySet<string>,
+): ReachablePackets {
+  if (neighbor.kind === 'observable') {
+    const yielded = state.observables[neighbor.id].yields.map((y) => y.material);
+    return { materials: new Set(yielded), tuples: [] };
+  }
+  if (neighbor.kind === 'conveyor') return reachableAt(state, neighborPos, visited);
+  if (neighbor.kind === 'machine') {
+    return emittedByMachine(state, state.machines[neighbor.id], visited);
+  }
+  return nothingReachable();
+}
+
+function emittedByMachine(
+  state: SimState,
+  machine: MachineEntity,
+  visited: ReadonlySet<string>,
+): ReachablePackets {
+  if (isJoinMachine(machine)) return packedByJoin(state, machine, visited);
+
+  const incoming = reachableAt(state, machine.position, visited);
+  if (machine.kind === 'map') {
+    if (!machine.config) return nothingReachable();
+    const recipe = RECIPES[machine.config.recipeId];
+    const usable = arrivals(incoming).some((material) => recipeAccepts(recipe, material));
+    return usable ? { materials: new Set([recipe.to]), tuples: [] } : nothingReachable();
+  }
+  if (machine.kind === 'filter') {
+    const { config } = machine;
+    if (!config) return nothingReachable();
+    const passing = [...incoming.materials].filter((material) => config.allow.includes(material));
+    return { materials: new Set(passing), tuples: [] };
+  }
+  return incoming;
+}
+
+/**
+ * Every port's arrivals crossed with every other port's, since any pairing the branches can produce
+ * is one the join will eventually pack. Tuples concatenate rather than nest, exactly as the handlers
+ * pack them, so a chain of joins widens the tuple instead of deepening it.
+ */
+function packedByJoin(
+  state: SimState,
+  join: JoinMachineEntity,
+  visited: ReadonlySet<string>,
+): ReachablePackets {
+  const ports = branchArrivals(state, join.position, visited);
+  if (ports.length < join.inputs.length) return nothingReachable();
+
+  const tuples = ports.reduce<MaterialTuple[]>(
+    (packed, port) => {
+      const halves = arrivals(port).map((material) => (isTuple(material) ? material : [material]));
+      return packed.flatMap((tuple) => halves.map((half) => [...tuple, ...half]));
+    },
+    [[]],
+  );
+
+  return { materials: new Set(), tuples };
 }
 
 /**
@@ -451,27 +578,10 @@ export function traceUpstreamObservable(
  * Seeded from `observable.yields` whatever the kind: no creation operator settles on a material
  * before it emits it, so what a stream *could* carry is always the source's whole yield list.
  *
- * A tuple is not a material, so a join empties the set; a `map` configured with a tuple recipe
- * refills it with that recipe's product, since this walk follows one upstream path and never sees
- * what the join's other input carries.
+ * Every feeding branch counts, so two belts merging contribute both their streams and a join
+ * contributes the pairings of its own. A tuple is not a material and so never lands in the result
+ * itself — it survives only as far as a `map` whose recipe destructures it.
  */
 export function traceReachableMaterials(state: SimState, pos: GridPos): Set<MaterialId> {
-  const upstream = findUpstreamPath(state, pos, new Set());
-  if (!upstream) return new Set();
-  const seed = upstream.observable.yields.map((y) => y.material);
-  return upstream.machines.reduce((reachable, machine) => {
-    if (machine.kind === 'map') {
-      if (!machine.config) return new Set<MaterialId>();
-      const recipe = RECIPES[machine.config.recipeId];
-      if (isTupleRecipe(recipe)) return new Set([recipe.to]);
-      return reachable.has(recipe.from[0]) ? new Set([recipe.to]) : new Set();
-    }
-    if (isJoinMachine(machine)) return new Set<MaterialId>();
-    if (machine.kind === 'filter') {
-      const { config } = machine;
-      if (!config) return new Set<MaterialId>();
-      return new Set([...reachable].filter((material) => config.allow.includes(material)));
-    }
-    return reachable;
-  }, new Set(seed));
+  return reachableAt(state, pos, new Set()).materials;
 }

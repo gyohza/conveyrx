@@ -25,6 +25,8 @@ import {
   addObservable,
   emptyState,
 } from '../testing/state-builder';
+import type { MaterialId } from '../content/materials';
+import type { SimState } from './state';
 
 const POS = { x: 3, y: 3 };
 
@@ -894,6 +896,94 @@ describe('multi-input machines', () => {
     expect(hasUnwiredInput(state, machine)).toBe(false);
     expect(machineInputPort(state, machine, north.position)).toBe(machine.inputs[0]);
     expect(machineInputPort(state, machine, west.position)).toBe(machine.inputs[1]);
+  });
+});
+
+describe('tracing upstream past a branch', () => {
+  function joinFedBy(north: MaterialId[], west: MaterialId[]) {
+    const state = emptyState();
+    addMachine(state, 'zip', { x: 3, y: 2 }, undefined, 'east');
+    addObservable(state, { x: 3, y: 0 }, { sequence: north });
+    addConveyor(state, { x: 3, y: 1 }, 'south');
+    addObservable(state, { x: 1, y: 2 }, { sequence: west });
+    addConveyor(state, { x: 2, y: 2 }, 'east');
+    addConveyor(state, { x: 4, y: 2 }, 'east');
+    return state;
+  }
+
+  function withTupleMap(state: SimState) {
+    addMachine(state, 'map', { x: 5, y: 2 }, 'makeSteel', 'east');
+    addConveyor(state, { x: 6, y: 2 }, 'east');
+    return state;
+  }
+
+  it('unions both streams where two belts merge onto one cell', () => {
+    const state = emptyState();
+    addObservable(state, { x: 1, y: 0 }, { sequence: ['sand'] });
+    addConveyor(state, { x: 1, y: 1 }, 'south');
+    addObservable(state, { x: 3, y: 2 }, { sequence: ['iron'] });
+    addConveyor(state, { x: 2, y: 2 }, 'west');
+
+    expect(traceReachableMaterials(state, { x: 1, y: 2 })).toEqual(new Set(['sand', 'iron']));
+  });
+
+  it('finds the observable past a join whose other branch dead-ends', () => {
+    const state = emptyState();
+    addMachine(state, 'zip', { x: 3, y: 2 }, undefined, 'east');
+    addConveyor(state, { x: 3, y: 1 }, 'south');
+    const west = addObservable(state, { x: 1, y: 2 }, { sequence: ['carbon'] });
+    addConveyor(state, { x: 2, y: 2 }, 'east');
+    addConveyor(state, { x: 4, y: 2 }, 'east');
+
+    expect(traceUpstreamObservable(state, { x: 5, y: 2 })).toBe(west);
+  });
+
+  it('reaches no material straight out of a join, since a tuple is not one', () => {
+    const state = joinFedBy(['iron'], ['carbon']);
+
+    expect(traceReachableMaterials(state, { x: 5, y: 2 })).toEqual(new Set());
+  });
+
+  it('reaches a tuple recipe only when the branches between them supply it', () => {
+    const state = withTupleMap(joinFedBy(['iron'], ['carbon']));
+
+    expect(traceReachableMaterials(state, { x: 7, y: 2 })).toEqual(new Set(['steel']));
+  });
+
+  it('reaches nothing when one branch cannot supply its half of the recipe', () => {
+    const state = withTupleMap(joinFedBy(['iron'], ['iron']));
+
+    expect(traceReachableMaterials(state, { x: 7, y: 2 })).toEqual(new Set());
+  });
+
+  it('reaches nothing through a tuple recipe with no join upstream to pack one', () => {
+    const state = emptyState();
+    addObservable(state, { x: 0, y: 2 }, { sequence: ['iron', 'carbon'] });
+    addConveyor(state, { x: 1, y: 2 }, 'east');
+    addMachine(state, 'map', { x: 2, y: 2 }, 'makeSteel', 'east');
+    addConveyor(state, { x: 3, y: 2 }, 'east');
+
+    expect(traceReachableMaterials(state, { x: 4, y: 2 })).toEqual(new Set());
+  });
+
+  it('narrows a branch by its own filter before the join packs it', () => {
+    function branchFilteredTo(allow: MaterialId[]) {
+      const state = emptyState();
+      addMachine(state, 'zip', { x: 3, y: 2 }, undefined, 'east');
+      addObservable(state, { x: 3, y: 0 }, { sequence: ['iron', 'carbon'] });
+      addMachine(state, 'filter', { x: 3, y: 1 }, allow, 'south');
+      addObservable(state, { x: 1, y: 2 }, { sequence: ['carbon'] });
+      addConveyor(state, { x: 2, y: 2 }, 'east');
+      addConveyor(state, { x: 4, y: 2 }, 'east');
+      return withTupleMap(state);
+    }
+
+    expect(traceReachableMaterials(branchFilteredTo(['iron', 'carbon']), { x: 7, y: 2 })).toEqual(
+      new Set(['steel']),
+    );
+    expect(traceReachableMaterials(branchFilteredTo(['carbon']), { x: 7, y: 2 })).toEqual(
+      new Set(),
+    );
   });
 });
 
