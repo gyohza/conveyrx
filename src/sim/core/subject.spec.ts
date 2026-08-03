@@ -1,15 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { nextSubjectName } from './subject';
-import { buildCost, canPlace, erase, place, setObservableCompletesTo } from './editing';
+import {
+  buildCost,
+  canPlace,
+  erase,
+  place,
+  reconfigureMachine,
+  setObservableCompletesTo,
+} from './editing';
 import { stepObservable } from './observable';
 import { unsubscribeAll } from './subscription';
+import { tick } from './tick';
+import { computeEvalOrder } from './eval-order';
+import { CREATION_KINDS } from '../content/creation-kinds';
 import { SUBJECT_COST } from '../content/economy';
 import { findEntityAt } from './grid';
 import { reachableFromObservables } from './routing';
 import { tryDeliverTo } from './delivery';
-import { addConveyor, addObservable, addPacket, emptyState } from '../testing/state-builder';
+import {
+  addConveyor,
+  addMachine,
+  addObservable,
+  addPacket,
+  emptyState,
+} from '../testing/state-builder';
 import { makeSource } from '../content/sources';
 import type { SimEvent } from './events';
+import type { SimState } from './state';
 
 const SUBJECT = { type: 'subject' } as const;
 
@@ -211,5 +228,65 @@ describe('a subject carries no matter', () => {
     place(state, SUBJECT, { x: 5, y: 4 });
 
     expect([...reachableFromObservables(state)]).toEqual(before);
+  });
+});
+
+/**
+ * The scenario the whole feature exists for: a finite stream on one source and an endless one on
+ * another, wired so that the finite stream running dry is what shuts the endless one down — instead
+ * of the player watching the upkeep drain and remembering to unsubscribe by hand.
+ */
+describe('the rig that shuts itself down', () => {
+  function selfShuttingRig(slots: number) {
+    const state = emptyState(12, 6, 5000);
+    const finite = addObservable(state, { x: 0, y: 0 }, { kind: 'of', slots });
+    addObservable(state, { x: 0, y: 3 }, { kind: 'interval', periodTicks: 10 });
+    addConveyor(state, { x: 1, y: 3 }, 'east');
+    const guard = addMachine(state, 'takeUntil', { x: 2, y: 3 }, null);
+    addConveyor(state, { x: 3, y: 3 }, 'east');
+    place(state, SUBJECT, { x: 6, y: 1 });
+    const dry = Object.values(state.subjects)[0];
+    setObservableCompletesTo(state, finite.position, dry.id);
+    reconfigureMachine(state, guard.position, { kind: 'takeUntil', subjectId: dry.id });
+    state.evalOrder = computeEvalOrder(state);
+    return { state, finite, dry };
+  }
+
+  function run(state: SimState, ticks: number): SimEvent[] {
+    const events: SimEvent[] = [];
+    for (let i = 0; i < ticks; i++) events.push(...tick(state).events);
+    return events;
+  }
+
+  it('unsubscribes the endless stream once the finite feed runs dry', () => {
+    const { state, finite } = selfShuttingRig(1);
+
+    const events = run(state, CREATION_KINDS.of.rateTicks! * 2);
+
+    expect(events.filter((e) => e.type === 'observableCompleted')).toEqual([
+      { type: 'observableCompleted', observableId: finite.id },
+    ]);
+    // No `packetId`: nothing was in flight, because what ended the stream happened elsewhere.
+    expect(events.filter((e) => e.type === 'observableUnsubscribed')).toHaveLength(1);
+    expect(state.subscribed).toBe(false);
+  });
+
+  it('stops the upkeep bleed the moment it fires, which is the whole point of building it', () => {
+    const { state } = selfShuttingRig(1);
+    run(state, CREATION_KINDS.of.rateTicks! * 2);
+    const cashAfterShutdown = state.economy.cash;
+
+    run(state, 200);
+
+    expect(state.economy.cash).toBe(cashAfterShutdown);
+  });
+
+  it('leaves the endless stream running while the finite one still has slots left', () => {
+    const { state, dry } = selfShuttingRig(4);
+
+    run(state, CREATION_KINDS.of.rateTicks!);
+
+    expect(dry.fired).toBe(false);
+    expect(state.subscribed).toBe(true);
   });
 });

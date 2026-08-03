@@ -143,7 +143,7 @@ describe('ToolbarComponent', () => {
       expect(findButton(fixture, 'filter').disabled).toBe(true);
     });
 
-    it('hides the Channels section until an endless stream exists to shut down', () => {
+    it('hides the Subjects section until an endless stream exists to shut down', () => {
       const engine = TestBed.inject(SimEngineService);
       engine.state().economy.cash = 100000;
       engine.state().economy.peakCash = 100000;
@@ -154,13 +154,13 @@ describe('ToolbarComponent', () => {
         [...(fixture.nativeElement as HTMLElement).querySelectorAll('h2')].map((h) =>
           h.textContent?.trim(),
         );
-      expect(headings()).not.toContain('Channels');
+      expect(headings()).not.toContain('Subjects');
 
       engine.state().flags.everPlacedInterval = true;
       engine.tick();
       fixture.detectChanges();
 
-      expect(headings()).toContain('Channels');
+      expect(headings()).toContain('Subjects');
       expect(findButton(fixture, SUBJECT_DEF.label).disabled).toBe(false);
     });
 

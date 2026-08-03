@@ -16,6 +16,7 @@ import {
   emptyState,
 } from '@sim/testing/state-builder';
 import type { MaterialId } from '@sim/content/materials';
+import { place } from '@sim/core/editing';
 
 function carbons(n: number): MaterialId[] {
   return Array.from({ length: n }, () => 'carbon');
@@ -115,6 +116,37 @@ describe('declareAllObservables', () => {
     addMachine(state, 'take', { x: 2, y: 0 }, null);
 
     expect(declareAllObservables(state)).toContain('take(/* choose a count */)');
+  });
+
+  it('declares each channel as a Subject<void> ahead of the streams that name it', () => {
+    const state = emptyState();
+    addObservable(state, { x: 0, y: 0 }, { sequence: ['carbon'] });
+    place(state, { type: 'subject' }, { x: 4, y: 2 });
+
+    const code = declareAllObservables(state);
+
+    expect(code).toContain('const a$ = new Subject<void>();');
+    expect(code.indexOf('new Subject<void>()')).toBeLessThan(code.indexOf('const carbon$'));
+  });
+
+  it('represents a takeUntil machine as takeUntil() naming its channel', () => {
+    const state = emptyState();
+    addObservable(state, { x: 0, y: 0 }, { sequence: ['carbon'] });
+    addConveyor(state, { x: 1, y: 0 }, 'east');
+    place(state, { type: 'subject' }, { x: 4, y: 2 });
+    const subject = Object.values(state.subjects)[0];
+    addMachine(state, 'takeUntil', { x: 2, y: 0 }, subject.id);
+
+    expect(declareAllObservables(state)).toContain('takeUntil(a$)');
+  });
+
+  it('shows a placeholder comment in place of an unconfigured takeUntil machine', () => {
+    const state = emptyState();
+    addObservable(state, { x: 0, y: 0 }, { sequence: ['carbon'] });
+    addConveyor(state, { x: 1, y: 0 }, 'east');
+    addMachine(state, 'takeUntil', { x: 2, y: 0 }, null);
+
+    expect(declareAllObservables(state)).toContain('takeUntil(/* choose a Subject */)');
   });
 
   it('represents a filter machine as a filter() predicate', () => {

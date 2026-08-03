@@ -5,7 +5,7 @@ import type { Direction, EntityId, GridPos, PacketId } from './types';
 import type { PacketMaterial } from './packet';
 import type { Port } from './port';
 
-export type MachineKind = 'map' | 'filter' | 'take' | 'zip' | 'combineLatest';
+export type MachineKind = 'map' | 'filter' | 'take' | 'takeUntil' | 'zip' | 'combineLatest';
 
 export interface SourceYield {
   material: MaterialId;
@@ -34,6 +34,15 @@ export interface FilterConfig {
 
 export interface TakeConfig {
   count: number;
+}
+
+/**
+ * Which channel this operator listens to. Held by id rather than by name: names are reused when a
+ * Subject is erased and rebuilt, and a listener silently re-pointing at a different channel is
+ * exactly the bug that would be impossible to see on the board.
+ */
+export interface TakeUntilConfig {
+  subjectId: EntityId;
 }
 
 export interface TakeInternal {
@@ -97,6 +106,16 @@ export interface ZipMachineEntity extends MachineEntityBase {
 }
 
 /**
+ * The only operator whose argument is neither a value nor a wired stream: it names a channel, and
+ * ends the subscription the moment something publishes to it. Nothing to remember between packets,
+ * because the latch it reads lives on the Subject rather than here.
+ */
+export interface TakeUntilMachineEntity extends MachineEntityBase {
+  kind: 'takeUntil';
+  config: TakeUntilConfig | null;
+}
+
+/**
  * The same two ports as {@link ZipMachineEntity} and the opposite bookkeeping: it consumes nothing,
  * reusing whatever each input delivered last, which is why it needs somewhere to keep those values.
  */
@@ -108,7 +127,11 @@ export interface CombineLatestMachineEntity extends Omit<MachineEntityBase, 'int
 export type JoinMachineEntity = ZipMachineEntity | CombineLatestMachineEntity;
 
 export type MachineEntity =
-  MapMachineEntity | FilterMachineEntity | TakeMachineEntity | JoinMachineEntity;
+  | MapMachineEntity
+  | FilterMachineEntity
+  | TakeMachineEntity
+  | TakeUntilMachineEntity
+  | JoinMachineEntity;
 
 /**
  * No `direction` field: like machines, an observable's output side is derived from adjacent conveyor

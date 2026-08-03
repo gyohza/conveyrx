@@ -116,7 +116,7 @@ export class ToolbarComponent {
 
   protected readonly operatorButtons = computed<ToolButton[]>(() => {
     const state = this.engine.state();
-    return (['map', 'filter', 'take', 'zip', 'combineLatest'] as const)
+    return (['map', 'filter', 'take', 'takeUntil', 'zip', 'combineLatest'] as const)
       .map((kind) => {
         const def = MACHINE_DEFS[kind];
         return {
@@ -148,8 +148,8 @@ export class ToolbarComponent {
   protected readonly groups = computed(() =>
     [
       { title: 'Observables', buttons: this.observableButtons() },
+      { title: 'Subjects', buttons: this.subjectButtons() },
       { title: 'Operators', buttons: this.operatorButtons() },
-      { title: 'Channels', buttons: this.subjectButtons() },
     ].filter((group) => group.buttons.length > 0),
   );
 

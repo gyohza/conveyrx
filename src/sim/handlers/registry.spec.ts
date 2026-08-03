@@ -7,6 +7,7 @@ describe('handler registry', () => {
     const mapHandler: MachineHandler = { kind: 'map', step: () => [] };
     const filterHandler: MachineHandler = { kind: 'filter', step: () => [] };
     const takeHandler: MachineHandler = { kind: 'take', step: () => [] };
+    const takeUntilHandler: MachineHandler = { kind: 'takeUntil', step: () => [] };
     const zipHandler: MachineHandler = { kind: 'zip', step: () => [] };
     const combineLatestHandler: MachineHandler = { kind: 'combineLatest', step: () => [] };
 
@@ -14,6 +15,7 @@ describe('handler registry', () => {
       map: mapHandler,
       filter: filterHandler,
       take: takeHandler,
+      takeUntil: takeUntilHandler,
       zip: zipHandler,
       combineLatest: combineLatestHandler,
     });
@@ -21,6 +23,7 @@ describe('handler registry', () => {
     expect(getHandler('map')).toBe(mapHandler);
     expect(getHandler('filter')).toBe(filterHandler);
     expect(getHandler('take')).toBe(takeHandler);
+    expect(getHandler('takeUntil')).toBe(takeUntilHandler);
     expect(getHandler('zip')).toBe(zipHandler);
     expect(getHandler('combineLatest')).toBe(combineLatestHandler);
   });

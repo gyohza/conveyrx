@@ -55,6 +55,13 @@ export function intervalPeriodCost(periodTicks: number): number {
   return INTERVAL_PERIOD_COST_SCALE / periodTicks;
 }
 
+/**
+ * Dearer than any `take(n)`, because it ends the subscription on something that happens in the
+ * world rather than on a count fixed at build time — and because it is only reachable once an
+ * endless `interval` is already draining upkeep, which is the bleed it exists to stop.
+ */
+export const TAKE_UNTIL_COST = 260;
+
 export const TAKE_BASE_COST = 170;
 export const TAKE_COST_PER_UNIT = 5;
 

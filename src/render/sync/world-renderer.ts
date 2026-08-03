@@ -185,8 +185,9 @@ function isConfigured(machine: MachineEntity): boolean {
   return isJoinMachine(machine) || machine.config !== null;
 }
 
-function machineSubLabel(machine: MachineEntity): string {
+function machineSubLabel(machine: MachineEntity, subjectName?: string): string {
   if (isJoinMachine(machine)) return '';
+  if (machine.kind === 'takeUntil') return machine.config ? (subjectName ?? '?') : 'set args';
   if (!machine.config) return 'set args';
   if (machine.kind === 'map') {
     const recipe = RECIPES[machine.config.recipeId];
@@ -201,9 +202,9 @@ function machineSubLabel(machine: MachineEntity): string {
 
 /** What goes inside the parens of a wrapped name — a join has nothing to pick, so its parens stay
  * empty, and an operator still waiting on its arg picker shows the same `?` the picker itself does. */
-function tileArgText(machine: MachineEntity): string {
+function tileArgText(machine: MachineEntity, subjectName?: string): string {
   if (isJoinMachine(machine)) return '';
-  return machine.config ? machineSubLabel(machine) : '?';
+  return machine.config ? machineSubLabel(machine, subjectName) : '?';
 }
 
 /**
@@ -211,11 +212,20 @@ function tileArgText(machine: MachineEntity): string {
  * long for one legible row wraps instead, and the argument rides in the parens of the tail — see
  * {@link MachineDef.nameSplit}.
  */
-export function machineTileRows(machine: MachineEntity): [name: string, sub: string] {
+export function machineTileRows(
+  machine: MachineEntity,
+  subjectName?: string,
+): [name: string, sub: string] {
   const { tileRows, nameSplit, label } = MACHINE_DEFS[machine.kind];
   if (tileRows) return [...tileRows];
-  if (nameSplit) return [nameSplit[0], `${nameSplit[1]}(${tileArgText(machine)})`];
-  return [label, machineSubLabel(machine)];
+  if (nameSplit) return [nameSplit[0], `${nameSplit[1]}(${tileArgText(machine, subjectName)})`];
+  return [label, machineSubLabel(machine, subjectName)];
+}
+
+/** The channel a `takeUntil` listens to, by the name the board shows on the Subject's own tile. */
+export function listenedChannelName(state: SimState, machine: MachineEntity): string | undefined {
+  if (machine.kind !== 'takeUntil' || !machine.config) return undefined;
+  return state.subjects[machine.config.subjectId]?.name;
 }
 
 /**
@@ -583,7 +593,7 @@ export class WorldRenderer {
         tile.alpha = STRANDED_ALPHA;
         this.addStrandedMark(machine.position);
       }
-      const [nameText, subText] = machineTileRows(machine);
+      const [nameText, subText] = machineTileRows(machine, listenedChannelName(state, machine));
       const center = cellCenter(machine.position);
       const name = makeLabel(
         nameText,
@@ -672,7 +682,8 @@ export class WorldRenderer {
           this.despawn(event.packetId);
           break;
         case 'observableUnsubscribed':
-          this.markCompleting(event.packetId);
+          if (event.packetId === undefined) this.setSubscribed(state, false);
+          else this.markCompleting(event.packetId);
           break;
       }
     }

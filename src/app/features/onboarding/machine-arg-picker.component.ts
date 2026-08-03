@@ -8,7 +8,7 @@ import type { RecipeId } from '@sim/content/recipes';
 import { machineCost } from '@sim/core/editing';
 import type { MachineEntity } from '@sim/core/entities';
 import { findEntityAt } from '@sim/core/grid';
-import type { GridPos } from '@sim/core/types';
+import type { EntityId, GridPos } from '@sim/core/types';
 import { BuildToolService } from '@app/core/services/build-tool.service';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { OnboardingService } from '@app/core/services/onboarding.service';
@@ -86,6 +86,25 @@ interface PickerTarget {
             </button>
           }
         }
+        @if (t.machine.kind === 'takeUntil') {
+          @for (subject of subjects(); track subject.id) {
+            <button
+              type="button"
+              [class]="CHIP_BASE"
+              [class.border-emerald-500]="isListenedChannel(t.machine, subject.id)"
+              [class.bg-emerald-950]="isListenedChannel(t.machine, subject.id)"
+              [class.text-emerald-300]="isListenedChannel(t.machine, subject.id)"
+              [class.border-slate-700]="!isListenedChannel(t.machine, subject.id)"
+              [class.text-slate-300]="!isListenedChannel(t.machine, subject.id)"
+              [attr.aria-pressed]="isListenedChannel(t.machine, subject.id)"
+              (click)="pickSubject(t.pos, subject.id)"
+            >
+              {{ subject.name }}
+            </button>
+          } @empty {
+            <span class="text-[11px] text-slate-400">build a Subject to listen to</span>
+          }
+        }
         @if (t.machine.kind === 'take') {
           @for (n of MACHINE_DEFS.take.availableCounts; track n) {
             <button
@@ -150,6 +169,16 @@ export class MachineArgPickerComponent {
 
   protected isAllowed(machine: MachineEntity, material: MaterialId): boolean {
     return machine.kind === 'filter' && (machine.config?.allow.includes(material) ?? false);
+  }
+
+  protected readonly subjects = computed(() => Object.values(this.engine.state().subjects));
+
+  protected isListenedChannel(machine: MachineEntity, subjectId: EntityId): boolean {
+    return machine.kind === 'takeUntil' && machine.config?.subjectId === subjectId;
+  }
+
+  protected pickSubject(pos: GridPos, subjectId: EntityId): void {
+    this.engine.reconfigureMachine(pos, { kind: 'takeUntil', subjectId });
   }
 
   protected isSelectedCount(machine: MachineEntity, count: number): boolean {

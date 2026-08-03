@@ -42,6 +42,9 @@ export function unlockGateFor(toolKind: UnlockableToolKind): GateCondition {
       return { kind: 'cash', threshold: buildCost({ type: 'machine', kind: 'map' }) };
     case 'take':
       return { kind: 'cash', threshold: buildCost({ type: 'machine', kind: 'take' }) };
+    // Useless without something to listen to, so it waits for the channel rather than for cash.
+    case 'takeUntil':
+      return { kind: 'flag', flag: 'everPlacedSubject' };
     case 'filter':
       return { kind: 'production', material: 'slag', count: FILTER_UNLOCK_SLAG_SALE_COUNT };
     case 'zip':

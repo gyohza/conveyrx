@@ -160,6 +160,13 @@ export function addMachine(
       config:
         config === null ? null : ({ recipeId: (config as RecipeId) ?? 'makeGlass' } as MapConfig),
     };
+  } else if (kind === 'takeUntil') {
+    machine = {
+      ...base,
+      internal: undefined,
+      kind,
+      config: typeof config === 'number' ? { subjectId: config } : null,
+    };
   } else if (kind === 'filter') {
     machine = {
       ...base,

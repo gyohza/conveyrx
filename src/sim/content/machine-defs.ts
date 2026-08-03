@@ -1,5 +1,5 @@
 import type { JoinMachineEntity, MachineEntity, MachineKind } from '../core/entities';
-import { COMBINE_LATEST_COST, FILTER_COST, ZIP_COST } from './economy';
+import { COMBINE_LATEST_COST, FILTER_COST, TAKE_UNTIL_COST, ZIP_COST } from './economy';
 import { MATERIALS } from './materials';
 import type { MaterialId } from './materials';
 import type { RecipeId } from './recipes';
@@ -59,6 +59,16 @@ export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
       'Takes only the first N packets from the stream, then completes and unsubscribes automatically — the subscription cleans itself up, no manual .unsubscribe() needed.',
     docsUrl: 'https://rxjs.dev/api/index/function/take',
     availableCounts: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+  },
+  takeUntil: {
+    kind: 'takeUntil',
+    label: 'takeUntil()',
+    cost: TAKE_UNTIL_COST,
+    description: 'unsubscribes when a Subject emits',
+    expandedDescription:
+      'Passes every packet through untouched until the Observable you hand it emits, and then completes — the canonical way an endless stream is shut down without anyone having to remember to unsubscribe. Its argument is a Subject, not a count, so what ends the stream is something that happens elsewhere on the board.',
+    docsUrl: 'https://rxjs.dev/api/index/function/takeUntil',
+    nameSplit: ['take', 'Until()'],
   },
   zip: {
     kind: 'zip',

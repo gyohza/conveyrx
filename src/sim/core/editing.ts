@@ -57,7 +57,8 @@ export type PlaceResult =
 export type ConfigUpdate =
   | { kind: 'map'; recipeId: RecipeId }
   | { kind: 'filter'; allow: MaterialId[] }
-  | { kind: 'take'; count: number };
+  | { kind: 'take'; count: number }
+  | { kind: 'takeUntil'; subjectId: EntityId };
 
 export type ReconfigureResult =
   | { ok: true; costDelta: number }
@@ -88,6 +89,7 @@ type MachineCostInput =
   | { kind: 'map'; recipeId: RecipeId }
   | { kind: 'filter' }
   | { kind: 'take'; count: number }
+  | { kind: 'takeUntil' }
   | { kind: 'zip' }
   | { kind: 'combineLatest' };
 
@@ -150,6 +152,7 @@ export function reconfigureMachine(
 
   if (update.kind === 'map') machine.config = { recipeId: update.recipeId };
   else if (update.kind === 'filter') machine.config = { allow: update.allow };
+  else if (update.kind === 'takeUntil') machine.config = { subjectId: update.subjectId };
   else machine.config = { count: update.count };
 
   state.economy.cash -= costDelta;
@@ -347,7 +350,7 @@ function createMachineEntity(
       },
     };
   }
-  if (kind === 'map' || kind === 'filter' || kind === 'zip') {
+  if (kind === 'map' || kind === 'filter' || kind === 'zip' || kind === 'takeUntil') {
     return { ...base, internal: undefined, kind, config: null };
   }
   return {

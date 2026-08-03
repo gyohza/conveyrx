@@ -222,6 +222,7 @@ export const MACHINE_TILE_PALETTE: Record<MachineKind, MachineTilePalette> = {
   map: { fill: 0x4f46e5, edge: 0x3730a3, glyph: 0x1e1b4b, notch: 0xa5b4fc },
   filter: { fill: 0x0d9488, edge: 0x115e59, glyph: 0x042f2e, notch: 0x5eead4 },
   take: { fill: 0xbe123c, edge: 0x7f1d1d, glyph: 0x3f0413, notch: 0xfda4af },
+  takeUntil: { fill: 0xbe123c, edge: 0x7f1d1d, glyph: 0x3f0413, notch: 0xfda4af },
   zip: { fill: 0xa16207, edge: 0x713f12, glyph: 0x422006, notch: 0xfde68a },
   combineLatest: { fill: 0x9333ea, edge: 0x6b21a8, glyph: 0x3b0764, notch: 0xe9d5ff },
 };
@@ -249,6 +250,14 @@ function drawTakeGlyph(g: Graphics, color: number): void {
   g.poly([-7, 8, 7, 8, 0, 0]).fill({ color });
 }
 
+/** `take`'s hourglass cut short by a bar coming in from the side — the stream ends on something
+ * arriving from elsewhere, not on a count running out. */
+function drawTakeUntilGlyph(g: Graphics, color: number): void {
+  g.poly([-11, -8, 1, -8, -5, 0]).fill({ color });
+  g.poly([-11, 8, 1, 8, -5, 0]).fill({ color });
+  g.rect(6, -9, 3.5, 18).fill({ color });
+}
+
 /** Two strands running in and leaving as one — the only glyph that has to read as a merge. */
 function drawZipGlyph(g: Graphics, color: number): void {
   const stroke = { color, width: 2.5 };
@@ -273,6 +282,7 @@ function paintMachineGlyph(g: Graphics, kind: MachineKind): void {
   if (kind === 'map') drawMapGlyph(g, glyph);
   else if (kind === 'filter') drawFilterGlyph(g, glyph);
   else if (kind === 'take') drawTakeGlyph(g, glyph);
+  else if (kind === 'takeUntil') drawTakeUntilGlyph(g, glyph);
   else if (kind === 'zip') drawZipGlyph(g, glyph);
   else if (kind === 'combineLatest') drawCombineLatestGlyph(g, glyph);
 }

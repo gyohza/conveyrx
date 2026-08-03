@@ -16,7 +16,7 @@ export type BuildKind = CreationKind | MachineKind | 'subject';
 export const SUBJECT_DEF = {
   label: 'Subject',
   cost: SUBJECT_COST,
-  description: 'a named channel for signals',
+  description: 'a named signal other tiles can watch',
   expandedDescription:
     'Both an Observable and an Observer. Here it carries a signal rather than a packet — pure information, which is the one thing this world lets you copy, since a material cannot be in two places at once. It has no ports and touches no belt: publishers and listeners find it by its name, the way `destroy$` is found across a codebase. Place it anywhere, then point something at it.',
   docsUrl: 'https://rxjs.dev/guide/subject',

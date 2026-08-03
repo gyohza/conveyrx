@@ -48,6 +48,7 @@ function buildTextures(): GameTextures {
       map: distinctTexture(),
       filter: distinctTexture(),
       take: distinctTexture(),
+      takeUntil: distinctTexture(),
       zip: distinctTexture(),
       combineLatest: distinctTexture(),
     },

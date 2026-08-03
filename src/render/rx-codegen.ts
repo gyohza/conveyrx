@@ -49,7 +49,7 @@ function mapCallback(recipe: RecipeDef): string {
   return `map(${binding} => new ${MATERIALS[recipe.to].label}(${params.join(', ')}))`;
 }
 
-function operatorFor(machine: Exclude<MachineEntity, JoinMachineEntity>): string {
+function operatorFor(state: SimState, machine: Exclude<MachineEntity, JoinMachineEntity>): string {
   if (machine.kind === 'map') {
     if (!machine.config) return 'map(/* choose a recipe */)';
     return mapCallback(RECIPES[machine.config.recipeId]);
@@ -60,16 +60,20 @@ function operatorFor(machine: Exclude<MachineEntity, JoinMachineEntity>): string
     if (allowLabels.length === 1) return `filter(value => value instanceof ${allowLabels[0]})`;
     return `filter(value => [${allowLabels.join(', ')}].some(T => value instanceof T))`;
   }
+  if (machine.kind === 'takeUntil') {
+    const subject = machine.config && state.subjects[machine.config.subjectId];
+    return subject ? `takeUntil(${subject.name})` : 'takeUntil(/* choose a Subject */)';
+  }
   if (!machine.config) return 'take(/* choose a count */)';
   return `take(${machine.config.count})`;
 }
 
-function pipeableOperators(machines: readonly MachineEntity[]): string[] {
+function pipeableOperators(state: SimState, machines: readonly MachineEntity[]): string[] {
   return machines
     .filter(
       (machine): machine is Exclude<MachineEntity, JoinMachineEntity> => !isJoinMachine(machine),
     )
-    .map(operatorFor);
+    .map((machine) => operatorFor(state, machine));
 }
 
 function pipeExpr(emission: string, operators: string[]): string {
@@ -105,13 +109,13 @@ function joinedExpression(
   const join = machines[joinIndex] as JoinMachineEntity;
   const preJoin = pipeExpr(emission, [
     ...leading,
-    ...pipeableOperators(machines.slice(0, joinIndex)),
+    ...pipeableOperators(state, machines.slice(0, joinIndex)),
   ]);
   const partner = observableAtInput(state, join, 1);
   const partnerVar = partner ? observableVarName(state, partner) : '/* connect a second stream */';
   return pipeExpr(
     joinCall(join, preJoin, partnerVar),
-    pipeableOperators(machines.slice(joinIndex + 1)),
+    pipeableOperators(state, machines.slice(joinIndex + 1)),
   );
 }
 
@@ -204,7 +208,7 @@ export function declareObservable(
   const joinIndex = machines.findIndex(isJoinMachine);
   const expression =
     joinIndex === -1
-      ? pipeExpr(emission, [...leading, ...pipeableOperators(machines)])
+      ? pipeExpr(emission, [...leading, ...pipeableOperators(state, machines)])
       : joinedExpression(state, emission, leading, machines, joinIndex);
 
   const declaration = `const ${varName} = ${expression};`;
@@ -274,7 +278,18 @@ export function declareAllObservables(state: SimState): string {
     ...observables.filter((observable) => feedsAnotherStream(state, observable)),
     ...observables.filter((observable) => !feedsAnotherStream(state, observable)),
   ];
-  return joinedFirst
-    .map((observable) => declareObservable(state, observable, observableVarName(state, observable)))
-    .join('\n\n');
+  const declarations = joinedFirst.map((observable) =>
+    declareObservable(state, observable, observableVarName(state, observable)),
+  );
+  return [...declareSubjects(state), ...declarations].join('\n\n');
+}
+
+/**
+ * Channels come first because everything else names them, and `Subject<void>` because what they
+ * carry is the fact that something happened, never a value — a signal, not a packet.
+ */
+function declareSubjects(state: SimState): string[] {
+  return Object.values(state.subjects).map(
+    (subject) => `const ${subject.name} = new Subject<void>();`,
+  );
 }
