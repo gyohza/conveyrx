@@ -289,8 +289,12 @@ new handler.
 - `traceObservableChain` gained `joinedAt`: the stream on a join's _first_ port carries the pipe
   onwards, others end at the join — one stream downstream of a join, not two, which keeps generated
   code from duplicating everything below it.
-- `findUpstreamPath`/`traceReachableMaterials` still walk one branch — a real limitation once arg
-  pickers need to narrow materials _through_ a join; pick it up with `combineLatest`.
+- `traceUpstreamObservable`/`traceReachableMaterials` walk every feeding branch, not one: a
+  dead-ended branch is skipped rather than ending the search, two belts merging contribute both
+  their streams, and a join contributes the pairings its branches can actually produce. A tuple
+  recipe is therefore reachable only when the streams either side of the join supply it — checked
+  with `recipeAccepts`, the same predicate the `map` handler uses, so the trace and the sim can
+  never disagree about what a recipe eats.
 
 **Codegen reads as `zip(a$, b$)`, not the pipeable `zipWith`.** The in-game tool is literally named
 `zip()`, so generated code shows the exact operator placed, not a same-but-differently-spelled
