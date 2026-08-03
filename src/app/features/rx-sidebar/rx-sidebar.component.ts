@@ -10,6 +10,7 @@ const TOKEN_CLASSES: Record<CodeTokenKind, string> = {
   type: 'text-emerald-300',
   number: 'text-amber-300',
   comment: 'text-slate-500 italic',
+  error: 'font-semibold text-rose-400',
   punct: 'text-slate-400',
   plain: 'text-slate-200',
 };

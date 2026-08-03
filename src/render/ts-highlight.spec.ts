@@ -31,4 +31,12 @@ describe('tokenizeCode', () => {
 
     expect(tokens).toEqual([{ text: 'carbon$', kind: 'plain' }]);
   });
+
+  it('sets an uncaught error apart from an ordinary comment', () => {
+    const tokens = tokenizeCode('// Uncaught Error: sellIron cannot sell a sand packet');
+
+    expect(tokens).toEqual([
+      { text: '// Uncaught Error: sellIron cannot sell a sand packet', kind: 'error' },
+    ]);
+  });
 });
