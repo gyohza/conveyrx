@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { SLOT_REFUND_RATE, intervalPeriodCost, ofSlotCost } from '@sim/content/economy';
-import { CREATION_KINDS, periodMs } from '@sim/content/creation-kinds';
+import { CREATION_KINDS } from '@sim/content/creation-kinds';
+import { ticksToMs } from '@sim/content/timing';
 import type { ObservableEntity } from '@sim/core/entities';
 import { findEntityAt } from '@sim/core/grid';
 import type { MaterialId } from '@sim/content/materials';
@@ -59,7 +60,7 @@ interface SlotView {
               [disabled]="!canAffordPeriod(t.observable, ticks)"
               (click)="pickPeriod(t.pos, ticks)"
             >
-              {{ periodMs(ticks) }}ms (Ƶ{{ intervalPeriodCost(ticks) }})
+              {{ ticksToMs(ticks) }}ms (Ƶ{{ intervalPeriodCost(ticks) }})
             </button>
           }
         }
@@ -115,7 +116,7 @@ export class ObservableArgPickerComponent {
   private readonly onboarding = inject(OnboardingService);
   protected readonly CREATION_KINDS = CREATION_KINDS;
   protected readonly CHIP_BASE = CHIP_BASE;
-  protected readonly periodMs = periodMs;
+  protected readonly ticksToMs = ticksToMs;
   protected readonly intervalPeriodCost = intervalPeriodCost;
 
   /** A blocking onboarding splash takes precedence over this popover — see `isBlockingSplashActive`. */

@@ -12,7 +12,7 @@ import type {
 } from '@sim/core/entities';
 import { observableAtInput, traceObservableChain } from '@sim/core/routing';
 import { observableCap } from '@sim/core/observable';
-import { periodMs } from '@sim/content/creation-kinds';
+import { ticksToMs } from '@sim/content/timing';
 import type { SimState } from '@sim/core/state';
 
 const LINE_WIDTH = 40;
@@ -222,7 +222,7 @@ function emissionFor(observable: ObservableEntity, values: string[]): string {
   if (observable.kind === 'of') return wrapCallArgs('of', values);
   if (observable.kind === 'from') return `from(${wrapArray(values)})`;
   const period = observable.periodTicks;
-  return `interval(${period === null ? '/* choose a period */' : periodMs(period)})`;
+  return `interval(${period === null ? '/* choose a period */' : ticksToMs(period)})`;
 }
 
 /**

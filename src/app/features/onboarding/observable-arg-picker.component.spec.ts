@@ -8,7 +8,8 @@ import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { skipMilestonesBefore } from '@app/testing/onboarding';
 import { STAGE1_SOURCES } from '@sim/content/stage1-layout';
 import { intervalPeriodCost, ofSlotCost } from '@sim/content/economy';
-import { CREATION_KINDS, periodMs } from '@sim/content/creation-kinds';
+import { CREATION_KINDS } from '@sim/content/creation-kinds';
+import { ticksToMs } from '@sim/content/timing';
 import type { PixiGameApp } from '@render/pixi-app';
 
 const PURE_MINE_POS = STAGE1_SOURCES[0].position;
@@ -300,7 +301,7 @@ describe('ObservableArgPickerComponent', () => {
     ];
     expect(chips).toHaveLength(PERIODS.length);
     for (const [i, ticks] of PERIODS.entries()) {
-      expect(chips[i].textContent).toContain(`${periodMs(ticks)}ms`);
+      expect(chips[i].textContent).toContain(`${ticksToMs(ticks)}ms`);
       expect(chips[i].textContent).toContain(`Ƶ${intervalPeriodCost(ticks)}`);
       expect(chips[i].getAttribute('aria-pressed')).toBe('false');
     }
