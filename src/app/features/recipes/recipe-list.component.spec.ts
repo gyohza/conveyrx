@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { RecipeListComponent } from './recipe-list.component';
 import { buildRecipeGraph } from '@sim/content/recipe-graph';
 import { createStage1State } from '@sim/content/stage1-layout';
+import { RECIPES } from '@sim/content/recipes';
+import { gainPerPacket } from '@sim/testing/pricing';
 
 function render() {
   const state = createStage1State();
@@ -37,16 +39,16 @@ describe('RecipeListComponent', () => {
   it('shows what the operator costs to build and what the conversion earns per packet', () => {
     const text = card(render(), 'makeGlass').textContent ?? '';
 
-    expect(text).toContain('60');
-    expect(text).toContain('5');
+    expect(text).toContain(`Ƶ${RECIPES.makeGlass.cost}`);
+    expect(text).toContain(`+Ƶ${gainPerPacket(['sand'], 'glass')}`);
   });
 
-  it('shows the summed input price for a join', () => {
+  it('subtracts the summed price of both inputs from the gain a join earns', () => {
     const text = card(render(), 'makeSteel').textContent ?? '';
 
     expect(text).toMatch(/iron/i);
     expect(text).toMatch(/carbon/i);
-    expect(text).toContain('8');
+    expect(text).toContain(`+Ƶ${gainPerPacket(['iron', 'carbon'], 'steel')}`);
   });
 
   it('marks a blocked recipe and names what is in the way', () => {

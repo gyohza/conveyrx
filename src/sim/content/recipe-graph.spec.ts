@@ -9,7 +9,7 @@ import {
 } from './stage1-layout';
 import { RECIPES } from './recipes';
 import type { SimState } from '../core/state';
-import type { MaterialId } from './materials';
+import { MATERIALS, type MaterialId } from './materials';
 
 function graphOf(state: SimState) {
   const graph = buildRecipeGraph(state);
@@ -218,7 +218,7 @@ describe('buildRecipeGraph', () => {
     });
     expect(edge('makeSteel').operator).toBe('map');
     expect(edge('makeSteel').inputs).toEqual(['iron', 'carbon']);
-    expect(node('glass').sellPrice).toBe(9);
+    expect(node('glass').sellPrice).toBe(MATERIALS.glass.sellPrice);
     expect(node('glass').colorHex).toBe('#a5f3fc');
   });
 });

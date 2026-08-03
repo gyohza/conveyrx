@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { RECIPES, isTupleRecipe, recipeAccepts } from './recipes';
+import { PLANNED_RECIPES, RECIPES, isTupleRecipe, recipeAccepts } from './recipes';
+import { gainPerPacket } from '../testing/pricing';
 
 describe('recipes', () => {
   it('marks the recipes whose callback destructures a tuple', () => {
@@ -31,5 +32,22 @@ describe('recipes', () => {
 
   it('rejects a tuple for a single-material recipe', () => {
     expect(recipeAccepts(RECIPES.makeGlass, ['sand', 'sand'])).toBe(false);
+  });
+});
+
+describe('recipe pricing', () => {
+  const everyRecipe = [...Object.values(RECIPES), ...PLANNED_RECIPES];
+
+  it.each(everyRecipe)('pays more for a $to than for the parts it consumes', ({ from, to }) => {
+    expect(gainPerPacket(from, to)).toBeGreaterThan(0);
+  });
+
+  it('pays more the deeper into the tree a recipe sits', () => {
+    expect(gainPerPacket(['sand'], 'glass')).toBeLessThan(
+      gainPerPacket(['steel', 'copper'], 'motor'),
+    );
+    expect(gainPerPacket(['steel', 'copper'], 'motor')).toBeLessThan(
+      gainPerPacket(['motor', 'solarPanel'], 'rover'),
+    );
   });
 });

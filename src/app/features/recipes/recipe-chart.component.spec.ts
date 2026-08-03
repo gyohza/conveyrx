@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { RecipeChartComponent } from './recipe-chart.component';
 import { buildRecipeGraph } from '@sim/content/recipe-graph';
 import { createStage1State } from '@sim/content/stage1-layout';
+import { MATERIALS } from '@sim/content/materials';
 
 function render() {
   const fixture = TestBed.createComponent(RecipeChartComponent);
@@ -61,7 +62,7 @@ describe('RecipeChartComponent', () => {
     const text = box(render(), 'material:glass').textContent ?? '';
 
     expect(text).toContain('Glass');
-    expect(text).toContain('9');
+    expect(text).toContain(String(MATERIALS.glass.sellPrice));
   });
 
   it('labels a recipe box with the operator that performs it', () => {
