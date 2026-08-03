@@ -30,7 +30,6 @@ export interface GateFlags {
   everPlacedTake: boolean;
   everPlacedFrom: boolean;
   everPlacedInterval: boolean;
-  everPlacedDebounceTime: boolean;
 }
 
 export interface GridSize {

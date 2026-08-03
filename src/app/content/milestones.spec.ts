@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCost, reconfigureMachine } from '@sim/core/editing';
+import { buildCost } from '@sim/core/editing';
 import { COAL_SEAM_EXPANSION_ID, STAGE1_SINK_POS } from '@sim/content/stage1-layout';
 import {
   COMBINE_LATEST_UNLOCK_STEEL_SALE_COUNT,
@@ -10,8 +10,6 @@ import { addConveyor, addMachine, addObservable, emptyState } from '@sim/testing
 import type { MilestoneContext } from './milestones';
 import {
   COMBINE_LATEST_INTRO_GROUP,
-  DEBOUNCE_TIME_INTRO_GROUP,
-  THROTTLE_TIME_INTRO_GROUP,
   FILTER_INTRO_GROUP,
   INTERVAL_INTRO_GROUP,
   MILESTONES,
@@ -402,51 +400,5 @@ describe('join milestones', () => {
   it('groups the two combineLatest steps the same way', () => {
     expect(groupContaining('combine-latest-unlocked')).toEqual(COMBINE_LATEST_INTRO_GROUP);
     expect(isGroupHallmark('combine-latest-placed')).toBe(true);
-  });
-
-  it('nudges toward debounceTime() only once an interval is on the map to starve it', () => {
-    const unlocked = findMilestone('debounce-time-unlocked');
-    const ctx = contextWith(0, 0);
-
-    expect(unlocked.isTriggered(ctx)).toBe(false);
-
-    ctx.state.flags.everPlacedInterval = true;
-    expect(unlocked.isTriggered(ctx)).toBe(true);
-  });
-
-  it('anchors each time-windowed step on its own kind still waiting on a window', () => {
-    const windowed = [
-      { kind: 'debounceTime', step: 'debounce-time-placed' },
-      { kind: 'throttleTime', step: 'throttle-time-placed' },
-    ] as const;
-
-    for (const { kind, step } of windowed) {
-      const placed = findMilestone(step);
-      const ctx = contextWith(0, 0);
-      const machine = addMachine(ctx.state, kind, { x: 3, y: 2 }, null, 'east');
-
-      expect(placed.isTriggered(ctx)).toBe(true);
-      expect(placed.autoCompleteWhen?.(ctx)).toBe(false);
-
-      reconfigureMachine(ctx.state, machine.position, { kind, ticks: 4 });
-      expect(placed.autoCompleteWhen?.(ctx)).toBe(true);
-    }
-  });
-
-  it('nudges toward throttleTime() only once the opposite edge has been placed', () => {
-    const unlocked = findMilestone('throttle-time-unlocked');
-    const ctx = contextWith(0, 0);
-
-    expect(unlocked.isTriggered(ctx)).toBe(false);
-
-    ctx.state.flags.everPlacedDebounceTime = true;
-    expect(unlocked.isTriggered(ctx)).toBe(true);
-  });
-
-  it('groups both time-windowed pairs the same way', () => {
-    expect(groupContaining('debounce-time-unlocked')).toEqual(DEBOUNCE_TIME_INTRO_GROUP);
-    expect(isGroupHallmark('debounce-time-placed')).toBe(true);
-    expect(groupContaining('throttle-time-unlocked')).toEqual(THROTTLE_TIME_INTRO_GROUP);
-    expect(isGroupHallmark('throttle-time-placed')).toBe(true);
   });
 });

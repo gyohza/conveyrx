@@ -23,7 +23,6 @@ import { makeSource } from '@sim/content/sources';
 import { MATERIALS } from '@sim/content/materials';
 import { SELL_METHOD_NAMES, sellMethodTileLabel } from '@sim/content/market';
 import { MACHINE_DEFS, isJoinKind } from '@sim/content/machine-defs';
-import { ticksToMs } from '@sim/content/timing';
 import { place, reconfigureMachine, redirectConveyor } from '@sim/core/editing';
 import { findSource } from '@sim/core/grid';
 import { createSubscription } from '@sim/core/subscriber';
@@ -45,8 +44,6 @@ function buildTextures(): GameTextures {
       take: distinctTexture(),
       zip: distinctTexture(),
       combineLatest: distinctTexture(),
-      debounceTime: distinctTexture(),
-      throttleTime: distinctTexture(),
     },
     conveyor: distinctTexture(),
     conveyorCurve: distinctTexture(),
@@ -1227,19 +1224,5 @@ describe('cellLabelFontSize', () => {
       const { tileRows, nameSplit } = MACHINE_DEFS[kind];
       expect(tileRows ?? nameSplit).toBeDefined();
     }
-  });
-
-  it("carries a wrapped name's argument inside the parens of its tail", () => {
-    const state = emptyState();
-    const machine = addMachine(state, 'debounceTime', { x: 0, y: 0 }, 4);
-
-    expect(machineTileRows(machine)).toEqual(['debounce', `Time(${ticksToMs(4)})`]);
-  });
-
-  it('shows a wrapped name still waiting on its argument as an empty question, not as set args', () => {
-    const state = emptyState();
-    const machine = addMachine(state, 'debounceTime', { x: 0, y: 0 }, null);
-
-    expect(machineTileRows(machine)).toEqual(['debounce', 'Time(?)']);
   });
 });

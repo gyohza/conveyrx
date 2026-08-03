@@ -13,23 +13,6 @@ export const ZIP_COST = 60;
  * moment it unlocks — it has to be bought back out of the streams it does not consume.
  */
 export const COMBINE_LATEST_COST = 480;
-/**
- * Flat, unlike `take`'s per-unit scale: a longer quiet window is not a stronger machine, it is a
- * greedier one — it collapses more of the burst and throws away more packets. Pricing the window
- * would read as buying power where the player is really choosing how much to destroy.
- *
- * Deliberately above {@link INTERVAL_COST}, because its unlock gate offers cash as the escape hatch
- * around `everPlacedInterval`: priced any lower, the escape hatch would open the operator before the
- * endless stream it exists to fail against is even affordable.
- */
-export const DEBOUNCE_TIME_COST = 260;
-
-/**
- * Above {@link DEBOUNCE_TIME_COST} for the same reason that one sits above {@link INTERVAL_COST}:
- * `throttleTime` is the contrast to the trailing-edge wait, and its gate's cash branch must not
- * open it before the operator it is a contrast to.
- */
-export const THROTTLE_TIME_COST = 320;
 
 export const SUBSCRIBER_COST = 5;
 export const START_CASH = 55;

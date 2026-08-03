@@ -53,27 +53,6 @@ export function unlockGateFor(toolKind: UnlockableToolKind): GateCondition {
           { kind: 'cash', threshold: buildCost({ type: 'machine', kind: 'zip' }) },
         ],
       };
-    // The lesson only lands against a stream that never pauses, so it waits on `interval` being
-    // placed rather than on anything sold: without one, "it emits nothing at all" is just a
-    // broken-looking tile.
-    case 'debounceTime':
-      return {
-        kind: 'any',
-        conditions: [
-          { kind: 'flag', flag: 'everPlacedInterval' },
-          { kind: 'cash', threshold: buildCost({ type: 'machine', kind: 'debounceTime' }) },
-        ],
-      };
-    // The contrast only reads once the trailing edge has actually been felt — watching a debounce
-    // starve on an endless stream is what makes "the first one, not the last one" mean anything.
-    case 'throttleTime':
-      return {
-        kind: 'any',
-        conditions: [
-          { kind: 'flag', flag: 'everPlacedDebounceTime' },
-          { kind: 'cash', threshold: buildCost({ type: 'machine', kind: 'throttleTime' }) },
-        ],
-      };
     case 'combineLatest':
       return {
         kind: 'any',

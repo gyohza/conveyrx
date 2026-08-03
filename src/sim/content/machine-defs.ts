@@ -1,17 +1,5 @@
-import type {
-  DebounceTimeMachineEntity,
-  JoinMachineEntity,
-  MachineEntity,
-  MachineKind,
-  ThrottleTimeMachineEntity,
-} from '../core/entities';
-import {
-  COMBINE_LATEST_COST,
-  DEBOUNCE_TIME_COST,
-  FILTER_COST,
-  THROTTLE_TIME_COST,
-  ZIP_COST,
-} from './economy';
+import type { JoinMachineEntity, MachineEntity, MachineKind } from '../core/entities';
+import { COMBINE_LATEST_COST, FILTER_COST, ZIP_COST } from './economy';
 import { MATERIALS } from './materials';
 import type { MaterialId } from './materials';
 import type { RecipeId } from './recipes';
@@ -27,8 +15,6 @@ export interface MachineDef {
   availableRecipes?: RecipeId[];
   filterableMaterials?: MaterialId[];
   availableCounts?: number[];
-  /** Quiet-window lengths, in ticks, a time-windowed operator can be configured with. */
-  availableTicks?: number[];
   /** Defaults to 1 — see {@link machineInputCount}. */
   inputs?: number;
   /**
@@ -39,7 +25,7 @@ export interface MachineDef {
   /**
    * Where the name breaks when it is too long for one legible row of a 48px tile. The tail keeps the
    * parens, so the argument rides inside them and the two rows still read as one exact call —
-   * `debounce` / `Time(600)`. Abbreviating is not an option: an RxJS name is borrowed, not coined,
+   * `combine` / `Latest()`. Abbreviating is not an option: an RxJS name is borrowed, not coined,
    * and has to be spelled the way RxJS spells it.
    */
   nameSplit?: readonly [head: string, tail: string];
@@ -96,28 +82,6 @@ export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
     inputs: 2,
     nameSplit: ['combine', 'Latest'],
   },
-  debounceTime: {
-    kind: 'debounceTime',
-    label: 'debounceTime()',
-    cost: DEBOUNCE_TIME_COST,
-    description: 'emits only after the stream goes quiet',
-    expandedDescription:
-      'Holds each packet back and waits. Every new arrival replaces the one it was holding and restarts the wait, so only the last packet of a burst ever gets out — everything before it is dropped. A stream that never pauses never gives it the silence it is waiting for, and nothing comes out at all.',
-    docsUrl: 'https://rxjs.dev/api/index/function/debounceTime',
-    availableTicks: [2, 4, 6, 8, 12],
-    nameSplit: ['debounce', 'Time'],
-  },
-  throttleTime: {
-    kind: 'throttleTime',
-    label: 'throttleTime()',
-    cost: THROTTLE_TIME_COST,
-    description: 'lets one packet through, then shuts for a while',
-    expandedDescription:
-      'Passes the packet that arrives when it is open, then closes for the configured window and drops everything that arrives behind it. The opposite edge to debounceTime(): that one waits for a pause and emits the last of a burst, this one emits the first and ignores the rest. A stream that never pauses still pays out here — one packet per window, forever.',
-    docsUrl: 'https://rxjs.dev/api/index/function/throttleTime',
-    availableTicks: [2, 4, 6, 8, 12],
-    nameSplit: ['throttle', 'Time'],
-  },
 };
 
 /**
@@ -140,20 +104,4 @@ export function isJoinKind(kind: MachineKind): boolean {
 
 export function isJoinMachine(machine: MachineEntity): machine is JoinMachineEntity {
   return isJoinKind(machine.kind);
-}
-
-/** An operator configured by a span of ticks rather than by a recipe, a material or a count. */
-export type WindowedMachineEntity = DebounceTimeMachineEntity | ThrottleTimeMachineEntity;
-
-/**
- * Derived from the def offering tick windows, not hand-listed, for the same reason as
- * {@link isJoinKind}: the arg picker, the tile label and the codegen all have to agree on which
- * kinds take a window, and a hand-kept list is what lets them drift.
- */
-export function isWindowedKind(kind: MachineKind): boolean {
-  return MACHINE_DEFS[kind].availableTicks !== undefined;
-}
-
-export function isWindowedMachine(machine: MachineEntity): machine is WindowedMachineEntity {
-  return isWindowedKind(machine.kind);
 }

@@ -2,7 +2,7 @@ import { MATERIALS } from '@sim/content/materials';
 import type { MaterialId } from '@sim/content/materials';
 import { RECIPES, isTupleRecipe } from '@sim/content/recipes';
 import type { RecipeDef } from '@sim/content/recipes';
-import { isJoinMachine, isWindowedMachine } from '@sim/content/machine-defs';
+import { isJoinMachine } from '@sim/content/machine-defs';
 import type {
   JoinMachineEntity,
   MachineEntity,
@@ -59,11 +59,6 @@ function operatorFor(machine: Exclude<MachineEntity, JoinMachineEntity>): string
     const allowLabels = machine.config.allow.map((material) => MATERIALS[material].label);
     if (allowLabels.length === 1) return `filter(value => value instanceof ${allowLabels[0]})`;
     return `filter(value => [${allowLabels.join(', ')}].some(T => value instanceof T))`;
-  }
-  if (isWindowedMachine(machine)) {
-    const { kind, config } = machine;
-    if (!config) return `${kind}(/* choose a window */)`;
-    return `${kind}(${ticksToMs(config.ticks)})`;
   }
   if (!machine.config) return 'take(/* choose a count */)';
   return `take(${machine.config.count})`;

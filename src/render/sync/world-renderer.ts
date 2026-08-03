@@ -1,10 +1,10 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
-import { MACHINE_DEFS, isJoinMachine, isWindowedMachine } from '@sim/content/machine-defs';
+import { MACHINE_DEFS, isJoinMachine } from '@sim/content/machine-defs';
 import { MATERIALS } from '@sim/content/materials';
 import { RECIPES } from '@sim/content/recipes';
 import { isTuple } from '@sim/core/packet';
 import type { PacketMaterial } from '@sim/core/packet';
-import { TICK_MS, ticksToMs } from '@sim/content/timing';
+import { TICK_MS } from '@sim/content/timing';
 import { SUBSCRIBER_COST } from '@sim/content/economy';
 import type { CreationKind } from '@sim/content/creation-kinds';
 import { findBaseEntryConveyor } from '@sim/core/base';
@@ -192,7 +192,6 @@ function machineSubLabel(machine: MachineEntity): string {
   if (machine.kind === 'filter') {
     return `pass ${machine.config.allow.map((m) => MATERIALS[m].shortLabel).join('')}`;
   }
-  if (isWindowedMachine(machine)) return `${ticksToMs(machine.config.ticks)}`;
   return `n = ${machine.config.count}`;
 }
 

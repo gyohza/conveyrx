@@ -39,7 +39,6 @@ export function emptyState(width = 8, height = 4, cash = 100): SimState {
       everPlacedTake: false,
       everPlacedFrom: false,
       everPlacedInterval: false,
-      everPlacedDebounceTime: false,
     },
     appliedExpansions: [],
     evalOrder: [],
@@ -148,20 +147,6 @@ export function addMachine(
         nextPort: 0,
         wasSubscribed: false,
       },
-    };
-  } else if (kind === 'debounceTime') {
-    machine = {
-      ...base,
-      kind,
-      config: config === null ? null : { ticks: (config as number) ?? 2 },
-      internal: { pending: null, quietTicks: 0 },
-    };
-  } else if (kind === 'throttleTime') {
-    machine = {
-      ...base,
-      kind,
-      config: config === null ? null : { ticks: (config as number) ?? 2 },
-      internal: { suppressedFor: 0, wasSubscribed: false },
     };
   } else if (kind === 'map') {
     machine = {
