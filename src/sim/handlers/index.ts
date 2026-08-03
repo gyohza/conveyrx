@@ -1,3 +1,4 @@
+import { combineLatestHandler } from './combine-latest';
 import { filterHandler } from './filter';
 import { mapHandler } from './map';
 import { registerHandlers } from './registry';
@@ -9,6 +10,7 @@ registerHandlers({
   filter: filterHandler,
   take: takeHandler,
   zip: zipHandler,
+  combineLatest: combineLatestHandler,
 });
 
 export { getHandler } from './registry';

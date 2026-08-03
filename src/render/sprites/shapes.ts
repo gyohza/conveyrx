@@ -223,6 +223,7 @@ export const MACHINE_TILE_PALETTE: Record<MachineKind, MachineTilePalette> = {
   filter: { fill: 0x0d9488, edge: 0x115e59, glyph: 0x042f2e, notch: 0x5eead4 },
   take: { fill: 0xbe123c, edge: 0x7f1d1d, glyph: 0x3f0413, notch: 0xfda4af },
   zip: { fill: 0xa16207, edge: 0x713f12, glyph: 0x422006, notch: 0xfde68a },
+  combineLatest: { fill: 0x9333ea, edge: 0x6b21a8, glyph: 0x3b0764, notch: 0xe9d5ff },
 };
 
 /** The operator name, its configured argument, and the same argument while still unconfigured — kept beside {@link MACHINE_TILE_PALETTE} because the glyph tone underneath is picked to contrast with them. */
@@ -256,12 +257,24 @@ function drawZipGlyph(g: Graphics, color: number): void {
   g.moveTo(5, 0).lineTo(11, 0).stroke(stroke);
 }
 
+/** Zip's merge, but each strand starts at a held dot rather than running off the edge — the two
+ * values it keeps, which is the whole difference between the two joins. */
+function drawCombineLatestGlyph(g: Graphics, color: number): void {
+  const stroke = { color, width: 2.5 };
+  g.circle(-7, -7, 3.5).fill({ color });
+  g.circle(-7, 7, 3.5).fill({ color });
+  g.moveTo(-3, -7).lineTo(4, 0).stroke(stroke);
+  g.moveTo(-3, 7).lineTo(4, 0).stroke(stroke);
+  g.moveTo(4, 0).lineTo(11, 0).stroke(stroke);
+}
+
 function paintMachineGlyph(g: Graphics, kind: MachineKind): void {
   const { glyph } = MACHINE_TILE_PALETTE[kind];
   if (kind === 'map') drawMapGlyph(g, glyph);
   else if (kind === 'filter') drawFilterGlyph(g, glyph);
   else if (kind === 'take') drawTakeGlyph(g, glyph);
   else if (kind === 'zip') drawZipGlyph(g, glyph);
+  else if (kind === 'combineLatest') drawCombineLatestGlyph(g, glyph);
 }
 
 /**

@@ -2,11 +2,11 @@ import type { SimState } from '@sim/core/state';
 
 export const SAVE_KEY = 'conveyrx.save.v1';
 /**
- * Bumped for tuple packets: `zip` lost its recipe config (a version-12 save's join tiles carry one),
- * and the join recipe it used to run moved onto `map`, whose recipe ids a restored map tile would
- * otherwise be missing. Discarded rather than migrated, same precedent as every prior bump.
+ * Bumped for `combineLatest`, the first machine kind to carry its own `internal` bookkeeping beyond
+ * `take`'s: a version-13 save has no shape for it. Discarded rather than migrated, same precedent as
+ * every prior bump.
  */
-const SAVE_VERSION = 13;
+const SAVE_VERSION = 14;
 
 interface SavePayload {
   version: number;

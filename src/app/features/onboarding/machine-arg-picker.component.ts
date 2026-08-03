@@ -1,6 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { takeCost } from '@sim/content/economy';
-import { MACHINE_DEFS } from '@sim/content/machine-defs';
+import { MACHINE_DEFS, isJoinMachine } from '@sim/content/machine-defs';
 import { MATERIALS } from '@sim/content/materials';
 import type { MaterialId } from '@sim/content/materials';
 import { RECIPES } from '@sim/content/recipes';
@@ -124,7 +124,7 @@ export class MachineArgPickerComponent {
 
   /**
    * A blocking onboarding splash takes precedence over this popover — see `isBlockingSplashActive`.
-   * A `zip` never opens one at all: its arguments are the streams wired into its sides, so it has
+   * A join never opens one at all: its arguments are the streams wired into its sides, so it has
    * nothing to pick and an empty popover would only imply otherwise.
    */
   protected readonly target = computed<PickerTarget | null>(() => {
@@ -134,7 +134,7 @@ export class MachineArgPickerComponent {
     const entity = findEntityAt(this.engine.state(), pos);
     if (!entity || entity.kind !== 'machine') return null;
     const machine = this.engine.state().machines[entity.id];
-    return machine.kind === 'zip' ? null : { pos, machine };
+    return isJoinMachine(machine) ? null : { pos, machine };
   });
 
   /** To the cell's right, matching the `of` observable arg picker's placement. */

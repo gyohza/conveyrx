@@ -14,14 +14,15 @@ import {
   cellCenter,
   cellLabelFontSize,
   craterField,
+  machineTileRows,
 } from './world-renderer';
 import { textWidthAt } from '../label-fit';
 import { FINAL_GRID, STAGE1_SOURCES, createStage1State } from '@sim/content/stage1-layout';
-import type { SourceSpec } from '@sim/core/entities';
+import type { MachineKind, SourceSpec } from '@sim/core/entities';
 import { makeSource } from '@sim/content/sources';
 import { MATERIALS } from '@sim/content/materials';
 import { SELL_METHOD_NAMES, sellMethodTileLabel } from '@sim/content/market';
-import { MACHINE_DEFS } from '@sim/content/machine-defs';
+import { MACHINE_DEFS, isJoinKind } from '@sim/content/machine-defs';
 import { place, reconfigureMachine, redirectConveyor } from '@sim/core/editing';
 import { findSource } from '@sim/core/grid';
 import { createSubscription } from '@sim/core/subscriber';
@@ -42,6 +43,7 @@ function buildTextures(): GameTextures {
       filter: distinctTexture(),
       take: distinctTexture(),
       zip: distinctTexture(),
+      combineLatest: distinctTexture(),
     },
     conveyor: distinctTexture(),
     conveyorCurve: distinctTexture(),
@@ -1200,9 +1202,26 @@ describe('cellLabelFontSize', () => {
   });
 
   it('fits every operator name onto its machine tile', () => {
-    for (const def of Object.values(MACHINE_DEFS)) {
-      const size = cellLabelFontSize(def.label, MACHINE_NAME_SIZE, MACHINE_NAME_MIN_SIZE);
-      expect(textWidthAt(def.label, size)).toBeLessThanOrEqual(LABEL_MAX_WIDTH);
+    for (const kind of Object.keys(MACHINE_DEFS) as MachineKind[]) {
+      const [name, sub] = machineTileRows(addMachine(emptyState(), kind, { x: 0, y: 0 }));
+      const nameSize = cellLabelFontSize(name, MACHINE_NAME_SIZE, MACHINE_NAME_MIN_SIZE);
+      expect(textWidthAt(name, nameSize)).toBeLessThanOrEqual(LABEL_MAX_WIDTH);
+      expect(textWidthAt(sub, cellLabelFontSize(sub))).toBeLessThanOrEqual(LABEL_MAX_WIDTH);
+    }
+  });
+
+  it('spends the second row on the rest of a name too long for one, not on an abbreviation', () => {
+    const [name, sub] = machineTileRows(addMachine(emptyState(), 'combineLatest', { x: 0, y: 0 }));
+
+    expect(name + sub).toBe(MACHINE_DEFS.combineLatest.label);
+  });
+
+  it('leaves no join without both of its rows spelled out, since it has no arguments to fill them', () => {
+    const joins = (Object.keys(MACHINE_DEFS) as MachineKind[]).filter(isJoinKind);
+
+    expect(joins.length).toBeGreaterThan(0);
+    for (const kind of joins) {
+      expect(MACHINE_DEFS[kind].tileRows).toBeDefined();
     }
   });
 });

@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { MACHINE_DEFS } from '@sim/content/machine-defs';
+import { MACHINE_DEFS, isJoinMachine } from '@sim/content/machine-defs';
 import { MATERIALS } from '@sim/content/materials';
 import type { MachineEntity, SourceSpec } from '@sim/core/entities';
 import { findEntityAt } from '@sim/core/grid';
@@ -64,9 +64,9 @@ export class StatusStripComponent {
     return this.engine.state().machines[entity.id];
   });
 
-  /** `zip` is the one operator with nothing to pick — it takes streams, not arguments. */
+  /** A join has nothing to pick — it takes streams, not arguments. */
   protected needsConfig(machine: MachineEntity): boolean {
-    return machine.kind !== 'zip' && machine.config === null;
+    return !isJoinMachine(machine) && machine.config === null;
   }
 
   protected readonly hoveringFrozenFunction = computed(() => {

@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { buildCost } from '@sim/core/editing';
 import { COAL_SEAM_EXPANSION_ID, STAGE1_SINK_POS } from '@sim/content/stage1-layout';
 import {
+  COMBINE_LATEST_UNLOCK_STEEL_SALE_COUNT,
   FILTER_UNLOCK_SLAG_SALE_COUNT,
   ZIP_UNLOCK_CARBON_SALE_COUNT,
 } from '@sim/content/unlock-gates';
 import { addConveyor, addMachine, addObservable, emptyState } from '@sim/testing/state-builder';
 import type { MilestoneContext } from './milestones';
 import {
+  COMBINE_LATEST_INTRO_GROUP,
   FILTER_INTRO_GROUP,
   INTERVAL_INTRO_GROUP,
   MILESTONES,
@@ -368,5 +370,35 @@ describe('join milestones', () => {
   it('groups the two join steps so a mid-group reload restarts them together', () => {
     expect(groupContaining('zip-unlocked')).toEqual(ZIP_INTRO_GROUP);
     expect(isGroupHallmark('zip-placed')).toBe(true);
+  });
+
+  it('nudges toward combineLatest() only once steel has actually been sold', () => {
+    const unlocked = findMilestone('combine-latest-unlocked');
+    const ctx = contextWith(0, 0);
+
+    expect(unlocked.isTriggered(ctx)).toBe(false);
+
+    ctx.state.economy.materialSaleCounts.steel = COMBINE_LATEST_UNLOCK_STEEL_SALE_COUNT;
+    expect(unlocked.isTriggered(ctx)).toBe(true);
+  });
+
+  it('anchors the combineLatest step on its own unwired join, not on a zip', () => {
+    const placed = findMilestone('combine-latest-placed');
+    const ctx = contextWith(0, 0);
+    addMachine(ctx.state, 'zip', { x: 6, y: 2 }, undefined, 'east');
+    addMachine(ctx.state, 'combineLatest', { x: 3, y: 2 }, undefined, 'east');
+    addConveyor(ctx.state, { x: 2, y: 2 }, 'east');
+
+    expect(placed.isTriggered(ctx)).toBe(true);
+    expect(placed.autoCompleteWhen?.(ctx)).toBe(false);
+    expect(placed.anchor).toMatchObject({ kind: 'grid' });
+
+    addConveyor(ctx.state, { x: 3, y: 1 }, 'south');
+    expect(placed.autoCompleteWhen?.(ctx)).toBe(true);
+  });
+
+  it('groups the two combineLatest steps the same way', () => {
+    expect(groupContaining('combine-latest-unlocked')).toEqual(COMBINE_LATEST_INTRO_GROUP);
+    expect(isGroupHallmark('combine-latest-placed')).toBe(true);
   });
 });

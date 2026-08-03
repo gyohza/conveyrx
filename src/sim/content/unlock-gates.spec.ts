@@ -3,10 +3,12 @@ import { buildCost } from '../core/editing';
 import { isGateSatisfied } from '../core/gate-condition';
 import { emptyState } from '../testing/state-builder';
 import {
+  COMBINE_LATEST_UNLOCK_STEEL_SALE_COUNT,
   FILTER_UNLOCK_SLAG_SALE_COUNT,
   ZIP_UNLOCK_CARBON_SALE_COUNT,
   unlockGateFor,
 } from './unlock-gates';
+import { COPPER_FLATS_STEEL_COUNT } from './stage1-layout';
 import { CREATION_KINDS } from './creation-kinds';
 
 describe('unlockGateFor', () => {
@@ -73,5 +75,32 @@ describe('zip unlock', () => {
     state.economy.peakCash = buildCost({ type: 'machine', kind: 'zip' });
 
     expect(isGateSatisfied(state, unlockGateFor('zip'))).toBe(true);
+  });
+});
+
+describe('combineLatest unlock', () => {
+  it('opens on steel sold, so the contrast lands only after zip has been felt', () => {
+    const state = emptyState();
+    state.economy.peakCash = 0;
+    const gate = unlockGateFor('combineLatest');
+
+    expect(isGateSatisfied(state, gate)).toBe(false);
+
+    state.economy.materialSaleCounts.steel = COMBINE_LATEST_UNLOCK_STEEL_SALE_COUNT;
+    expect(isGateSatisfied(state, gate)).toBe(true);
+  });
+
+  it('lands clear of Copper Flats, so the two reveals stagger instead of arriving together', () => {
+    expect(COMBINE_LATEST_UNLOCK_STEEL_SALE_COUNT).toBeGreaterThan(COPPER_FLATS_STEEL_COUNT);
+  });
+
+  it('also opens on cash alone, at the price that stops it simply replacing zip', () => {
+    const state = emptyState();
+    state.economy.peakCash = buildCost({ type: 'machine', kind: 'combineLatest' });
+
+    expect(isGateSatisfied(state, unlockGateFor('combineLatest'))).toBe(true);
+    expect(buildCost({ type: 'machine', kind: 'combineLatest' })).toBeGreaterThan(
+      buildCost({ type: 'machine', kind: 'zip' }),
+    );
   });
 });

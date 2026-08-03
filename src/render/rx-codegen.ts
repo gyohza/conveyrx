@@ -2,12 +2,13 @@ import { MATERIALS } from '@sim/content/materials';
 import type { MaterialId } from '@sim/content/materials';
 import { RECIPES, isTupleRecipe } from '@sim/content/recipes';
 import type { RecipeDef } from '@sim/content/recipes';
+import { isJoinMachine } from '@sim/content/machine-defs';
 import type {
+  JoinMachineEntity,
   MachineEntity,
   SourceYield,
   SinkEntity,
   ObservableEntity,
-  ZipMachineEntity,
 } from '@sim/core/entities';
 import { observableAtInput, traceObservableChain } from '@sim/core/routing';
 import { observableCap } from '@sim/core/observable';
@@ -48,7 +49,7 @@ function mapCallback(recipe: RecipeDef): string {
   return `map(${binding} => new ${MATERIALS[recipe.to].label}(${params.join(', ')}))`;
 }
 
-function operatorFor(machine: Exclude<MachineEntity, ZipMachineEntity>): string {
+function operatorFor(machine: Exclude<MachineEntity, JoinMachineEntity>): string {
   if (machine.kind === 'map') {
     if (!machine.config) return 'map(/* choose a recipe */)';
     return mapCallback(RECIPES[machine.config.recipeId]);
@@ -63,10 +64,10 @@ function operatorFor(machine: Exclude<MachineEntity, ZipMachineEntity>): string 
   return `take(${machine.config.count})`;
 }
 
-function nonZipOperators(machines: readonly MachineEntity[]): string[] {
+function pipeableOperators(machines: readonly MachineEntity[]): string[] {
   return machines
     .filter(
-      (machine): machine is Exclude<MachineEntity, ZipMachineEntity> => machine.kind !== 'zip',
+      (machine): machine is Exclude<MachineEntity, JoinMachineEntity> => !isJoinMachine(machine),
     )
     .map(operatorFor);
 }
@@ -76,29 +77,42 @@ function pipeExpr(emission: string, operators: string[]): string {
   return `${emission}.pipe(\n${operators.map((operator) => `    ${operator}`).join(',\n')}\n)`;
 }
 
+/** `zip(a$, b$)` and `combineLatest([a$, b$])` — each spelled the way its own RxJS signature reads,
+ * never the pipeable `zipWith`/`combineLatestWith` form: the in-game tool is literally named after
+ * the standalone function, and generated code should show the exact operator the player placed. */
+function joinCall(join: JoinMachineEntity, primary: string, partner: string): string {
+  return join.kind === 'zip'
+    ? `zip(${primary}, ${partner})`
+    : `combineLatest([${primary}, ${partner}])`;
+}
+
 /**
- * A join reads as the standalone `zip(a$, b$)`, not the pipeable `zipWith` — the in-game tool is
- * literally named `zip()`, and generated code should show the player the exact operator they placed
- * rather than a same-but-differently-spelled pipeable form. The stream on the join's other input is
- * named, not inlined — it is a real observable declared above, and `zip()` subscribes to it
- * internally, which is why nothing ever calls `.subscribe()` on it directly.
+ * The stream on the join's other input is named, not inlined — it is a real observable declared
+ * above, and the join subscribes to it internally, which is why nothing ever calls `.subscribe()`
+ * on it directly.
  *
- * `zip()` takes no callback and never appears with one: it emits the pair exactly as it packed it,
- * and turning that pair into a product is the job of whatever `map` the player puts behind it.
+ * Neither join takes a callback, and neither ever appears with one: they emit the pair exactly as
+ * they packed it, and turning that pair into a product is the job of whatever `map` the player puts
+ * behind it.
  */
 function joinedExpression(
   state: SimState,
   emission: string,
   leading: string[],
   machines: readonly MachineEntity[],
-  zipIndex: number,
+  joinIndex: number,
 ): string {
-  const zipMachine = machines[zipIndex] as ZipMachineEntity;
-  const preZip = pipeExpr(emission, [...leading, ...nonZipOperators(machines.slice(0, zipIndex))]);
-  const partner = observableAtInput(state, zipMachine, 1);
+  const join = machines[joinIndex] as JoinMachineEntity;
+  const preJoin = pipeExpr(emission, [
+    ...leading,
+    ...pipeableOperators(machines.slice(0, joinIndex)),
+  ]);
+  const partner = observableAtInput(state, join, 1);
   const partnerVar = partner ? observableVarName(state, partner) : '/* connect a second stream */';
-  const postZip = nonZipOperators(machines.slice(zipIndex + 1));
-  return pipeExpr(`zip(${preZip}, ${partnerVar})`, postZip);
+  return pipeExpr(
+    joinCall(join, preJoin, partnerVar),
+    pipeableOperators(machines.slice(joinIndex + 1)),
+  );
 }
 
 function sinkConsumer(sink: SinkEntity): string {
@@ -187,11 +201,11 @@ export function declareObservable(
   const emission = emissionFor(observable, values);
   const leading = leadingOperators(observable, materialsVar);
 
-  const zipIndex = machines.findIndex((machine) => machine.kind === 'zip');
+  const joinIndex = machines.findIndex(isJoinMachine);
   const expression =
-    zipIndex === -1
-      ? pipeExpr(emission, [...leading, ...nonZipOperators(machines)])
-      : joinedExpression(state, emission, leading, machines, zipIndex);
+    joinIndex === -1
+      ? pipeExpr(emission, [...leading, ...pipeableOperators(machines)])
+      : joinedExpression(state, emission, leading, machines, joinIndex);
 
   const declaration = `const ${varName} = ${expression};`;
   const statement = needsMaterialsLookup(observable)

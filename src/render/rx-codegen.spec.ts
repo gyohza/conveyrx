@@ -290,13 +290,16 @@ describe('declareObservable', () => {
 });
 
 describe('joins', () => {
-  function boardWithJoin(mapRecipe: 'makeSteel' | null = 'makeSteel') {
+  function boardWithJoin(
+    mapRecipe: 'makeSteel' | null = 'makeSteel',
+    joinKind: 'zip' | 'combineLatest' = 'zip',
+  ) {
     const state = emptyState(8, 5);
     const iron = addObservable(state, { x: 3, y: 0 }, { kind: 'from', sequence: ['iron'] });
     addConveyor(state, { x: 3, y: 1 }, 'south');
     const carbon = addObservable(state, { x: 1, y: 2 }, { kind: 'from', sequence: ['carbon'] });
     addConveyor(state, { x: 2, y: 2 }, 'east');
-    addMachine(state, 'zip', { x: 3, y: 2 }, undefined, 'east');
+    addMachine(state, joinKind, { x: 3, y: 2 }, undefined, 'east');
     addConveyor(state, { x: 4, y: 2 }, 'east');
     addMachine(state, 'map', { x: 5, y: 2 }, mapRecipe, 'east');
     addConveyor(state, { x: 6, y: 2 }, 'east');
@@ -353,5 +356,33 @@ describe('joins', () => {
 
     expect(feedsAnotherStream(state, carbon)).toBe(true);
     expect(feedsAnotherStream(state, iron)).toBe(false);
+  });
+
+  it('spells combineLatest() with its array of streams, never the pipeable form', () => {
+    const { state, iron } = boardWithJoin('makeSteel', 'combineLatest');
+
+    const code = declareObservable(state, iron, observableVarName(state, iron));
+
+    expect(code).toContain("combineLatest([from([iron1Materials.get('a')]), carbon2$])");
+    expect(code).not.toContain('combineLatestWith');
+  });
+
+  it('leaves the product to the map behind combineLatest, same as zip', () => {
+    const { state, iron } = boardWithJoin('makeSteel', 'combineLatest');
+
+    expect(declareObservable(state, iron, observableVarName(state, iron))).toContain(
+      'map(([iron, carbon]) => new Steel(iron, carbon))',
+    );
+  });
+
+  it('says what is missing when only one stream is wired into a combineLatest', () => {
+    const state = emptyState(8, 5);
+    const iron = addObservable(state, { x: 3, y: 0 }, { kind: 'from', sequence: ['iron'] });
+    addConveyor(state, { x: 3, y: 1 }, 'south');
+    addMachine(state, 'combineLatest', { x: 3, y: 2 }, undefined, 'east');
+
+    expect(declareObservable(state, iron, observableVarName(state, iron))).toContain(
+      "combineLatest([from([ironMaterials.get('a')]), /* connect a second stream */])",
+    );
   });
 });

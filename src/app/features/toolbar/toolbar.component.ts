@@ -116,7 +116,7 @@ export class ToolbarComponent {
 
   protected readonly operatorButtons = computed<ToolButton[]>(() => {
     const state = this.engine.state();
-    return (['map', 'filter', 'take', 'zip'] as const)
+    return (['map', 'filter', 'take', 'zip', 'combineLatest'] as const)
       .map((kind) => {
         const def = MACHINE_DEFS[kind];
         return {

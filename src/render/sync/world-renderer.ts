@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
-import { MACHINE_DEFS } from '@sim/content/machine-defs';
+import { MACHINE_DEFS, isJoinMachine } from '@sim/content/machine-defs';
 import { MATERIALS } from '@sim/content/materials';
 import { RECIPES } from '@sim/content/recipes';
 import { isTuple } from '@sim/core/packet';
@@ -175,14 +175,14 @@ export function cellCenter(pos: GridPos): { x: number; y: number } {
 
 /** What sits under a machine's name: its arguments only, never the name again — the tile already
  * carries `take()` above, so repeating it in `take 3` just spends the cell's width twice. */
-/** `zip` takes its arguments as the streams wired into its sides, so it is never waiting on a menu
+/** A join takes its arguments as the streams wired into its sides, so it is never waiting on a menu
  * the way every other operator is — it reads as configured from the moment it is placed. */
 function isConfigured(machine: MachineEntity): boolean {
-  return machine.kind === 'zip' || machine.config !== null;
+  return isJoinMachine(machine) || machine.config !== null;
 }
 
 function machineSubLabel(machine: MachineEntity): string {
-  if (machine.kind === 'zip') return 'pairs';
+  if (isJoinMachine(machine)) return '';
   if (!machine.config) return 'set args';
   if (machine.kind === 'map') {
     const recipe = RECIPES[machine.config.recipeId];
@@ -193,6 +193,13 @@ function machineSubLabel(machine: MachineEntity): string {
     return `pass ${machine.config.allow.map((m) => MATERIALS[m].shortLabel).join('')}`;
   }
   return `n = ${machine.config.count}`;
+}
+
+/** The two rows of text a machine tile carries: its name, and its arguments underneath — unless the
+ * kind spells both rows out itself, which only a join, having no arguments to show, ever does. */
+export function machineTileRows(machine: MachineEntity): [name: string, sub: string] {
+  const { tileRows, label } = MACHINE_DEFS[machine.kind];
+  return tileRows ? [...tileRows] : [label, machineSubLabel(machine)];
 }
 
 /**
@@ -551,16 +558,15 @@ export class WorldRenderer {
         tile.alpha = STRANDED_ALPHA;
         this.addStrandedMark(machine.position);
       }
-      const def = MACHINE_DEFS[machine.kind];
+      const [nameText, subText] = machineTileRows(machine);
       const center = cellCenter(machine.position);
       const name = makeLabel(
-        def.label,
-        cellLabelFontSize(def.label, MACHINE_NAME_SIZE, MACHINE_NAME_MIN_SIZE),
+        nameText,
+        cellLabelFontSize(nameText, MACHINE_NAME_SIZE, MACHINE_NAME_MIN_SIZE),
         MACHINE_LABEL_COLOR,
         true,
       );
       name.position.set(center.x, center.y - 5);
-      const subText = machineSubLabel(machine);
       const sub = makeLabel(
         subText,
         cellLabelFontSize(subText),

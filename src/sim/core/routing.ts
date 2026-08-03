@@ -1,3 +1,4 @@
+import { isJoinMachine } from '../content/machine-defs';
 import type { MaterialId } from '../content/materials';
 import { RECIPES, isTupleRecipe } from '../content/recipes';
 import { findBaseEntryConveyor } from './base';
@@ -450,7 +451,7 @@ export function traceUpstreamObservable(
  * Seeded from `observable.yields` whatever the kind: no creation operator settles on a material
  * before it emits it, so what a stream *could* carry is always the source's whole yield list.
  *
- * A tuple is not a material, so a `zip` empties the set; a `map` configured with a tuple recipe
+ * A tuple is not a material, so a join empties the set; a `map` configured with a tuple recipe
  * refills it with that recipe's product, since this walk follows one upstream path and never sees
  * what the join's other input carries.
  */
@@ -465,7 +466,7 @@ export function traceReachableMaterials(state: SimState, pos: GridPos): Set<Mate
       if (isTupleRecipe(recipe)) return new Set([recipe.to]);
       return reachable.has(recipe.from[0]) ? new Set([recipe.to]) : new Set();
     }
-    if (machine.kind === 'zip') return new Set<MaterialId>();
+    if (isJoinMachine(machine)) return new Set<MaterialId>();
     if (machine.kind === 'filter') {
       const { config } = machine;
       if (!config) return new Set<MaterialId>();

@@ -5,6 +5,14 @@ export const FILTER_COST = 110;
 /** Flat, and the cheapest operator with two inputs: `zip` only packs packets into a tuple — the
  * `map` that turns that tuple into a product is a second tile, priced by its recipe. */
 export const ZIP_COST = 60;
+
+/**
+ * Deliberately many times `ZIP_COST`, because `combineLatest` spends nothing: a single remembered
+ * carbon keeps pairing with every iron that follows it, so as a crafting machine it strictly beats
+ * the join it is meant to contrast with. The price is what stops it from simply replacing `zip` the
+ * moment it unlocks — it has to be bought back out of the streams it does not consume.
+ */
+export const COMBINE_LATEST_COST = 480;
 export const SUBSCRIBER_COST = 5;
 export const START_CASH = 55;
 

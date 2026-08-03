@@ -81,7 +81,8 @@ type MachineCostInput =
   | { kind: 'map'; recipeId: RecipeId }
   | { kind: 'filter' }
   | { kind: 'take'; count: number }
-  | { kind: 'zip' };
+  | { kind: 'zip' }
+  | { kind: 'combineLatest' };
 
 /** Single source of truth for pricing a machine kind — by its default config, a placed entity's own
  * config, or a pending {@link ConfigUpdate} — since all three only ever vary in `kind`/`recipeId`/`count`. */
@@ -295,13 +296,25 @@ function createMachineEntity(
   kind: MachineKind,
   pipeDirection: Direction | undefined,
 ): MachineEntity {
+  const inputCount = machineInputCount(kind);
   const base = {
     id,
     position,
-    inputs: Array.from({ length: machineInputCount(kind) }, () => createPort(1)),
+    inputs: Array.from({ length: inputCount }, () => createPort(1)),
     outputs: [createPort(1)],
     pipeDirection,
   };
+  if (kind === 'combineLatest') {
+    return {
+      ...base,
+      kind,
+      internal: {
+        latest: Array.from({ length: inputCount }, () => null),
+        nextPort: 0,
+        wasSubscribed: false,
+      },
+    };
+  }
   if (kind === 'map' || kind === 'filter' || kind === 'zip') {
     return { ...base, internal: undefined, kind, config: null };
   }

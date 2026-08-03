@@ -1,6 +1,8 @@
 import { buildCost } from '../core/editing';
+import type { MachineKind } from '../core/entities';
 import type { GateCondition } from '../core/gate-condition';
 import { CREATION_KINDS } from './creation-kinds';
+import type { CreationKind } from './creation-kinds';
 
 /** Chosen so the "slag costs money" lesson (`slag-reaches-subscriber`) lands more than once before
  * `filter` arrives to fix it — one bad sale could be a fluke, two is a pattern. */
@@ -13,7 +15,14 @@ export const FILTER_UNLOCK_SLAG_SALE_COUNT = 2;
  */
 export const ZIP_UNLOCK_CARBON_SALE_COUNT = 4;
 
-export type UnlockableToolKind = 'of' | 'from' | 'interval' | 'map' | 'filter' | 'take' | 'zip';
+/**
+ * Chosen to land well clear of Copper Flats (steel sold ≥ 8), so the two reveals stagger rather than
+ * arriving together. `combineLatest` is the contrast to `zip`, and a contrast only reads once the
+ * player has actually felt the thing it contrasts with: both halves being spent, steel after steel.
+ */
+export const COMBINE_LATEST_UNLOCK_STEEL_SALE_COUNT = 16;
+
+export type UnlockableToolKind = CreationKind | MachineKind;
 
 /**
  * The single source of truth for what unlocks each build-tool button — consumed by both the
@@ -42,6 +51,18 @@ export function unlockGateFor(toolKind: UnlockableToolKind): GateCondition {
         conditions: [
           { kind: 'production', material: 'carbon', count: ZIP_UNLOCK_CARBON_SALE_COUNT },
           { kind: 'cash', threshold: buildCost({ type: 'machine', kind: 'zip' }) },
+        ],
+      };
+    case 'combineLatest':
+      return {
+        kind: 'any',
+        conditions: [
+          {
+            kind: 'production',
+            material: 'steel',
+            count: COMBINE_LATEST_UNLOCK_STEEL_SALE_COUNT,
+          },
+          { kind: 'cash', threshold: buildCost({ type: 'machine', kind: 'combineLatest' }) },
         ],
       };
   }

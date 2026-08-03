@@ -122,16 +122,27 @@ export function addMachine(
   pipeDirection?: Direction,
 ): MachineEntity {
   const id = state.nextEntityId++;
+  const inputCount = machineInputCount(kind);
   const base = {
     id,
     position: pos,
-    inputs: Array.from({ length: machineInputCount(kind) }, () => createPort(1)),
+    inputs: Array.from({ length: inputCount }, () => createPort(1)),
     outputs: [createPort(1)],
     pipeDirection,
   };
   let machine: MachineEntity;
   if (kind === 'zip') {
     machine = { ...base, internal: undefined, kind };
+  } else if (kind === 'combineLatest') {
+    machine = {
+      ...base,
+      kind,
+      internal: {
+        latest: Array.from({ length: inputCount }, () => null),
+        nextPort: 0,
+        wasSubscribed: false,
+      },
+    };
   } else if (kind === 'map') {
     machine = {
       ...base,

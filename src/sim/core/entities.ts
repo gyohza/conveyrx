@@ -2,9 +2,10 @@ import type { MaterialId } from '../content/materials';
 import type { RecipeId } from '../content/recipes';
 import type { CreationKind } from '../content/creation-kinds';
 import type { Direction, EntityId, GridPos, PacketId } from './types';
+import type { PacketMaterial } from './packet';
 import type { Port } from './port';
 
-export type MachineKind = 'map' | 'filter' | 'take' | 'zip';
+export type MachineKind = 'map' | 'filter' | 'take' | 'zip' | 'combineLatest';
 
 export interface SourceYield {
   material: MaterialId;
@@ -38,6 +39,18 @@ export interface TakeConfig {
 export interface TakeInternal {
   passed: number;
   observableWasSubscribed: boolean;
+}
+
+/**
+ * What a `combineLatest` remembers between emissions: the last material each input delivered, and
+ * which input it should serve next. `latest` starts all-`null` and is emptied again on every fresh
+ * subscription — a remembered packet surviving an unsubscribe would let one carbon go on making
+ * steel forever across runs, which is one exploit past the "nothing is consumed" lesson.
+ */
+export interface CombineLatestInternal {
+  latest: (PacketMaterial | null)[];
+  nextPort: number;
+  wasSubscribed: boolean;
 }
 
 interface MachineEntityBase {
@@ -74,18 +87,28 @@ export interface TakeMachineEntity extends Omit<MachineEntityBase, 'internal'> {
 }
 
 /**
- * The one machine with more than one input port, and the only one with nothing to configure: `zip`
- * takes its arguments as streams wired into its sides, not as a recipe picked off a menu. Its ports
- * stay capacity-1 like every other machine's, so a partner that never arrives backs packets up the
- * conveyor rather than growing an unbounded internal buffer — RxJS `zip`'s real footgun made
- * physical instead of invisible.
+ * A join takes its arguments as the streams wired into its sides, not as a recipe picked off a menu,
+ * so it is the one shape of machine with nothing to configure. Its ports stay capacity-1 like every
+ * other machine's, so a partner that never arrives backs packets up the conveyor rather than growing
+ * an unbounded internal buffer — RxJS `zip`'s real footgun made physical instead of invisible.
  */
 export interface ZipMachineEntity extends MachineEntityBase {
   kind: 'zip';
 }
 
+/**
+ * The same two ports as {@link ZipMachineEntity} and the opposite bookkeeping: it consumes nothing,
+ * reusing whatever each input delivered last, which is why it needs somewhere to keep those values.
+ */
+export interface CombineLatestMachineEntity extends Omit<MachineEntityBase, 'internal'> {
+  kind: 'combineLatest';
+  internal: CombineLatestInternal;
+}
+
+export type JoinMachineEntity = ZipMachineEntity | CombineLatestMachineEntity;
+
 export type MachineEntity =
-  MapMachineEntity | FilterMachineEntity | TakeMachineEntity | ZipMachineEntity;
+  MapMachineEntity | FilterMachineEntity | TakeMachineEntity | JoinMachineEntity;
 
 /**
  * No `direction` field: like machines, an observable's output side is derived from adjacent conveyor

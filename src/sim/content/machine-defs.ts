@@ -1,5 +1,5 @@
-import type { MachineKind } from '../core/entities';
-import { FILTER_COST, ZIP_COST } from './economy';
+import type { MachineEntity, MachineKind, JoinMachineEntity } from '../core/entities';
+import { COMBINE_LATEST_COST, FILTER_COST, ZIP_COST } from './economy';
 import { MATERIALS } from './materials';
 import type { MaterialId } from './materials';
 import type { RecipeId } from './recipes';
@@ -17,6 +17,13 @@ export interface MachineDef {
   availableCounts?: number[];
   /** Defaults to 1 — see {@link machineInputCount}. */
   inputs?: number;
+  /**
+   * The tile's two rows of text, spelled out rather than derived. Only a join sets this: with no
+   * arguments to put on the second row it spends that row either on a hint, or — where the name is
+   * too long to stay legible on one row of a 48px tile — on the rest of its own name. Abbreviating
+   * is not an option: an RxJS name is borrowed and has to be spelled exactly.
+   */
+  tileRows?: readonly [string, string];
 }
 
 export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
@@ -57,6 +64,18 @@ export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
       'Waits until both of its inputs have a packet, then emits the two of them as one tuple and consumes both. Its arguments are the streams wired into its sides, so there is nothing to configure — and it transforms nothing: a tuple is a pair of materials, not a product, so put a map() behind it to turn the pair into something a Subscriber can sell.',
     docsUrl: 'https://rxjs.dev/api/index/function/zip',
     inputs: 2,
+    tileRows: ['zip()', 'pairs'],
+  },
+  combineLatest: {
+    kind: 'combineLatest',
+    label: 'combineLatest()',
+    cost: COMBINE_LATEST_COST,
+    description: 'pairs each packet with the last of the other',
+    expandedDescription:
+      'Emits every time either input delivers a packet, pairing it with whatever the other input delivered last — and consuming nothing, so the same remembered packet pairs again and again. That makes it the wrong tool for a recipe: one carbon arriving once turns every iron after it into steel, out of nothing. Its honest use is an input that should not be spent.',
+    docsUrl: 'https://rxjs.dev/api/index/function/combineLatest',
+    inputs: 2,
+    tileRows: ['combine', 'Latest()'],
   },
 };
 
@@ -66,4 +85,18 @@ export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
  */
 export function machineInputCount(kind: MachineKind): number {
   return MACHINE_DEFS[kind].inputs ?? 1;
+}
+
+/**
+ * A join's arguments are the streams wired into its sides, so it is the one shape of operator with
+ * nothing to pick off a menu: no arg picker, no "set args" prompt, and it reads as configured from
+ * the moment it is placed. Kept as one predicate so the toolbar, renderer, status strip, arg picker
+ * and codegen can never disagree about which kinds those are.
+ */
+export function isJoinKind(kind: MachineKind): boolean {
+  return machineInputCount(kind) > 1;
+}
+
+export function isJoinMachine(machine: MachineEntity): machine is JoinMachineEntity {
+  return isJoinKind(machine.kind);
 }

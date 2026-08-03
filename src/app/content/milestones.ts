@@ -1,5 +1,6 @@
 import { findBaseEntryConveyor } from '@sim/core/base';
 import { isGateSatisfied } from '@sim/core/gate-condition';
+import type { MachineKind } from '@sim/core/entities';
 import { findEntityAt } from '@sim/core/grid';
 import { hasUnwiredInput, isObservableConnectedToBase, machinePorts } from '@sim/core/routing';
 import { observableCap } from '@sim/core/observable';
@@ -98,13 +99,13 @@ function unconfiguredIntervalAnchor(): SingleMilestoneAnchor {
   };
 }
 
-/** The join still missing a stream on one of its inputs — the one the "wire both sides" step is about. */
-function unwiredZipAnchor(): SingleMilestoneAnchor {
+/** The join of this kind still missing a stream on one of its inputs — the one the "wire both sides" step is about. */
+function unwiredJoinAnchor(kind: MachineKind): SingleMilestoneAnchor {
   return {
     kind: 'grid',
     pos: ({ state }) =>
       Object.values(state.machines).find(
-        (machine) => machine.kind === 'zip' && hasUnwiredInput(state, machine),
+        (machine) => machine.kind === kind && hasUnwiredInput(state, machine),
       )?.position ?? null,
   };
 }
@@ -478,10 +479,33 @@ export const MILESTONES: readonly MilestoneDef[] = [
     title: 'It needs both halves',
     body: 'Until a packet is waiting on each input, `zip()` holds what it has and the pipe backs up behind it. What comes out is a pair, not a product — `zip()` transforms nothing and never looks at what it packs. Put a `map()` behind it with a recipe that takes the pair, or the Subscriber gets a pair it cannot sell and the subscription errors out.',
     isTriggered: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'zip'),
-    anchor: unwiredZipAnchor(),
+    anchor: unwiredJoinAnchor('zip'),
     autoCompleteWhen: ({ state }) =>
       Object.values(state.machines).some(
         (machine) => machine.kind === 'zip' && !hasUnwiredInput(state, machine),
+      ),
+    intensity: 'notice',
+  },
+  {
+    id: 'combine-latest-unlocked',
+    title: 'The other way to join',
+    body: '`combineLatest()` looks like `zip()` and does the opposite: it fires every time *either* input delivers, pairing that packet with whatever the other input delivered last — and it spends neither. Nothing is consumed, so nothing has to arrive in step.',
+    isTriggered: ({ state }) => isGateSatisfied(state, unlockGateFor('combineLatest')),
+    anchor: multiAnchor(domAnchor('[data-coachmark="tool-combineLatest"]'), pipePathAnchor()),
+    autoCompleteWhen: ({ state }) =>
+      Object.values(state.machines).some((m) => m.kind === 'combineLatest'),
+    intensity: 'notice',
+  },
+  {
+    id: 'combine-latest-placed',
+    title: 'It never spends what it remembers',
+    body: 'Wire both sides and watch what it costs you: one carbon arriving once turns every iron after it into steel, out of nothing. That is why it is the wrong tool for a recipe — `zip()` spends both halves, this spends neither. Its honest use is an input that *should* keep being reused.',
+    isTriggered: ({ state }) =>
+      Object.values(state.machines).some((m) => m.kind === 'combineLatest'),
+    anchor: unwiredJoinAnchor('combineLatest'),
+    autoCompleteWhen: ({ state }) =>
+      Object.values(state.machines).some(
+        (machine) => machine.kind === 'combineLatest' && !hasUnwiredInput(state, machine),
       ),
     intensity: 'notice',
   },
@@ -513,11 +537,17 @@ export const INTERVAL_INTRO_GROUP = ['interval-unlocked', 'interval-placed'] as 
 
 export const ZIP_INTRO_GROUP = ['zip-unlocked', 'zip-placed'] as const;
 
+export const COMBINE_LATEST_INTRO_GROUP = [
+  'combine-latest-unlocked',
+  'combine-latest-placed',
+] as const;
+
 export const MILESTONE_GROUPS: readonly (readonly string[])[] = [
   SETUP_GROUP,
   FILTER_INTRO_GROUP,
   INTERVAL_INTRO_GROUP,
   ZIP_INTRO_GROUP,
+  COMBINE_LATEST_INTRO_GROUP,
 ];
 
 export function groupContaining(id: string): readonly string[] | null {
