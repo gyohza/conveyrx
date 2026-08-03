@@ -24,7 +24,12 @@ import { MATERIALS } from '@sim/content/materials';
 import { SELL_METHOD_NAMES, sellMethodTileLabel } from '@sim/content/market';
 import { MACHINE_DEFS, isJoinKind } from '@sim/content/machine-defs';
 import { SUBJECT_DEF } from '@sim/content/subject-kind';
-import { place, reconfigureMachine, redirectConveyor } from '@sim/core/editing';
+import {
+  place,
+  reconfigureMachine,
+  redirectConveyor,
+  setObservableCompletesTo,
+} from '@sim/core/editing';
 import { findSource } from '@sim/core/grid';
 import { createSubscription } from '@sim/core/subscriber';
 import { toggleSubscribe } from '@sim/core/subscription';
@@ -141,6 +146,37 @@ describe('WorldRenderer', () => {
       const labels = labelsIn(renderer.entityLayer);
       expect(labels).toContain(SUBJECT_DEF.label);
       expect(labels).toContain('a$');
+    });
+
+    it('draws a dashed wire from a publisher to its channel, brighter once the signal has fired', () => {
+      const { renderer } = buildRenderer();
+      const state = emptyState(8, 4, 1000);
+      const observable = addObservable(state, { x: 0, y: 0 });
+      place(state, { type: 'subject' }, { x: 5, y: 2 });
+      const subject = Object.values(state.subjects)[0];
+      setObservableCompletesTo(state, observable.position, subject.id);
+
+      const wires = () => renderer.entityLayer.children.filter((c) => c instanceof Graphics);
+      renderer.buildStatic(state);
+      expect(wires()).toHaveLength(1);
+      const quietAlpha = wires()[0].strokeStyle.alpha;
+
+      subject.fired = true;
+      renderer.buildStatic(state);
+
+      expect(wires()).toHaveLength(1);
+      expect(wires()[0].strokeStyle.alpha).toBeGreaterThan(quietAlpha);
+    });
+
+    it('draws no wire for a publisher wired to nothing', () => {
+      const { renderer } = buildRenderer();
+      const state = emptyState(8, 4, 1000);
+      addObservable(state, { x: 0, y: 0 });
+      place(state, { type: 'subject' }, { x: 5, y: 2 });
+
+      renderer.buildStatic(state);
+
+      expect(renderer.entityLayer.children.filter((c) => c instanceof Graphics)).toHaveLength(0);
     });
 
     it('labels an unconfigured machine "set args" in light red, distinct from a configured one', () => {

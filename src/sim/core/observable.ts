@@ -25,10 +25,16 @@ export function observableRateTicks(
   return CREATION_KINDS[observable.kind].rateTicks ?? observable.periodTicks;
 }
 
-/** Edge-triggered, so a stream that sits finished for a thousand ticks still announces itself once. */
-function complete(observable: ObservableEntity, events: SimEvent[]): SimEvent[] {
+/**
+ * Edge-triggered, so a stream that sits finished for a thousand ticks still announces itself once —
+ * and publishes to its channel, if it has been given one, which is the game's whole `destroy$`.
+ */
+function complete(state: SimState, observable: ObservableEntity, events: SimEvent[]): SimEvent[] {
   if (observable.completed) return events;
   observable.completed = true;
+  const subject =
+    observable.completesTo === null ? undefined : state.subjects[observable.completesTo];
+  if (subject) subject.fired = true;
   events.push({ type: 'observableCompleted', observableId: observable.id });
   return events;
 }
@@ -54,10 +60,10 @@ export function stepObservable(
 
   state.economy.cash = roundCents(state.economy.cash - SUBSCRIPTION_UPKEEP_PER_TICK);
 
-  if (observable.cursor >= observableCap(observable)) return complete(observable, events);
+  if (observable.cursor >= observableCap(observable)) return complete(state, observable, events);
 
   const source = findSource(state, observable.position);
-  if (source && source.extracted >= source.capacity) return complete(observable, events);
+  if (source && source.extracted >= source.capacity) return complete(state, observable, events);
 
   const rateTicks = observableRateTicks(observable);
   if (rateTicks === null) return events;

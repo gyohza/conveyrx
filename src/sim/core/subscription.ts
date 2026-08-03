@@ -45,6 +45,7 @@ function discardAllPackets(state: SimState): SimEvent[] {
 export function unsubscribeAll(state: SimState): void {
   state.subscribed = false;
   Object.values(state.observables).forEach(resetSequence);
+  Object.values(state.subjects).forEach((subject) => (subject.fired = false));
   state.sources.forEach((source) => (source.extracted = 0));
 }
 

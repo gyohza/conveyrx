@@ -5,7 +5,7 @@ import { ticksToMs } from '@sim/content/timing';
 import type { ObservableEntity } from '@sim/core/entities';
 import { findEntityAt } from '@sim/core/grid';
 import type { MaterialId } from '@sim/content/materials';
-import type { GridPos } from '@sim/core/types';
+import type { EntityId, GridPos } from '@sim/core/types';
 import { BuildToolService } from '@app/core/services/build-tool.service';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { OnboardingService } from '@app/core/services/onboarding.service';
@@ -102,6 +102,24 @@ interface SlotView {
             +Ƶ{{ t.nextCost }}
           </button>
         }
+        @if (subjects().length > 0) {
+          <span class="w-full text-[11px] text-slate-400">completes to</span>
+          @for (subject of subjects(); track subject.id) {
+            <button
+              type="button"
+              [class]="CHIP_BASE"
+              [class.border-emerald-500]="t.observable.completesTo === subject.id"
+              [class.bg-emerald-950]="t.observable.completesTo === subject.id"
+              [class.text-emerald-300]="t.observable.completesTo === subject.id"
+              [class.border-slate-700]="t.observable.completesTo !== subject.id"
+              [class.text-slate-300]="t.observable.completesTo !== subject.id"
+              [attr.aria-pressed]="t.observable.completesTo === subject.id"
+              (click)="toggleCompletesTo(t.pos, t.observable, subject.id)"
+            >
+              {{ subject.name }}
+            </button>
+          }
+        }
       </div>
     }
   `,
@@ -127,8 +145,10 @@ export class ObservableArgPickerComponent {
     const entity = findEntityAt(this.engine.state(), pos);
     if (!entity || entity.kind !== 'observable') return null;
     const observable = this.engine.state().observables[entity.id];
-    // `from` takes no arguments the player can set, so it gets no popover at all.
-    if (observable.kind === 'from') return null;
+    // `from` takes no arguments of its own, so it only earns a popover once there is a channel its
+    // completion could be wired to — otherwise it would open empty.
+    const hasSubjects = Object.keys(this.engine.state().subjects).length > 0;
+    if (observable.kind === 'from' && !hasSubjects) return null;
     return { pos, observable, nextCost: ofSlotCost(observable.slotCosts.length) };
   });
 
@@ -142,6 +162,8 @@ export class ObservableArgPickerComponent {
       refund: ofSlotCost(index) * SLOT_REFUND_RATE,
     }));
   });
+
+  protected readonly subjects = computed(() => Object.values(this.engine.state().subjects));
 
   protected readonly canAfford = computed(() => {
     const t = this.target();
@@ -167,6 +189,18 @@ export class ObservableArgPickerComponent {
 
   protected pickPeriod(pos: GridPos, periodTicks: number): void {
     this.engine.setObservablePeriod(pos, periodTicks);
+  }
+
+  /** Clicking the channel it already publishes to unwires it, so the same chip is both on and off. */
+  protected toggleCompletesTo(
+    pos: GridPos,
+    observable: ObservableEntity,
+    subjectId: EntityId,
+  ): void {
+    this.engine.setObservableCompletesTo(
+      pos,
+      observable.completesTo === subjectId ? null : subjectId,
+    );
   }
 
   protected buyNextSlot(): void {

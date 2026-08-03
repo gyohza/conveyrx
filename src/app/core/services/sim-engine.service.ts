@@ -11,6 +11,7 @@ import {
   redirectConveyor,
   removeBase,
   removeObservableSlot,
+  setObservableCompletesTo,
   setObservablePeriod,
 } from '@sim/core/editing';
 import type {
@@ -20,13 +21,14 @@ import type {
   EraseResult,
   PlaceResult,
   ReconfigureResult,
+  SetObservableCompletesToResult,
   RemoveObservableSlotResult,
   SetObservablePeriodResult,
 } from '@sim/core/editing';
 import { findEntityAt } from '@sim/core/grid';
 import type { SimEvent } from '@sim/core/events';
 import type { SimState } from '@sim/core/state';
-import type { Direction, GridPos } from '@sim/core/types';
+import type { Direction, EntityId, GridPos } from '@sim/core/types';
 import {
   addSubscriberFunction,
   canEditSubscription,
@@ -125,6 +127,17 @@ export class SimEngineService {
     return this.mutate(
       (state) => setObservablePeriod(state, pos, periodTicks),
       (result): result is Extract<SetObservablePeriodResult, { ok: true }> => result.ok,
+      () => this.layoutChanged.next(),
+    );
+  }
+
+  setObservableCompletesTo(
+    pos: GridPos,
+    subjectId: EntityId | null,
+  ): SetObservableCompletesToResult {
+    return this.mutate(
+      (state) => setObservableCompletesTo(state, pos, subjectId),
+      (result): result is Extract<SetObservableCompletesToResult, { ok: true }> => result.ok,
       () => this.layoutChanged.next(),
     );
   }

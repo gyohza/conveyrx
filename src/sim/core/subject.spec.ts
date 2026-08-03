@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { nextSubjectName } from './subject';
-import { buildCost, canPlace, erase, place } from './editing';
+import { buildCost, canPlace, erase, place, setObservableCompletesTo } from './editing';
+import { stepObservable } from './observable';
+import { unsubscribeAll } from './subscription';
 import { SUBJECT_COST } from '../content/economy';
 import { findEntityAt } from './grid';
 import { reachableFromObservables } from './routing';
@@ -86,6 +88,89 @@ describe('placing a subject', () => {
     expect(erase(state, { x: 4, y: 3 })).toEqual({ ok: true, refund: SUBJECT_COST, events: [] });
     expect(state.economy.cash).toBe(cashBefore + SUBJECT_COST);
     expect(state.subjects).toEqual({});
+  });
+});
+
+describe('publishing a completion onto a channel', () => {
+  function dryRig() {
+    const state = emptyState(10, 6, 1000);
+    const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', slots: 0 });
+    place(state, SUBJECT, { x: 4, y: 3 });
+    const subject = Object.values(state.subjects)[0];
+    return { state, observable, subject };
+  }
+
+  it('starts wired to nothing, because no tile is ever given a default config', () => {
+    const { observable } = dryRig();
+
+    expect(observable.completesTo).toBeNull();
+  });
+
+  it('fires the named channel when the stream completes, and not before', () => {
+    const { state, observable, subject } = dryRig();
+    setObservableCompletesTo(state, observable.position, subject.id);
+
+    expect(subject.fired).toBe(false);
+    stepObservable(state, observable);
+
+    expect(subject.fired).toBe(true);
+  });
+
+  it('leaves every other channel alone', () => {
+    const { state, observable, subject } = dryRig();
+    place(state, SUBJECT, { x: 6, y: 3 });
+    const other = Object.values(state.subjects).find((s) => s.id !== subject.id)!;
+    setObservableCompletesTo(state, observable.position, subject.id);
+
+    stepObservable(state, observable);
+
+    expect(other.fired).toBe(false);
+  });
+
+  it('completing while wired to nothing fires no channel at all', () => {
+    const { state, observable, subject } = dryRig();
+
+    stepObservable(state, observable);
+
+    expect(subject.fired).toBe(false);
+  });
+
+  it('clears every channel on unsubscribe, so the next run starts silent', () => {
+    const { state, observable, subject } = dryRig();
+    setObservableCompletesTo(state, observable.position, subject.id);
+    stepObservable(state, observable);
+
+    unsubscribeAll(state);
+
+    expect(subject.fired).toBe(false);
+  });
+
+  it('unwires an observable whose channel is erased, rather than leaving a dangling id', () => {
+    const { state, observable, subject } = dryRig();
+    setObservableCompletesTo(state, observable.position, subject.id);
+
+    erase(state, subject.position);
+
+    expect(observable.completesTo).toBeNull();
+  });
+
+  it('refuses a channel that is not on the board', () => {
+    const { state, observable } = dryRig();
+
+    expect(setObservableCompletesTo(state, observable.position, 999)).toEqual({
+      ok: false,
+      reason: 'no-such-subject',
+    });
+    expect(observable.completesTo).toBeNull();
+  });
+
+  it('unwires on null, so a mistake costs nothing to undo', () => {
+    const { state, observable, subject } = dryRig();
+    setObservableCompletesTo(state, observable.position, subject.id);
+
+    expect(setObservableCompletesTo(state, observable.position, null)).toEqual({ ok: true });
+
+    expect(observable.completesTo).toBeNull();
   });
 });
 

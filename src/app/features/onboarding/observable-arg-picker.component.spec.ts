@@ -352,6 +352,90 @@ describe('ObservableArgPickerComponent', () => {
     expect(slowest.disabled).toBe(false); // already paid for; re-picking it costs nothing
   });
 
+  describe('wiring completion to a channel', () => {
+    function placeSubject(engine: SimEngineService, pos = { x: 5, y: 4 }) {
+      engine.state().economy.cash = 5000;
+      engine.place({ type: 'subject' }, pos);
+      return Object.values(engine.state().subjects)[0];
+    }
+
+    function chipNamed(fixture: { nativeElement: HTMLElement }, name: string): HTMLButtonElement {
+      const chips = [
+        ...fixture.nativeElement.querySelectorAll<HTMLButtonElement>('[role="group"] button'),
+      ];
+      const match = chips.find((c) => c.textContent?.trim() === name);
+      if (!match) throw new Error(`no chip named "${name}"`);
+      return match;
+    }
+
+    it('offers a chip per channel on the board, none of them pressed to begin with', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const tools = TestBed.inject(BuildToolService);
+      placeSubject(engine);
+      placeSubject(engine, { x: 6, y: 4 });
+      placeOfObservable(engine);
+      tools.selectCell(PURE_MINE_POS);
+      const fixture = TestBed.createComponent(ObservableArgPickerComponent);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain('completes to');
+      expect(chipNamed(fixture, 'a$').getAttribute('aria-pressed')).toBe('false');
+      expect(chipNamed(fixture, 'b$').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('wires the observable to the chip it is given, free of charge', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const tools = TestBed.inject(BuildToolService);
+      const subject = placeSubject(engine);
+      placeOfObservable(engine);
+      tools.selectCell(PURE_MINE_POS);
+      const fixture = TestBed.createComponent(ObservableArgPickerComponent);
+      fixture.detectChanges();
+      const cashBefore = engine.state().economy.cash;
+
+      chipNamed(fixture, 'a$').click();
+      fixture.detectChanges();
+
+      expect(Object.values(engine.state().observables)[0].completesTo).toBe(subject.id);
+      expect(engine.state().economy.cash).toBe(cashBefore);
+      expect(chipNamed(fixture, 'a$').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('unwires when the pressed chip is clicked again', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const tools = TestBed.inject(BuildToolService);
+      placeSubject(engine);
+      placeOfObservable(engine);
+      tools.selectCell(PURE_MINE_POS);
+      const fixture = TestBed.createComponent(ObservableArgPickerComponent);
+      fixture.detectChanges();
+
+      chipNamed(fixture, 'a$').click();
+      fixture.detectChanges();
+      chipNamed(fixture, 'a$').click();
+      fixture.detectChanges();
+
+      expect(Object.values(engine.state().observables)[0].completesTo).toBeNull();
+    });
+
+    it('opens for a from observable — which has no arguments of its own — once a channel exists', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const tools = TestBed.inject(BuildToolService);
+      engine.state().economy.cash = 5000;
+      engine.place({ type: 'observable', kind: 'from' }, PURE_MINE_POS);
+      tools.selectCell(PURE_MINE_POS);
+      const fixture = TestBed.createComponent(ObservableArgPickerComponent);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[role="group"]')).toBeNull();
+
+      placeSubject(engine);
+      fixture.detectChanges();
+
+      expect(chipNamed(fixture, 'a$')).toBeTruthy();
+    });
+  });
+
   it('positions itself just to the right of the observable cell, once the viewport is ready', () => {
     const engine = TestBed.inject(SimEngineService);
     const tools = TestBed.inject(BuildToolService);

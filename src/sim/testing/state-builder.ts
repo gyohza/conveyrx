@@ -89,6 +89,7 @@ export function addObservable(
     cursor: 0,
     ticksSinceLastSpawn: 0,
     completed: false,
+    completesTo: null,
     output: createPort(opts?.outputCapacity ?? 1),
   };
   state.observables[observable.id] = observable;

@@ -111,6 +111,9 @@ const UNSUBSCRIBED_TINT = 0x64748b;
 /** Neon halo riding behind the packet that completes a `take(n)` — the trailing shadow of RxJS's `complete()`, chasing the last `next()` down the same pipe. */
 const COMPLETION_OUTLINE_COLOR = 0x22d3ee;
 const SUBJECT_NAME_COLOR = 0xf0f9ff;
+const SIGNAL_WIRE_COLOR = 0x7dd3fc;
+const SIGNAL_DASH_LENGTH = 6;
+const SIGNAL_DASH_PITCH = 12;
 const COMPLETION_OUTLINE_HALF = 15;
 
 const COUNTER_COLOR = 0xbfdbfe;
@@ -551,6 +554,7 @@ export class WorldRenderer {
       this.addCaption(CREATION_KINDS[observable.kind].label, observable.position, 0xbfdbfe);
       this.addObservableCounter(state, observable);
     }
+    this.drawSignalWires(state);
     for (const subject of Object.values(state.subjects)) {
       this.addTile(this.textures.subject, subject.position);
       this.addCaption(SUBJECT_DEF.label, subject.position, 0xbae6fd);
@@ -923,6 +927,35 @@ export class WorldRenderer {
       .lineTo(cx - r, cy + r)
       .stroke({ color: STRANDED_MARK_COLOR, width: 2, alpha: 0.9 });
     this.strandedLayer.addChild(mark);
+  }
+
+  /**
+   * The one link on the board that is not a belt: a publisher and its channel are joined by identity,
+   * not adjacency, so the wire is drawn dashed and straight across whatever lies between them —
+   * deliberately unlike a conveyor, since nothing physical travels along it.
+   */
+  private drawSignalWires(state: SimState): void {
+    for (const observable of Object.values(state.observables)) {
+      const subject =
+        observable.completesTo === null ? undefined : state.subjects[observable.completesTo];
+      if (!subject) continue;
+
+      const from = cellCenter(observable.position);
+      const to = cellCenter(subject.position);
+      const wire = new Graphics();
+      const span = Math.hypot(to.x - from.x, to.y - from.y);
+      const step = { x: (to.x - from.x) / span, y: (to.y - from.y) / span };
+      for (let along = 0; along + SIGNAL_DASH_LENGTH < span; along += SIGNAL_DASH_PITCH) {
+        wire
+          .moveTo(from.x + step.x * along, from.y + step.y * along)
+          .lineTo(
+            from.x + step.x * (along + SIGNAL_DASH_LENGTH),
+            from.y + step.y * (along + SIGNAL_DASH_LENGTH),
+          );
+      }
+      wire.stroke({ width: 2, color: SIGNAL_WIRE_COLOR, alpha: subject.fired ? 0.95 : 0.4 });
+      this.entityLayer.addChild(wire);
+    }
   }
 
   private addCaption(text: string, pos: GridPos, color: number, yOffset = 13): void {

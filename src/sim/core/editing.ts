@@ -78,6 +78,9 @@ export type SetObservablePeriodResult =
       reason: 'not-a-observable' | 'kind-mismatch' | 'unavailable-period' | 'insufficient-cash';
     };
 
+export type SetObservableCompletesToResult =
+  { ok: true } | { ok: false; reason: 'not-a-observable' | 'no-such-subject' };
+
 export type EraseResult =
   { ok: true; refund: number; events: SimEvent[] } | { ok: false; reason: 'empty' | 'protected' };
 
@@ -216,6 +219,25 @@ export function setObservablePeriod(
   observable.periodTicks = periodTicks;
   state.economy.cash -= costDelta;
   return { ok: true, costDelta };
+}
+
+/**
+ * Wiring a completion to a channel is free: nothing is built, nothing flows, and the whole point of
+ * a name is that using it costs no more than not using it. Pass `null` to unwire.
+ */
+export function setObservableCompletesTo(
+  state: SimState,
+  pos: GridPos,
+  subjectId: EntityId | null,
+): SetObservableCompletesToResult {
+  const target = findEntityAt(state, pos);
+  if (!target || target.kind !== 'observable') return { ok: false, reason: 'not-a-observable' };
+  if (subjectId !== null && !state.subjects[subjectId]) {
+    return { ok: false, reason: 'no-such-subject' };
+  }
+
+  state.observables[target.id].completesTo = subjectId;
+  return { ok: true };
 }
 
 /**
@@ -370,12 +392,18 @@ export function place(state: SimState, request: BuildRequest, pos: GridPos): Pla
       cursor: 0,
       ticksSinceLastSpawn: 0,
       completed: false,
+      completesTo: null,
       output: createPort(1),
     };
     if (request.kind === 'from') state.flags.everPlacedFrom = true;
     if (request.kind === 'interval') state.flags.everPlacedInterval = true;
   } else if (request.type === 'subject') {
-    state.subjects[id] = { id, position: pos, name: nextSubjectName(subjectNames(state)) };
+    state.subjects[id] = {
+      id,
+      position: pos,
+      name: nextSubjectName(subjectNames(state)),
+      fired: false,
+    };
     state.flags.everPlacedSubject = true;
   } else if (request.type === 'subscriber') {
     state.sinks[id] = { id, position: pos, sinkType: 'cash', input: createPort(4) };
@@ -452,6 +480,9 @@ function deleteEntity(state: SimState, pos: GridPos): EraseResult {
     refund = observableCost(observable);
   } else if (target.kind === 'subject') {
     delete state.subjects[target.id];
+    for (const observable of Object.values(state.observables)) {
+      if (observable.completesTo === target.id) observable.completesTo = null;
+    }
     refund = SUBJECT_COST;
   } else {
     const machine = state.machines[target.id];

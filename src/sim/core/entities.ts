@@ -137,6 +137,8 @@ export interface ObservableEntity {
    * source is mined out. Cleared on resubscribe, because a cold Observable runs again from scratch.
    */
   completed: boolean;
+  /** The Subject this stream's completion publishes to, or null while it is wired to nothing. */
+  completesTo: EntityId | null;
   output: Port;
 }
 
@@ -150,6 +152,12 @@ export interface SubjectEntity {
   id: EntityId;
   position: GridPos;
   name: string;
+  /**
+   * Latched for the rest of the subscription once something publishes to it, and cleared by
+   * teardown. Latched rather than momentary because the tick loop steps observables last, so a
+   * signal raised on tick T is only there to be read on tick T+1 — see `computeEvalOrder`.
+   */
+  fired: boolean;
 }
 
 export type SinkType = 'cash' | 'research';

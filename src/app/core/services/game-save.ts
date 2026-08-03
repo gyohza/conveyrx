@@ -2,9 +2,9 @@ import type { SimState } from '@sim/core/state';
 
 export const SAVE_KEY = 'conveyrx.save.v1';
 /**
- * Bumped for the `subjects` entity family: a version-18 save restores `state.subjects` as
- * `undefined`, and every walk over it throws before the first tick. Discarded rather than migrated,
- * same precedent as every prior bump.
+ * Bumped for the `subjects` entity family and the `completesTo` wire on an observable: a version-18
+ * save restores `state.subjects` as `undefined`, and every walk over it throws before the first
+ * tick. Discarded rather than migrated, same precedent as every prior bump.
  */
 const SAVE_VERSION = 19;
 
