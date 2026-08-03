@@ -46,6 +46,7 @@ function buildTextures(): GameTextures {
       zip: distinctTexture(),
       combineLatest: distinctTexture(),
       debounceTime: distinctTexture(),
+      throttleTime: distinctTexture(),
     },
     conveyor: distinctTexture(),
     conveyorCurve: distinctTexture(),

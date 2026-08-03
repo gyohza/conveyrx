@@ -64,6 +64,16 @@ export function unlockGateFor(toolKind: UnlockableToolKind): GateCondition {
           { kind: 'cash', threshold: buildCost({ type: 'machine', kind: 'debounceTime' }) },
         ],
       };
+    // The contrast only reads once the trailing edge has actually been felt — watching a debounce
+    // starve on an endless stream is what makes "the first one, not the last one" mean anything.
+    case 'throttleTime':
+      return {
+        kind: 'any',
+        conditions: [
+          { kind: 'flag', flag: 'everPlacedDebounceTime' },
+          { kind: 'cash', threshold: buildCost({ type: 'machine', kind: 'throttleTime' }) },
+        ],
+      };
     case 'combineLatest':
       return {
         kind: 'any',

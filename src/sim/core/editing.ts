@@ -55,7 +55,8 @@ export type ConfigUpdate =
   | { kind: 'map'; recipeId: RecipeId }
   | { kind: 'filter'; allow: MaterialId[] }
   | { kind: 'take'; count: number }
-  | { kind: 'debounceTime'; ticks: number };
+  | { kind: 'debounceTime'; ticks: number }
+  | { kind: 'throttleTime'; ticks: number };
 
 export type ReconfigureResult =
   | { ok: true; costDelta: number }
@@ -85,7 +86,8 @@ type MachineCostInput =
   | { kind: 'take'; count: number }
   | { kind: 'zip' }
   | { kind: 'combineLatest' }
-  | { kind: 'debounceTime' };
+  | { kind: 'debounceTime' }
+  | { kind: 'throttleTime' };
 
 /** Single source of truth for pricing a machine kind — by its default config, a placed entity's own
  * config, or a pending {@link ConfigUpdate} — since all three only ever vary in `kind`/`recipeId`/`count`. */
@@ -145,7 +147,8 @@ export function reconfigureMachine(
 
   if (update.kind === 'map') machine.config = { recipeId: update.recipeId };
   else if (update.kind === 'filter') machine.config = { allow: update.allow };
-  else if (update.kind === 'debounceTime') machine.config = { ticks: update.ticks };
+  else if (update.kind === 'debounceTime' || update.kind === 'throttleTime')
+    machine.config = { ticks: update.ticks };
   else machine.config = { count: update.count };
 
   state.economy.cash -= costDelta;
@@ -322,6 +325,9 @@ function createMachineEntity(
   if (kind === 'debounceTime') {
     return { ...base, kind, config: null, internal: { pending: null, quietTicks: 0 } };
   }
+  if (kind === 'throttleTime') {
+    return { ...base, kind, config: null, internal: { suppressedFor: 0, wasSubscribed: false } };
+  }
   if (kind === 'map' || kind === 'filter' || kind === 'zip') {
     return { ...base, internal: undefined, kind, config: null };
   }
@@ -378,6 +384,7 @@ export function place(state: SimState, request: BuildRequest, pos: GridPos): Pla
     state.machines[id] = createMachineEntity(id, pos, request.kind, pipeDirection);
     if (request.kind === 'filter') state.flags.everPlacedFilter = true;
     if (request.kind === 'take') state.flags.everPlacedTake = true;
+    if (request.kind === 'debounceTime') state.flags.everPlacedDebounceTime = true;
   }
   state.economy.cash -= buildCost(request);
   state.evalOrder = computeEvalOrder(state);

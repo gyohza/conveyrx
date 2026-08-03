@@ -134,6 +134,7 @@ export function createStage1State(): SimState {
       everPlacedTake: false,
       everPlacedFrom: false,
       everPlacedInterval: false,
+      everPlacedDebounceTime: false,
     },
     appliedExpansions: [],
     evalOrder: [],

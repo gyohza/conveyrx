@@ -544,6 +544,29 @@ export const MILESTONES: readonly MilestoneDef[] = [
       ),
     intensity: 'notice',
   },
+  {
+    id: 'throttle-time-unlocked',
+    title: 'The other edge',
+    body: '`throttleTime()` is `debounceTime()` the other way around: it lets the *first* packet through, then shuts for a while and drops whatever arrives behind it. No pause required — a stream that never stops still pays out, one packet per window.',
+    isTriggered: ({ state }) => isGateSatisfied(state, unlockGateFor('throttleTime')),
+    anchor: domAnchor('[data-coachmark="tool-throttleTime"]'),
+    autoCompleteWhen: ({ state }) =>
+      Object.values(state.machines).some((m) => m.kind === 'throttleTime'),
+    intensity: 'notice',
+  },
+  {
+    id: 'throttle-time-placed',
+    title: 'One per window, forever',
+    body: 'Pick how long it stays shut, then put it on the same endless stream that starved your `debounceTime()`. This one keeps delivering — it just throws most of the stream away to do it.',
+    isTriggered: ({ state }) =>
+      Object.values(state.machines).some((m) => m.kind === 'throttleTime'),
+    anchor: unconfiguredMachineAnchor('throttleTime'),
+    autoCompleteWhen: ({ state }) =>
+      Object.values(state.machines).some(
+        (machine) => machine.kind === 'throttleTime' && machine.config !== null,
+      ),
+    intensity: 'notice',
+  },
 ];
 
 /**
@@ -582,6 +605,11 @@ export const DEBOUNCE_TIME_INTRO_GROUP = [
   'debounce-time-placed',
 ] as const;
 
+export const THROTTLE_TIME_INTRO_GROUP = [
+  'throttle-time-unlocked',
+  'throttle-time-placed',
+] as const;
+
 export const MILESTONE_GROUPS: readonly (readonly string[])[] = [
   SETUP_GROUP,
   FILTER_INTRO_GROUP,
@@ -589,6 +617,7 @@ export const MILESTONE_GROUPS: readonly (readonly string[])[] = [
   ZIP_INTRO_GROUP,
   COMBINE_LATEST_INTRO_GROUP,
   DEBOUNCE_TIME_INTRO_GROUP,
+  THROTTLE_TIME_INTRO_GROUP,
 ];
 
 export function groupContaining(id: string): readonly string[] | null {

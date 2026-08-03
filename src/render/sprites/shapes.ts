@@ -225,6 +225,7 @@ export const MACHINE_TILE_PALETTE: Record<MachineKind, MachineTilePalette> = {
   zip: { fill: 0xa16207, edge: 0x713f12, glyph: 0x422006, notch: 0xfde68a },
   combineLatest: { fill: 0x9333ea, edge: 0x6b21a8, glyph: 0x3b0764, notch: 0xe9d5ff },
   debounceTime: { fill: 0x0ea5e9, edge: 0x0369a1, glyph: 0x082f49, notch: 0xbae6fd },
+  throttleTime: { fill: 0x65a30d, edge: 0x3f6212, glyph: 0x1a2e05, notch: 0xd9f99d },
 };
 
 /** The operator name, its configured argument, and the same argument while still unconfigured — kept beside {@link MACHINE_TILE_PALETTE} because the glyph tone underneath is picked to contrast with them. */
@@ -281,6 +282,16 @@ function drawDebounceTimeGlyph(g: Graphics, color: number): void {
   g.circle(9, 0, 4).fill({ color });
 }
 
+/** The debounce glyph mirrored: the surviving dot leads and the ticks it shuts out crowd in behind
+ * it, which is the whole difference between the two edges. */
+function drawThrottleTimeGlyph(g: Graphics, color: number): void {
+  const stroke = { color, width: 2.5 };
+  g.circle(-9, 0, 4).fill({ color });
+  for (const x of [3, 7, 11]) {
+    g.moveTo(x, -7).lineTo(x, 7).stroke(stroke);
+  }
+}
+
 function paintMachineGlyph(g: Graphics, kind: MachineKind): void {
   const { glyph } = MACHINE_TILE_PALETTE[kind];
   if (kind === 'map') drawMapGlyph(g, glyph);
@@ -289,6 +300,7 @@ function paintMachineGlyph(g: Graphics, kind: MachineKind): void {
   else if (kind === 'zip') drawZipGlyph(g, glyph);
   else if (kind === 'combineLatest') drawCombineLatestGlyph(g, glyph);
   else if (kind === 'debounceTime') drawDebounceTimeGlyph(g, glyph);
+  else if (kind === 'throttleTime') drawThrottleTimeGlyph(g, glyph);
 }
 
 /**

@@ -103,6 +103,25 @@ describe('debounceTime unlock', () => {
   });
 });
 
+describe('throttleTime unlock', () => {
+  it('waits on a debounceTime being placed, since it only reads as the opposite edge', () => {
+    const state = emptyState();
+    state.economy.peakCash = 0;
+    const gate = unlockGateFor('throttleTime');
+
+    expect(isGateSatisfied(state, gate)).toBe(false);
+
+    state.flags.everPlacedDebounceTime = true;
+    expect(isGateSatisfied(state, gate)).toBe(true);
+  });
+
+  it('prices its cash escape hatch above the operator it contrasts with', () => {
+    expect(buildCost({ type: 'machine', kind: 'throttleTime' })).toBeGreaterThan(
+      buildCost({ type: 'machine', kind: 'debounceTime' }),
+    );
+  });
+});
+
 describe('combineLatest unlock', () => {
   it('opens on steel sold, so the contrast lands only after zip has been felt', () => {
     const state = emptyState();

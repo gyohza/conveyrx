@@ -4,6 +4,7 @@ import { filterHandler } from './filter';
 import { mapHandler } from './map';
 import { registerHandlers } from './registry';
 import { takeHandler } from './take';
+import { throttleTimeHandler } from './throttle-time';
 import { zipHandler } from './zip';
 
 registerHandlers({
@@ -13,6 +14,7 @@ registerHandlers({
   zip: zipHandler,
   combineLatest: combineLatestHandler,
   debounceTime: debounceTimeHandler,
+  throttleTime: throttleTimeHandler,
 });
 
 export { getHandler } from './registry';

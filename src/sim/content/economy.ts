@@ -24,6 +24,13 @@ export const COMBINE_LATEST_COST = 480;
  */
 export const DEBOUNCE_TIME_COST = 260;
 
+/**
+ * Above {@link DEBOUNCE_TIME_COST} for the same reason that one sits above {@link INTERVAL_COST}:
+ * `throttleTime` is the contrast to the trailing-edge wait, and its gate's cash branch must not
+ * open it before the operator it is a contrast to.
+ */
+export const THROTTLE_TIME_COST = 320;
+
 export const SUBSCRIBER_COST = 5;
 export const START_CASH = 55;
 

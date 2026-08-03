@@ -313,7 +313,27 @@ describe('debounceTime', () => {
     const { state, iron } = boardWithDebounce(null);
 
     expect(declareObservable(state, iron, observableVarName(state, iron))).toContain(
-      'debounceTime(/* choose a quiet window */)',
+      'debounceTime(/* choose a window */)',
+    );
+  });
+});
+
+describe('throttleTime', () => {
+  function boardWithThrottle(ticks: number) {
+    const state = emptyState(8, 5);
+    const iron = addObservable(state, { x: 1, y: 2 }, { kind: 'from', sequence: ['iron'] });
+    addConveyor(state, { x: 2, y: 2 }, 'east');
+    addMachine(state, 'throttleTime', { x: 3, y: 2 }, ticks, 'east');
+    addConveyor(state, { x: 4, y: 2 }, 'east');
+    addSink(state, { x: 5, y: 2 });
+    return { state, iron };
+  }
+
+  it('spells its window in milliseconds, the same unit debounceTime takes', () => {
+    const { state, iron } = boardWithThrottle(6);
+
+    expect(declareObservable(state, iron, observableVarName(state, iron))).toContain(
+      `throttleTime(${ticksToMs(6)})`,
     );
   });
 });

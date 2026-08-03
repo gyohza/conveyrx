@@ -5,7 +5,8 @@ import type { Direction, EntityId, GridPos, PacketId } from './types';
 import type { PacketMaterial } from './packet';
 import type { Port } from './port';
 
-export type MachineKind = 'map' | 'filter' | 'take' | 'zip' | 'combineLatest' | 'debounceTime';
+export type MachineKind =
+  'map' | 'filter' | 'take' | 'zip' | 'combineLatest' | 'debounceTime' | 'throttleTime';
 
 export interface SourceYield {
   material: MaterialId;
@@ -66,6 +67,21 @@ export interface DebounceTimeConfig {
 export interface DebounceTimeInternal {
   pending: PacketId | null;
   quietTicks: number;
+}
+
+export interface ThrottleTimeConfig {
+  /** Ticks for which arrivals are dropped after one has been let through. */
+  ticks: number;
+}
+
+/**
+ * How much of the window is left to suppress, and whether the last step saw a live subscription.
+ * A run that resumed mid-suppression would eat its own first packets, so a fresh subscribe reopens
+ * the window — the same reset {@link CombineLatestInternal} needs, for the same reason.
+ */
+export interface ThrottleTimeInternal {
+  suppressedFor: number;
+  wasSubscribed: boolean;
 }
 
 interface MachineEntityBase {
@@ -133,12 +149,20 @@ export interface DebounceTimeMachineEntity extends Omit<MachineEntityBase, 'inte
   internal: DebounceTimeInternal;
 }
 
+/** `debounceTime` inverted: it spends nothing waiting, so it parks no packet and has only a counter. */
+export interface ThrottleTimeMachineEntity extends Omit<MachineEntityBase, 'internal'> {
+  kind: 'throttleTime';
+  config: ThrottleTimeConfig | null;
+  internal: ThrottleTimeInternal;
+}
+
 export type MachineEntity =
   | MapMachineEntity
   | FilterMachineEntity
   | TakeMachineEntity
   | JoinMachineEntity
-  | DebounceTimeMachineEntity;
+  | DebounceTimeMachineEntity
+  | ThrottleTimeMachineEntity;
 
 /**
  * No `direction` field: like machines, an observable's output side is derived from adjacent conveyor

@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
-import { MACHINE_DEFS, isJoinMachine } from '@sim/content/machine-defs';
+import { MACHINE_DEFS, isJoinMachine, isWindowedMachine } from '@sim/content/machine-defs';
 import { MATERIALS } from '@sim/content/materials';
 import { RECIPES } from '@sim/content/recipes';
 import { isTuple } from '@sim/core/packet';
@@ -192,7 +192,7 @@ function machineSubLabel(machine: MachineEntity): string {
   if (machine.kind === 'filter') {
     return `pass ${machine.config.allow.map((m) => MATERIALS[m].shortLabel).join('')}`;
   }
-  if (machine.kind === 'debounceTime') return `${ticksToMs(machine.config.ticks)}`;
+  if (isWindowedMachine(machine)) return `${ticksToMs(machine.config.ticks)}`;
   return `n = ${machine.config.count}`;
 }
 

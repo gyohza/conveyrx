@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { takeCost } from '@sim/content/economy';
-import { MACHINE_DEFS, isJoinMachine } from '@sim/content/machine-defs';
+import { MACHINE_DEFS, isJoinMachine, isWindowedMachine } from '@sim/content/machine-defs';
+import type { WindowedMachineEntity } from '@sim/content/machine-defs';
 import { MATERIALS } from '@sim/content/materials';
 import type { MaterialId } from '@sim/content/materials';
 import { RECIPES } from '@sim/content/recipes';
@@ -87,8 +88,8 @@ interface PickerTarget {
             </button>
           }
         }
-        @if (t.machine.kind === 'debounceTime') {
-          @for (ticks of MACHINE_DEFS.debounceTime.availableTicks; track ticks) {
+        @if (windowKind(t.machine); as kind) {
+          @for (ticks of MACHINE_DEFS[kind].availableTicks; track ticks) {
             <button
               type="button"
               [class]="CHIP_BASE"
@@ -98,9 +99,9 @@ interface PickerTarget {
               [class.border-slate-700]="!isSelectedWindow(t.machine, ticks)"
               [class.text-slate-300]="!isSelectedWindow(t.machine, ticks)"
               [attr.aria-pressed]="isSelectedWindow(t.machine, ticks)"
-              (click)="pickWindow(t.pos, ticks)"
+              (click)="pickWindow(t.pos, kind, ticks)"
             >
-              {{ ticksToMs(ticks) }}ms quiet
+              {{ ticksToMs(ticks) }}ms
             </button>
           }
         }
@@ -175,8 +176,13 @@ export class MachineArgPickerComponent {
     return machine.kind === 'take' && machine.config?.count === count;
   }
 
+  /** Null for anything that isn't time-windowed, so the template's `@if` reads as "has a window". */
+  protected windowKind(machine: MachineEntity): WindowedMachineEntity['kind'] | null {
+    return isWindowedMachine(machine) ? machine.kind : null;
+  }
+
   protected isSelectedWindow(machine: MachineEntity, ticks: number): boolean {
-    return machine.kind === 'debounceTime' && machine.config?.ticks === ticks;
+    return isWindowedMachine(machine) && machine.config?.ticks === ticks;
   }
 
   protected recipeCostDelta(machine: MachineEntity, id: RecipeId): number {
@@ -208,8 +214,8 @@ export class MachineArgPickerComponent {
     this.engine.reconfigureMachine(pos, { kind: 'take', count });
   }
 
-  protected pickWindow(pos: GridPos, ticks: number): void {
-    this.engine.reconfigureMachine(pos, { kind: 'debounceTime', ticks });
+  protected pickWindow(pos: GridPos, kind: WindowedMachineEntity['kind'], ticks: number): void {
+    this.engine.reconfigureMachine(pos, { kind, ticks });
   }
 
   protected close(): void {

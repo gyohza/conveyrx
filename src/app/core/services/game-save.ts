@@ -2,11 +2,12 @@ import type { SimState } from '@sim/core/state';
 
 export const SAVE_KEY = 'conveyrx.save.v1';
 /**
- * Bumped for `debounceTime`, which adds both a machine `internal` shape and the `everPlacedInterval`
- * gate flag: a version-14 save has neither, and a missing flag would silently read as "never placed
- * one". Discarded rather than migrated, same precedent as every prior bump.
+ * Bumped for `throttleTime`, which adds both a machine `internal` shape and the
+ * `everPlacedDebounceTime` gate flag: a version-15 save has neither, and a missing flag would
+ * silently read as "never placed one". Discarded rather than migrated, same precedent as every
+ * prior bump.
  */
-const SAVE_VERSION = 15;
+const SAVE_VERSION = 16;
 
 interface SavePayload {
   version: number;

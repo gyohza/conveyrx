@@ -1,5 +1,17 @@
-import type { MachineEntity, MachineKind, JoinMachineEntity } from '../core/entities';
-import { COMBINE_LATEST_COST, DEBOUNCE_TIME_COST, FILTER_COST, ZIP_COST } from './economy';
+import type {
+  DebounceTimeMachineEntity,
+  JoinMachineEntity,
+  MachineEntity,
+  MachineKind,
+  ThrottleTimeMachineEntity,
+} from '../core/entities';
+import {
+  COMBINE_LATEST_COST,
+  DEBOUNCE_TIME_COST,
+  FILTER_COST,
+  THROTTLE_TIME_COST,
+  ZIP_COST,
+} from './economy';
 import { MATERIALS } from './materials';
 import type { MaterialId } from './materials';
 import type { RecipeId } from './recipes';
@@ -95,6 +107,17 @@ export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
     availableTicks: [2, 4, 6, 8, 12],
     nameSplit: ['debounce', 'Time'],
   },
+  throttleTime: {
+    kind: 'throttleTime',
+    label: 'throttleTime()',
+    cost: THROTTLE_TIME_COST,
+    description: 'lets one packet through, then shuts for a while',
+    expandedDescription:
+      'Passes the packet that arrives when it is open, then closes for the configured window and drops everything that arrives behind it. The opposite edge to debounceTime(): that one waits for a pause and emits the last of a burst, this one emits the first and ignores the rest. A stream that never pauses still pays out here — one packet per window, forever.',
+    docsUrl: 'https://rxjs.dev/api/index/function/throttleTime',
+    availableTicks: [2, 4, 6, 8, 12],
+    nameSplit: ['throttle', 'Time'],
+  },
 };
 
 /**
@@ -117,4 +140,20 @@ export function isJoinKind(kind: MachineKind): boolean {
 
 export function isJoinMachine(machine: MachineEntity): machine is JoinMachineEntity {
   return isJoinKind(machine.kind);
+}
+
+/** An operator configured by a span of ticks rather than by a recipe, a material or a count. */
+export type WindowedMachineEntity = DebounceTimeMachineEntity | ThrottleTimeMachineEntity;
+
+/**
+ * Derived from the def offering tick windows, not hand-listed, for the same reason as
+ * {@link isJoinKind}: the arg picker, the tile label and the codegen all have to agree on which
+ * kinds take a window, and a hand-kept list is what lets them drift.
+ */
+export function isWindowedKind(kind: MachineKind): boolean {
+  return MACHINE_DEFS[kind].availableTicks !== undefined;
+}
+
+export function isWindowedMachine(machine: MachineEntity): machine is WindowedMachineEntity {
+  return isWindowedKind(machine.kind);
 }

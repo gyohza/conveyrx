@@ -2,7 +2,7 @@ import { MATERIALS } from '@sim/content/materials';
 import type { MaterialId } from '@sim/content/materials';
 import { RECIPES, isTupleRecipe } from '@sim/content/recipes';
 import type { RecipeDef } from '@sim/content/recipes';
-import { isJoinMachine } from '@sim/content/machine-defs';
+import { isJoinMachine, isWindowedMachine } from '@sim/content/machine-defs';
 import type {
   JoinMachineEntity,
   MachineEntity,
@@ -60,9 +60,10 @@ function operatorFor(machine: Exclude<MachineEntity, JoinMachineEntity>): string
     if (allowLabels.length === 1) return `filter(value => value instanceof ${allowLabels[0]})`;
     return `filter(value => [${allowLabels.join(', ')}].some(T => value instanceof T))`;
   }
-  if (machine.kind === 'debounceTime') {
-    if (!machine.config) return 'debounceTime(/* choose a quiet window */)';
-    return `debounceTime(${ticksToMs(machine.config.ticks)})`;
+  if (isWindowedMachine(machine)) {
+    const { kind, config } = machine;
+    if (!config) return `${kind}(/* choose a window */)`;
+    return `${kind}(${ticksToMs(config.ticks)})`;
   }
   if (!machine.config) return 'take(/* choose a count */)';
   return `take(${machine.config.count})`;
