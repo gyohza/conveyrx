@@ -4,7 +4,7 @@ import { samePos } from './types';
 import type { EntityId, GridPos } from './types';
 
 export interface EntityRef {
-  kind: 'observable' | 'sink' | 'machine' | 'conveyor';
+  kind: 'observable' | 'sink' | 'machine' | 'conveyor' | 'subject';
   id: EntityId;
 }
 
@@ -28,6 +28,9 @@ export function findEntityAt(state: SimState, pos: GridPos): EntityRef | undefin
   }
   for (const conveyor of Object.values(state.conveyors)) {
     if (samePos(conveyor.position, pos)) return { kind: 'conveyor', id: conveyor.id };
+  }
+  for (const subject of Object.values(state.subjects)) {
+    if (samePos(subject.position, pos)) return { kind: 'subject', id: subject.id };
   }
   return undefined;
 }

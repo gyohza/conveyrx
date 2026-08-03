@@ -54,6 +54,7 @@ export function tryDeliverTo(
       return true;
     }
     case 'observable':
+    case 'subject':
       return false;
   }
 }

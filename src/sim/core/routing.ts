@@ -222,7 +222,9 @@ export function reachableFromObservables(state: SimState): Set<EntityId> {
   function follow(pos: GridPos, dir: Direction): void {
     const nextPos = translate(pos, dir);
     const target = findEntityAt(state, nextPos);
-    if (!target) return;
+    // A Subject is never on a conveyor path — counting one as reached would make it "active", and
+    // an active entity cannot be erased while subscribed (see `SimEngineService.canErase`).
+    if (!target || target.kind === 'subject') return;
 
     const key = `${target.kind}:${target.id}`;
     if (visited.has(key)) return;

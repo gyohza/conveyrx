@@ -328,6 +328,25 @@ export function drawObservableTile(kind: CreationKind): Graphics {
   return g;
 }
 
+export const SUBJECT_TILE_PALETTE = { fill: 0x0369a1, edge: 0x075985, glyph: 0x082f49 };
+
+/**
+ * A broadcast node: one filled hub with arcs radiating out of it, and deliberately no output notch —
+ * a Subject has no ports, and the missing notch is the fastest way to read that off the tile.
+ */
+export function drawSubjectTile(): Graphics {
+  const g = new Graphics();
+  drawBaseTile(g, SUBJECT_TILE_PALETTE.fill, SUBJECT_TILE_PALETTE.edge);
+  const stroke = { color: 0xbae6fd, width: 2.5 };
+  g.circle(0, 4, 4).fill({ color: 0xbae6fd });
+  for (const radius of [9, 14]) {
+    g.moveTo(-radius * 0.72, 4 - radius * 0.72)
+      .arc(0, 4, radius, Math.PI * 1.25, Math.PI * 1.75)
+      .stroke(stroke);
+  }
+  return g;
+}
+
 function drawWashedGround(g: Graphics, wash: number): Graphics {
   drawBaseTile(g, 0x6f6f76, 0x57575d);
   g.roundRect(-21, -21, 42, 42, 7).fill({ color: wash, alpha: 0.22 });

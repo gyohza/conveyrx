@@ -1,8 +1,7 @@
 import { buildCost } from '../core/editing';
-import type { MachineKind } from '../core/entities';
 import type { GateCondition } from '../core/gate-condition';
 import { CREATION_KINDS } from './creation-kinds';
-import type { CreationKind } from './creation-kinds';
+import type { BuildKind } from './subject-kind';
 
 /** Chosen so the "slag costs money" lesson (`slag-reaches-subscriber`) lands more than once before
  * `filter` arrives to fix it — one bad sale could be a fluke, two is a pattern. */
@@ -22,7 +21,7 @@ export const ZIP_UNLOCK_CARBON_SALE_COUNT = 4;
  */
 export const COMBINE_LATEST_UNLOCK_STEEL_SALE_COUNT = 16;
 
-export type UnlockableToolKind = CreationKind | MachineKind;
+export type UnlockableToolKind = BuildKind;
 
 /**
  * The single source of truth for what unlocks each build-tool button — consumed by both the
@@ -53,6 +52,10 @@ export function unlockGateFor(toolKind: UnlockableToolKind): GateCondition {
           { kind: 'cash', threshold: buildCost({ type: 'machine', kind: 'zip' }) },
         ],
       };
+    // The whole payoff of a channel is shutting an endless stream down, so it arrives with the
+    // endless stream and not a moment before.
+    case 'subject':
+      return { kind: 'flag', flag: 'everPlacedInterval' };
     case 'combineLatest':
       return {
         kind: 'any',

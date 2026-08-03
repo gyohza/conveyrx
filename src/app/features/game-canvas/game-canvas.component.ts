@@ -154,7 +154,7 @@ export class GameCanvasComponent {
     const tileThumbnails = await app.extractThumbnails();
     // Driven off the tile registry rather than a hand-written list: a kind added to
     // `MACHINE_DEFS`/`CREATION_KINDS` gets its toolbar thumbnail with no second edit here.
-    for (const kind of [...TILE_MACHINE_KINDS, ...TILE_CREATION_KINDS]) {
+    for (const kind of [...TILE_MACHINE_KINDS, ...TILE_CREATION_KINDS, 'subject' as const]) {
       this.thumbnails.set(kind, tileThumbnails[kind]);
     }
   }

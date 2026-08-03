@@ -1,13 +1,17 @@
 import { Application, Container, Graphics } from 'pixi.js';
 import type { FederatedPointerEvent } from 'pixi.js';
-import type { MachineKind } from '@sim/core/entities';
-import type { CreationKind } from '@sim/content/creation-kinds';
+import type { BuildKind } from '@sim/content/subject-kind';
 import type { Direction, EntityId, GridRect } from '@sim/core/types';
 import type { SimEvent } from '@sim/core/events';
 import type { SimState } from '@sim/core/state';
 import type { GridPos } from '@sim/core/types';
 import { warmGameTextures } from './sprites/game-textures';
-import { drawConveyorTile, drawMachineTile, drawObservableTile } from './sprites/shapes';
+import {
+  drawConveyorTile,
+  drawMachineTile,
+  drawObservableTile,
+  drawSubjectTile,
+} from './sprites/shapes';
 import { TILE_MACHINE_KINDS, TILE_CREATION_KINDS } from './sprites/tile-registry';
 import { CELL_SIZE, WorldRenderer } from './sync/world-renderer';
 import type { Preview } from './sync/world-renderer';
@@ -252,7 +256,7 @@ export class PixiGameApp {
     this.updateCursor(this.lastHoveredCell, null);
   }
 
-  async extractThumbnails(): Promise<Record<MachineKind | 'conveyor' | CreationKind, string>> {
+  async extractThumbnails(): Promise<Record<BuildKind | 'conveyor', string>> {
     const extract = async (draw: () => Graphics, clearColor?: string) => {
       const g = draw();
       const dataUrl = await this.app.renderer.extract.base64(
@@ -261,8 +265,9 @@ export class PixiGameApp {
       g.destroy();
       return dataUrl;
     };
-    const [conveyor, machineEntries, observableEntries] = await Promise.all([
+    const [conveyor, subject, machineEntries, observableEntries] = await Promise.all([
       extract(drawConveyorTile, '#76767c'),
+      extract(drawSubjectTile),
       Promise.all(
         TILE_MACHINE_KINDS.map(
           async (kind) => [kind, await extract(() => drawMachineTile(kind))] as const,
@@ -276,9 +281,10 @@ export class PixiGameApp {
     ]);
     return {
       conveyor,
+      subject,
       ...Object.fromEntries(machineEntries),
       ...Object.fromEntries(observableEntries),
-    } as Record<MachineKind | 'conveyor' | CreationKind, string>;
+    } as Record<BuildKind | 'conveyor', string>;
   }
 
   destroy(): void {

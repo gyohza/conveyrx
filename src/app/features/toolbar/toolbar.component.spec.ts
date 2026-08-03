@@ -14,6 +14,7 @@ import { MACHINE_DEFS } from '@sim/content/machine-defs';
 import { OF_PLACEMENT_COST } from '@sim/content/economy';
 import { RECIPES } from '@sim/content/recipes';
 import { CREATION_KINDS } from '@sim/content/creation-kinds';
+import { SUBJECT_DEF } from '@sim/content/subject-kind';
 import { STAGE1_SOURCES } from '@sim/content/stage1-layout';
 import { FILTER_UNLOCK_SLAG_SALE_COUNT } from '@sim/content/unlock-gates';
 
@@ -140,6 +141,27 @@ describe('ToolbarComponent', () => {
       fixture.detectChanges();
 
       expect(findButton(fixture, 'filter').disabled).toBe(true);
+    });
+
+    it('hides the Channels section until an endless stream exists to shut down', () => {
+      const engine = TestBed.inject(SimEngineService);
+      engine.state().economy.cash = 100000;
+      engine.state().economy.peakCash = 100000;
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      fixture.detectChanges();
+
+      const headings = () =>
+        [...(fixture.nativeElement as HTMLElement).querySelectorAll('h2')].map((h) =>
+          h.textContent?.trim(),
+        );
+      expect(headings()).not.toContain('Channels');
+
+      engine.state().flags.everPlacedInterval = true;
+      engine.tick();
+      fixture.detectChanges();
+
+      expect(headings()).toContain('Channels');
+      expect(findButton(fixture, SUBJECT_DEF.label).disabled).toBe(false);
     });
 
     it('hides interval until a from observable has been placed, however rich the player is', () => {

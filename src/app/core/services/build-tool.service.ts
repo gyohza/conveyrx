@@ -1,9 +1,8 @@
 import { Injectable, signal } from '@angular/core';
-import type { CreationKind } from '@sim/content/creation-kinds';
-import type { MachineKind } from '@sim/core/entities';
+import type { BuildKind } from '@sim/content/subject-kind';
 import type { GridPos } from '@sim/core/types';
 
-export type ToolId = MachineKind | CreationKind;
+export type ToolId = BuildKind;
 
 @Injectable({ providedIn: 'root' })
 export class BuildToolService {

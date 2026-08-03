@@ -43,6 +43,7 @@ function buildFakeApp() {
         of: 'data:of',
         from: 'data:from',
         interval: 'data:interval',
+        subject: 'data:subject',
       }),
       setInteractionHandlers: vi.fn((h: InteractionHandlers) => (handlers.current = h)),
       gridCellRect: vi.fn().mockReturnValue(null),
@@ -109,6 +110,7 @@ describe('GameCanvasComponent', () => {
       of: 'data:of',
       from: 'data:from',
       interval: 'data:interval',
+      subject: 'data:subject',
     });
   });
 

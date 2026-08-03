@@ -1,4 +1,4 @@
-import type { MachineKind } from '../core/entities';
+import type { BuildKind } from './subject-kind';
 import { FROM_COST, INTERVAL_COST, OF_PLACEMENT_COST } from './economy';
 
 export type CreationKind = 'of' | 'from' | 'interval';
@@ -53,6 +53,6 @@ export const CREATION_KINDS: Record<CreationKind, CreationKindDef> = {
 };
 
 /** Which half of the toolbar a tool came from: an observable to place on a source, or an operator to slot onto a pipe. */
-export function isCreationKind(kind: CreationKind | MachineKind): kind is CreationKind {
+export function isCreationKind(kind: BuildKind): kind is CreationKind {
   return kind in CREATION_KINDS;
 }

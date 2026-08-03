@@ -1,10 +1,10 @@
 import { Component, computed, inject } from '@angular/core';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
 import { CREATION_KINDS, isCreationKind } from '@sim/content/creation-kinds';
-import type { CreationKind } from '@sim/content/creation-kinds';
+import { SUBJECT_DEF } from '@sim/content/subject-kind';
+import type { BuildKind } from '@sim/content/subject-kind';
 import { unlockGateFor } from '@sim/content/unlock-gates';
 import { buildCost } from '@sim/core/editing';
-import type { MachineKind } from '@sim/core/entities';
 import { isGateSatisfied } from '@sim/core/gate-condition';
 import type { GridPos } from '@sim/core/types';
 import { BuildToolService } from '@app/core/services/build-tool.service';
@@ -94,7 +94,7 @@ export class ToolbarComponent {
   protected readonly DIVIDER_CLASSES = DIVIDER_CLASSES;
   protected readonly HEADER_CLASSES = HEADER_CLASSES;
   private dragStart: { x: number; y: number } | null = null;
-  private dragKind: CreationKind | MachineKind | null = null;
+  private dragKind: BuildKind | null = null;
 
   protected readonly observableButtons = computed<ToolButton[]>(() => {
     const state = this.engine.state();
@@ -132,10 +132,26 @@ export class ToolbarComponent {
       .filter((button) => isGateSatisfied(state, unlockGateFor(button.id)));
   });
 
-  protected readonly groups = computed(() => [
-    { title: 'Observables', buttons: this.observableButtons() },
-    { title: 'Operators', buttons: this.operatorButtons() },
-  ]);
+  protected readonly subjectButtons = computed<ToolButton[]>(() => {
+    const button: ToolButton = {
+      id: 'subject',
+      label: SUBJECT_DEF.label,
+      detail: SUBJECT_DEF.description,
+      cost: SUBJECT_DEF.cost,
+      thumbnailKey: 'subject',
+      tooltip: SUBJECT_DEF.expandedDescription,
+      docsUrl: SUBJECT_DEF.docsUrl,
+    };
+    return isGateSatisfied(this.engine.state(), unlockGateFor('subject')) ? [button] : [];
+  });
+
+  protected readonly groups = computed(() =>
+    [
+      { title: 'Observables', buttons: this.observableButtons() },
+      { title: 'Operators', buttons: this.operatorButtons() },
+      { title: 'Channels', buttons: this.subjectButtons() },
+    ].filter((group) => group.buttons.length > 0),
+  );
 
   protected thumbnailUrl(key: ThumbnailKey | undefined): string | undefined {
     return key ? this.thumbnails.thumbnails()[key] : undefined;
@@ -145,7 +161,8 @@ export class ToolbarComponent {
     return button.cost === null || this.engine.state().economy.cash >= button.cost;
   }
 
-  protected dragLabel(kind: CreationKind | MachineKind): string {
+  protected dragLabel(kind: BuildKind): string {
+    if (kind === 'subject') return SUBJECT_DEF.label;
     return isCreationKind(kind) ? CREATION_KINDS[kind].label : MACHINE_DEFS[kind].label;
   }
 

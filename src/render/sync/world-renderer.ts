@@ -6,12 +6,10 @@ import { isTuple } from '@sim/core/packet';
 import type { PacketMaterial } from '@sim/core/packet';
 import { TICK_MS } from '@sim/content/timing';
 import { SUBSCRIBER_COST } from '@sim/content/economy';
-import type { CreationKind } from '@sim/content/creation-kinds';
 import { findBaseEntryConveyor } from '@sim/core/base';
 import type {
   ConveyorEntity,
   MachineEntity,
-  MachineKind,
   SourceYield,
   ObservableEntity,
 } from '@sim/core/entities';
@@ -44,6 +42,8 @@ import type {
 import { directionToRadians, oppositeDirection, translate } from '@sim/core/types';
 import type { Direction, EntityId, GridPos, GridRect, PacketId } from '@sim/core/types';
 import { CREATION_KINDS, isCreationKind } from '@sim/content/creation-kinds';
+import { SUBJECT_DEF } from '@sim/content/subject-kind';
+import type { BuildKind } from '@sim/content/subject-kind';
 import { sellMethodTileLabel } from '@sim/content/market';
 import { createHash2 } from '../hash-utils';
 import { fitFontSize } from '../label-fit';
@@ -64,7 +64,7 @@ export type Preview =
   | {
       kind: 'build';
       pos: GridPos;
-      tool: 'conveyor' | CreationKind | MachineKind;
+      tool: 'conveyor' | BuildKind;
       direction: Direction;
       omnidirectional?: boolean;
       valid: boolean;
@@ -110,6 +110,7 @@ const UNSUBSCRIBED_TINT = 0x64748b;
 
 /** Neon halo riding behind the packet that completes a `take(n)` — the trailing shadow of RxJS's `complete()`, chasing the last `next()` down the same pipe. */
 const COMPLETION_OUTLINE_COLOR = 0x22d3ee;
+const SUBJECT_NAME_COLOR = 0xf0f9ff;
 const COMPLETION_OUTLINE_HALF = 15;
 
 const COUNTER_COLOR = 0xbfdbfe;
@@ -550,6 +551,14 @@ export class WorldRenderer {
       this.addCaption(CREATION_KINDS[observable.kind].label, observable.position, 0xbfdbfe);
       this.addObservableCounter(state, observable);
     }
+    for (const subject of Object.values(state.subjects)) {
+      this.addTile(this.textures.subject, subject.position);
+      this.addCaption(SUBJECT_DEF.label, subject.position, 0xbae6fd);
+      const center = cellCenter(subject.position);
+      const name = makeLabel(subject.name, 11, SUBJECT_NAME_COLOR, true);
+      name.position.set(center.x, center.y - 9);
+      this.entityLayer.addChild(name);
+    }
     for (const source of state.sources) {
       if (findEntityAt(state, source.position)) continue;
       const hasByproduct = source.yields.length > 1;
@@ -884,8 +893,9 @@ export class WorldRenderer {
     this.gridLayer.addChild(socket);
   }
 
-  private ghostTexture(tool: 'conveyor' | CreationKind | MachineKind): GameTextures['conveyor'] {
+  private ghostTexture(tool: 'conveyor' | BuildKind): GameTextures['conveyor'] {
     if (tool === 'conveyor') return this.textures.conveyor;
+    if (tool === 'subject') return this.textures.subject;
     if (isCreationKind(tool)) return this.textures.observable[tool];
     return this.textures.machine[tool];
   }

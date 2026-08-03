@@ -18,6 +18,7 @@ import {
   drawOmnidirectionalGhost,
   drawPacketShape,
   drawObservableTile,
+  drawSubjectTile,
 } from './shapes';
 import { TILE_MACHINE_KINDS, TILE_CREATION_KINDS } from './tile-registry';
 
@@ -33,6 +34,7 @@ export interface GameTextures {
   conveyorPlug: Texture;
   conveyorPlugPlugged: Texture;
   observable: Record<CreationKind, Texture>;
+  subject: Texture;
   source: Texture;
   sourceByproduct: Texture;
   highlight: Texture;
@@ -64,6 +66,7 @@ export function warmGameTextures(renderer: Renderer): GameTextures {
     conveyorPlug: bake(drawConveyorPlugTile),
     conveyorPlugPlugged: bake(drawConveyorPlugPluggedTile),
     observable,
+    subject: bake(drawSubjectTile),
     source: bake(drawSourceTile),
     sourceByproduct: bake(drawSourceByproductTile),
     highlight: bake(drawCellHighlight),

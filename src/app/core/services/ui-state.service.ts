@@ -1,7 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { Subject } from 'rxjs';
-import type { CreationKind } from '@sim/content/creation-kinds';
-import type { MachineKind } from '@sim/core/entities';
+import type { BuildKind } from '@sim/content/subject-kind';
 import type { SubscriberColumn } from '@sim/core/subscriber';
 import type { GridPos } from '@sim/core/types';
 
@@ -14,7 +13,7 @@ export interface FunctionPickerTarget {
 
 /** A toolbar button being dragged from the toolbar, tracked at the pointer. */
 export interface ToolbarDrag {
-  kind: CreationKind | MachineKind;
+  kind: BuildKind;
   x: number;
   y: number;
 }

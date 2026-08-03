@@ -3,6 +3,7 @@ import type {
   MachineEntity,
   SourceSpec,
   SinkEntity,
+  SubjectEntity,
   ObservableEntity,
 } from './entities';
 import type { MaterialId } from '../content/materials';
@@ -30,6 +31,7 @@ export interface GateFlags {
   everPlacedTake: boolean;
   everPlacedFrom: boolean;
   everPlacedInterval: boolean;
+  everPlacedSubject: boolean;
 }
 
 export interface GridSize {
@@ -53,6 +55,9 @@ export interface SimState {
   conveyors: Record<EntityId, ConveyorEntity>;
   observables: Record<EntityId, ObservableEntity>;
   sinks: Record<EntityId, SinkEntity>;
+  /** Off to one side of every other family on purpose: a Subject is not part of the conveyor
+   * topology, so nothing that walks ports or packets should ever meet one. */
+  subjects: Record<EntityId, SubjectEntity>;
   packets: Record<PacketId, Packet>;
   sources: SourceSpec[];
   economy: Economy;

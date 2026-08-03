@@ -1,6 +1,7 @@
 import {
   CONVEYOR_COST,
   SLOT_REFUND_RATE,
+  SUBJECT_COST,
   SUBSCRIBER_COST,
   intervalPeriodCost,
   ofSlotCost,
@@ -22,6 +23,7 @@ import { createPort } from './port';
 import { feederDirection, machinePorts, poweredConveyors } from './routing';
 import type { SimState } from './state';
 import { createSubscription } from './subscriber';
+import { nextSubjectName, subjectNames } from './subject';
 import { toggleSubscribe } from './subscription';
 import { DIRECTIONS, translate } from './types';
 import type { Direction, EntityId, GridPos, PacketId } from './types';
@@ -30,6 +32,7 @@ export type BuildRequest =
   | { type: 'conveyor'; direction: Direction }
   | { type: 'machine'; kind: MachineKind }
   | { type: 'observable'; kind: CreationKind }
+  | { type: 'subject' }
   | { type: 'subscriber' };
 
 export type PlaceResult =
@@ -108,6 +111,7 @@ function unconfiguredMachineCost(kind: MachineKind): number {
 export function buildCost(request: BuildRequest): number {
   if (request.type === 'conveyor') return CONVEYOR_COST;
   if (request.type === 'observable') return CREATION_KINDS[request.kind].cost;
+  if (request.type === 'subject') return SUBJECT_COST;
   if (request.type === 'subscriber') return SUBSCRIBER_COST;
   return unconfiguredMachineCost(request.kind);
 }
@@ -267,13 +271,18 @@ export function canPlace(state: SimState, request: BuildRequest, pos: GridPos): 
     if (occupant.kind !== 'conveyor') return { ok: false, reason: 'occupied' };
   } else if (occupant) {
     return { ok: false, reason: 'occupied' };
-  } else if (request.type === 'conveyor' && findSource(state, pos)) {
+  } else if (
+    (request.type === 'conveyor' || request.type === 'subject') &&
+    findSource(state, pos)
+  ) {
     return { ok: false, reason: 'source-reserved' };
   }
   if (request.type === 'observable' && !findSource(state, pos)) {
     return { ok: false, reason: 'not-a-source' };
   }
   if (state.economy.cash < buildCost(request)) return { ok: false, reason: 'insufficient-cash' };
+  // A Subject attaches to nothing, so no port rule below can have anything to say about it.
+  if (request.type === 'subject') return { ok: true };
   if (
     request.type === 'conveyor'
       ? conveyorConflictsWithMachinePorts(state, pos, request.direction)
@@ -365,6 +374,9 @@ export function place(state: SimState, request: BuildRequest, pos: GridPos): Pla
     };
     if (request.kind === 'from') state.flags.everPlacedFrom = true;
     if (request.kind === 'interval') state.flags.everPlacedInterval = true;
+  } else if (request.type === 'subject') {
+    state.subjects[id] = { id, position: pos, name: nextSubjectName(subjectNames(state)) };
+    state.flags.everPlacedSubject = true;
   } else if (request.type === 'subscriber') {
     state.sinks[id] = { id, position: pos, sinkType: 'cash', input: createPort(4) };
     state.base = { min: { ...pos }, max: { ...pos } };
@@ -438,6 +450,9 @@ function deleteEntity(state: SimState, pos: GridPos): EraseResult {
     observable.output.queue.forEach(despawn);
     delete state.observables[target.id];
     refund = observableCost(observable);
+  } else if (target.kind === 'subject') {
+    delete state.subjects[target.id];
+    refund = SUBJECT_COST;
   } else {
     const machine = state.machines[target.id];
     releaseMachinePackets(machine).forEach(despawn);

@@ -23,6 +23,7 @@ import { makeSource } from '@sim/content/sources';
 import { MATERIALS } from '@sim/content/materials';
 import { SELL_METHOD_NAMES, sellMethodTileLabel } from '@sim/content/market';
 import { MACHINE_DEFS, isJoinKind } from '@sim/content/machine-defs';
+import { SUBJECT_DEF } from '@sim/content/subject-kind';
 import { place, reconfigureMachine, redirectConveyor } from '@sim/core/editing';
 import { findSource } from '@sim/core/grid';
 import { createSubscription } from '@sim/core/subscriber';
@@ -58,6 +59,7 @@ function buildTextures(): GameTextures {
     },
     conveyorPlug: distinctTexture(),
     conveyorPlugPlugged: distinctTexture(),
+    subject: distinctTexture(),
     source: distinctTexture(),
     sourceByproduct: distinctTexture(),
     highlight: distinctTexture(),
@@ -123,6 +125,22 @@ describe('WorldRenderer', () => {
       // also stamp a competing "sell" identity onto the entity layer, as if selling were the
       // whole feature rather than one function that may live inside it.
       expect(labels).not.toContain('sell');
+    });
+
+    it('draws a subject with its channel name, and never marks it stranded for having no pipe', () => {
+      const { renderer, textures } = buildRenderer();
+      const state = emptyState(8, 4, 1000);
+      addObservable(state, { x: 0, y: 0 });
+      place(state, { type: 'subject' }, { x: 5, y: 2 });
+
+      renderer.buildStatic(state);
+
+      const tile = spriteAt(renderer, { x: 5, y: 2 });
+      expect(tile.texture).toBe(textures.subject);
+      expect(tile.alpha).toBe(1);
+      const labels = labelsIn(renderer.entityLayer);
+      expect(labels).toContain(SUBJECT_DEF.label);
+      expect(labels).toContain('a$');
     });
 
     it('labels an unconfigured machine "set args" in light red, distinct from a configured one', () => {

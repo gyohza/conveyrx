@@ -31,6 +31,7 @@ export function createDebugState(): SimState {
     everPlacedTake: true,
     everPlacedFrom: true,
     everPlacedInterval: true,
+    everPlacedSubject: true,
   };
   applyExpansions(state, STAGE1_EXPANSIONS);
   return state;

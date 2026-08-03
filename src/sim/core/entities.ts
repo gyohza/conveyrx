@@ -140,6 +140,18 @@ export interface ObservableEntity {
   output: Port;
 }
 
+/**
+ * A named signal channel. It has no ports and touches no belt, because what a Subject carries is
+ * information rather than material — and information is the one thing this world lets you copy.
+ * Publishers and listeners find it by `name`, the way `destroy$` is found by identity rather than
+ * by anything spatial, which is why it never appears in the conveyor topology.
+ */
+export interface SubjectEntity {
+  id: EntityId;
+  position: GridPos;
+  name: string;
+}
+
 export type SinkType = 'cash' | 'research';
 
 export interface SinkEntity {

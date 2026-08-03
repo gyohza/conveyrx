@@ -14,6 +14,13 @@ export const ZIP_COST = 60;
  */
 export const COMBINE_LATEST_COST = 480;
 
+/**
+ * Priced like a label rather than a machine: a Subject transforms nothing, holds nothing and moves
+ * nothing, so what it charges for is the discipline of naming a channel. Cheap on purpose, because
+ * with one publisher and one listener it is pure overhead — it only starts paying at fan-out.
+ */
+export const SUBJECT_COST = 40;
+
 export const SUBSCRIBER_COST = 5;
 export const START_CASH = 55;
 
