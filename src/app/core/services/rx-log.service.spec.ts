@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { RxLogService } from './rx-log.service';
 import { SimEngineService } from './sim-engine.service';
-import { STAGE1_SOURCES } from '@sim/content/stage1-layout';
+import { STAGE1_SINK_POS, STAGE1_SOURCES } from '@sim/content/stage1-layout';
 import { createPort } from '@sim/core/port';
 
 describe('RxLogService', () => {
@@ -143,5 +143,48 @@ describe('RxLogService', () => {
     engine.toggleSubscribe(); // on again, for the newly built observable
 
     expect(log.code()).toContain('let sub = sand$.subscribe(');
+  });
+
+  describe('an errored subscription', () => {
+    function buildErroringRig(engine: SimEngineService): void {
+      engine.state().economy.cash = 1000;
+      engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
+      engine.place(
+        { type: 'conveyor', direction: 'east' },
+        { x: STAGE1_SINK_POS.x - 1, y: STAGE1_SINK_POS.y },
+      );
+      engine.place({ type: 'subscriber' }, STAGE1_SINK_POS);
+      engine.addSubscriberFunction('next', 'sellIron');
+      engine.toggleSubscribe();
+
+      const state = engine.state();
+      const sink = Object.values(state.sinks)[0];
+      const packetId = state.nextPacketId++;
+      state.packets[packetId] = { id: packetId, material: 'sand', bornTick: 0 };
+      sink.input.queue.push(packetId);
+    }
+
+    it('logs the error that tore it down, not an unsubscribe() that never happened', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const log = TestBed.inject(RxLogService);
+      buildErroringRig(engine);
+
+      engine.tick();
+
+      expect(log.code()).toContain('sellIron cannot sell a sand packet');
+      expect(log.code()).not.toContain('sub.unsubscribe();');
+    });
+
+    it('logs a plain unsubscribe again once the player restarts the stream by hand', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const log = TestBed.inject(RxLogService);
+      buildErroringRig(engine);
+      engine.tick();
+
+      engine.toggleSubscribe(); // on again, after the error
+      engine.toggleSubscribe(); // off, by hand this time
+
+      expect(log.code()).toContain('sub.unsubscribe();');
+    });
   });
 });
