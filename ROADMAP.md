@@ -55,11 +55,12 @@ Port count is content, not structure (`MACHINE_DEFS.<kind>.inputs`, read through
 `machineInputCount`), so a new join is a def plus a handler.
 
 - **`forkJoin` (last of the joins)** — waits for every input to complete, then emits one combined
-  value and completes: one Steel per subscription, economically dead as a production machine. Also
-  the most expensive to build, since the engine has no downstream completion signal — completion is
-  implicit (`cursor >= sequence.length`) and only `take` acts on it, by unsubscribing. That same
-  unbuilt notification channel blocks the Subscriber's `complete` column, so `forkJoin` should land
-  with Subscriber Phase 2, not before.
+  value and completes: one Steel per subscription, economically dead as a production machine. Its
+  prerequisite has landed — completion is now a real latched flag plus an `observableCompleted`
+  event (`ObservableEntity.completed`, `stepObservable`) — but that signal is published by
+  identity through a `Subject`, not down the pipe, so `forkJoin` still needs a way to read the
+  completion of the streams _wired into its own ports_. That, and the Subscriber's `complete`
+  column, are the same unbuilt piece, so `forkJoin` should land with Subscriber Phase 2.
 
 ### Tier 5 — higher-order flattening (deliberately not scoped)
 
@@ -104,12 +105,6 @@ opting out? does it hide the Tutorials log entry point?
 click-to-select-then-place. Needs draggable `ToolButtonComponent`s plus a drop handler in
 `GameCanvasComponent`/`PixiGameApp`'s pointer handling. Low priority.
 
-**Subjects** — a `Subject` instantiated somewhere in the pipe (likely inside a `map`-like machine),
-with the player calling `.next()` from functions inside `tap()` or the subscribe block: an imperative
-escape hatch alongside the declarative loop. Not yet shaped — which variant (plain, `BehaviorSubject`,
-`ReplaySubject`?), what triggers `.next()`, own entity or an option on an existing operator, where it
-sits in tier sequencing. Needs its own design pass.
-
 **Terraforming / ecological system** — a hopeful counterweight to the mining-and-selling loop. Not
 yet shaped: a new material, a new sink type, a passive meter tied to how the player plays (e.g.
 filtering out Slag feeding into it), a separate minigame? Needs a dedicated brainstorm.
@@ -120,6 +115,10 @@ Constraints that outlive any one feature, kept here so a future stage doesn't re
 
 - **No splitters.** `entityPortConflict` rejects `outCount > 1`, so a join can never be fed by one
   Observable branching in two — it takes two distinct Observables, hence two sources.
+- **No multicast of materials.** A packet is matter and matter does not copy, so two subscribers can
+  never each get their own iron and a `tap()` can never observe a packet and let it stay on the belt.
+  A `Subject` therefore carries a **signal**, never a packet — which is also what real codebases use
+  one for. See `GLOSSARY.md`'s "Matter and information are different things".
 - **Backpressure is never the answer to "this handler can't cope."** A packet that can't be delivered
   backs up the belt only where waiting is the operator's defined semantics (a join awaiting its
   partner); it is never dropped or errored to relieve a handler.

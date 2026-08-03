@@ -31,6 +31,18 @@ Used exactly as RxJS uses them.
 | **Emission**          | One value delivered by an Observable.                                                         | One **packet** leaving an Observable tile.                                           |
 | **Completion**        | An Observable signalling it will emit nothing further.                                        | An Observable that has emitted its full count and gone idle.                         |
 | **Error**             | A terminal notification — nothing flows after it, and the subscription is torn down.          | A sell method handed a material it cannot sell. See `subscriptionErrored`.           |
+| **Subject**           | Both an Observable and an Observer — something you can publish to and subscribe to.           | A 1×1 tile with no ports, carrying a **signal** and never a packet. `SubjectEntity`. |
+
+### Matter and information are different things
+
+A packet is **matter**: unduplicatable, and the reason multicast is not in this game. Two subscribers
+cannot each get their own iron, a `tap()` cannot observe a packet and let it stay on the belt, and a
+Subject cannot relay one without either printing money or being a worse conveyor.
+
+So a Subject here carries a **signal** rather than a packet — information, which duplicates freely
+and honestly, and which is what real codebases overwhelmingly use a Subject for anyway (`destroy$`,
+notifiers, event buses). That is the one deliberate departure from RxJS in this glossary, taken so
+the rest of the vocabulary stays true: **multicast of materials is not modeled, and never will be.**
 
 ### Things RxJS does _not_ have
 
@@ -59,6 +71,7 @@ lives, what it costs, or what it is made of. Everything in the next table is our
 | **Join**      | An operator tile fed by two streams instead of one — `zip()` today. Its inputs are ports, one per feeding side, and they are its only arguments: it packs a **tuple** and transforms nothing. | `machineInputCount`, `machineInputPort`                        |
 | **Slot**      | One bought argument of an `of()`. It holds a _place_ in the emission, never a material — the source rolls that at emit time.                                                                  | `slotCosts`, `ofSlotCost`, `buyObservableSlot`                 |
 | **Ceiling**   | How many packets one source hands out per subscription. Unsubscribing refills it; nothing refills it while subscribed.                                                                        | `capacity`/`extracted` on `SourceSpec`, `SOURCE_YIELD_CEILING` |
+| **Signal**    | What a Subject carries: the fact that something happened, with no material attached. It rides no belt and cannot be sold — publishers and listeners find each other by the Subject's name.    | `SubjectEntity.fired`, `completesTo`, `TakeUntilConfig`        |
 
 ### Named sources
 
@@ -113,6 +126,8 @@ collide with "operator" being the player's word for _any_ placed tile.
 - **Never say a join "makes" anything.** `zip()` packs a tuple; the `map()` behind it makes the
   product. Say "pairs" or "packs", never "combines" or "joins into".
 - **Never say "source" for an Observable**, or vice versa. They are a tile and the ground under it.
+- **Never say a Subject carries a packet.** It carries a **signal**. Nothing physical travels along
+  the dashed wire, which is why it is drawn unlike every conveyor on the board.
 - **Never say a slot "is" a material.** No creation operator picks what it emits — the source rolls
   every packet against its yield odds as it emits it. Say "not drawn yet", not "chosen" or "set".
 - **Prefer the RxJS word when teaching, the game word when directing.** "Your subscription errored"

@@ -25,8 +25,9 @@ Rendering is [PixiJS](https://pixijs.com) (procedurally-drawn sprites, no extern
 core — see [Project structure](#project-structure).
 
 This repository implements **Stage 1**: a buildable map that starts with 1 source and grows, 11 materials in
-a dependency graph, 3 operator types (`map`, `filter`, `take`), 3 creation operators (`of`, `from`, `interval`), a placed
-Subscriber, drag-to-place conveyors, a cost economy, and milestone-driven onboarding — enough to prove the tick
+a dependency graph, 6 operator types (`map`, `filter`, `take`, `takeUntil`, `zip`, `combineLatest`), 3 creation
+operators (`of`, `from`, `interval`), Subjects that carry signals rather than packets, a placed Subscriber,
+drag-to-place conveyors, a cost economy, and milestone-driven onboarding — enough to prove the tick
 engine, the editing/backpressure model, the Pixi rendering pipeline, and the Angular integration all work
 end-to-end before more RxJS operators are layered on. See [ROADMAP.md](./ROADMAP.md) for the full operator
 progression and material graph design.
@@ -68,7 +69,7 @@ flowchart LR
     Cash -. "funds more building" .-> S
 ```
 
-Six RxJS lessons are baked into the core loop:
+Seven RxJS lessons are baked into the core loop:
 
 - **Backpressure**: every conveyor cell holds at most one packet, and a machine won't accept a new packet until
   it has produced its output — so if anything downstream is slow, unbuilt, or full, the jam propagates backward
@@ -78,13 +79,18 @@ Six RxJS lessons are baked into the core loop:
   forgetting to unsubscribe from a finished/idle Observable still costs you. Unsubscribing and subscribing again
   is what actually restarts it, exactly like calling `.subscribe()` a second time on a cold Observable.
 - **Streams that never complete**: `interval()` is the counterexample to `of()` — it emits on a period you pay
-  for and has no last packet, so nothing ever tears it down on its own. `take(n)` or your own `.unsubscribe()`
-  are the only exits, which is what makes the upkeep drain a choice rather than an accident.
+  for and has no last packet, so nothing ever tears it down on its own. `take(n)`, `takeUntil()`, or your own
+  `.unsubscribe()` are the only exits, which is what makes the upkeep drain a choice rather than an accident.
 - **Errors are terminal**: a sell method is written for one material and throws on anything else. An unhandled
   throw in the Subscriber tears the whole subscription down and stops the line — the same thing RxJS does, and
   the reason `filter()` matters before the packet ever arrives.
 - **Filtering**: once a multi-yield source introduces mixed output, `filter` drops unwanted materials —
   teaching that a downstream subscriber only sees what passes the allow-list.
+- **Shutting a stream down from elsewhere**: a **Subject** is a tile with no ports and no belts — it carries a
+  _signal_, not a packet, and publishers and listeners find it by name rather than by adjacency, exactly the way
+  `destroy$` is found across a codebase. Wire a finite `of()`'s completion into one, put `takeUntil()` on an
+  endless `interval()` branch, and the rig shuts itself down when the finite feed runs dry instead of bleeding
+  upkeep until you remember to unsubscribe.
 - **Joining two streams**: `zip()` takes one packet from each of its two inputs and emits them as a pair, so a
   second source (Coal Seam) is what makes it worth owning. It waits — a partner that never arrives backs the
   belt up behind it — and it pairs by arrival order without ever looking at what it is pairing, which is why
@@ -94,8 +100,8 @@ Six RxJS lessons are baked into the core loop:
 build time (Sand → Glass or Sand → Silicon). A first playthrough is normally: lay a plain conveyor from your
 Observable to the Subscriber and subscribe to get cash flowing, then place `map` once you can afford it to sell
 refined materials. `zip` works the same way — Iron + Carbon → Steel, both spent.
-Later stages introduce more operators (`scan`, `combineLatest`, `takeUntil`, `switchMap`, …), each
-mirroring the real operator's semantics — see [ROADMAP.md](./ROADMAP.md) for the full progression.
+Later stages introduce more operators (`scan`, `switchMap`, …), each mirroring the real operator's
+semantics — see [ROADMAP.md](./ROADMAP.md) for the full progression.
 
 ## Project structure (developer's perspective)
 
@@ -105,8 +111,8 @@ imports from rendering or the app layer, and rendering never imports from the ap
 ```mermaid
 flowchart TD
     subgraph sim["src/sim/ — pure TypeScript, framework-agnostic, deterministic"]
-        core["core/<br/>grid, delivery (backpressure),<br/>conveyor/observable/sink, subscription (⏻/leak upkeep),<br/>editing (place/erase), eval-order, tick(), state"]
-        handlers["handlers/<br/>per-machine-kind strategy<br/>(registry.ts, map.ts, filter.ts, take.ts)"]
+        core["core/<br/>grid, delivery (backpressure),<br/>conveyor/observable/sink/subject, subscription (⏻/leak upkeep),<br/>editing (place/erase), eval-order, tick(), state"]
+        handlers["handlers/<br/>per-machine-kind strategy<br/>(registry.ts, map.ts, filter.ts,<br/>take.ts, take-until.ts, zip.ts)"]
         content["content/<br/>materials.ts (11 materials), recipes.ts,<br/>creation-kinds.ts, stage1-layout.ts,<br/>machine-defs.ts, economy.ts"]
         core --> handlers
         content --> core
@@ -153,9 +159,9 @@ yarn test       # watch mode
 yarn test:ci    # single run with coverage — thresholds enforced in angular.json
 ```
 
-Almost everything is covered by real unit tests (739+ tests, coverage comfortably above the thresholds in
+Almost everything is covered by real unit tests (1300+ tests, coverage comfortably above the thresholds in
 `angular.json`), including the simulation engine (grid, routing, delivery, editing, subscriptions, economy),
-handler logic (`map`/`filter`/`take`), the procedural sprite pipeline (texture baking, event-driven scene
+handler logic (`map`/`filter`/`take`/`takeUntil`/the joins), the procedural sprite pipeline (texture baking, event-driven scene
 updates, tween math) using PixiJS's real `Graphics`/`Container`/`Sprite`/`Text` classes (which run fine
 headlessly in jsdom as long as nothing touches an actual GPU context), and Angular component tests via
 `TestBed`. The one deliberate exception is `render/pixi-app.ts`: it calls `Application.init()`, which needs
