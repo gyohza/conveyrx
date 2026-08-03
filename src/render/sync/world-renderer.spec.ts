@@ -1,11 +1,7 @@
 import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { GameTextures } from '../sprites/game-textures';
-import {
-  MACHINE_LABEL_HALO_COLOR,
-  MACHINE_UNCONFIGURED_LABEL_COLOR,
-  PLUG_PRONG_LENGTH,
-} from '../sprites/shapes';
+import { MACHINE_UNCONFIGURED_LABEL_COLOR, PLUG_PRONG_LENGTH } from '../sprites/shapes';
 import {
   CELL_SIZE,
   LABEL_MAX_WIDTH,
@@ -140,7 +136,7 @@ describe('WorldRenderer', () => {
       expect(label.style.fill).toBe(MACHINE_UNCONFIGURED_LABEL_COLOR);
     });
 
-    it('outlines both operator labels, so neither depends on the tile art beneath for contrast', () => {
+    it('leaves both operator labels unoutlined, reading against the darkened glyph beneath', () => {
       const { renderer } = buildRenderer();
       const state = emptyState();
       addObservable(state, { x: 0, y: 0 });
@@ -150,9 +146,7 @@ describe('WorldRenderer', () => {
       renderer.buildStatic(state);
 
       for (const text of ['map()', 'sd→gl']) {
-        expect(textAt(renderer.entityLayer, text).style.stroke).toMatchObject({
-          color: MACHINE_LABEL_HALO_COLOR,
-        });
+        expect(textAt(renderer.entityLayer, text).style.stroke).toBeNull();
       }
     });
 

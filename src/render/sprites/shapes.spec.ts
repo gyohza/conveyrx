@@ -2,7 +2,6 @@ import { Graphics } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import {
   MACHINE_LABEL_COLOR,
-  MACHINE_LABEL_HALO_COLOR,
   OUTPUT_NOTCH_START_X,
   MACHINE_SUB_LABEL_COLOR,
   MACHINE_TILE_PALETTE,
@@ -99,14 +98,6 @@ describe('operator tile art', () => {
     ]) {
       expect(contrastRatio(glyph, labelColor)).toBeGreaterThanOrEqual(LABEL_CONTRAST_MIN);
     }
-  });
-
-  it.each([
-    ['name', MACHINE_LABEL_COLOR],
-    ['argument', MACHINE_SUB_LABEL_COLOR],
-    ['unconfigured argument', MACHINE_UNCONFIGURED_LABEL_COLOR],
-  ])('meets AA for the operator %s against the halo it is outlined with', (_part, labelColor) => {
-    expect(contrastRatio(labelColor, MACHINE_LABEL_HALO_COLOR)).toBeGreaterThanOrEqual(4.5);
   });
 
   it.each(TILE_MACHINE_KINDS)('still reads the %s glyph against its own tile', (kind) => {

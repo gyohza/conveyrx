@@ -51,7 +51,6 @@ import type { GameTextures } from '../sprites/game-textures';
 import {
   CELL_SIZE,
   MACHINE_LABEL_COLOR,
-  MACHINE_LABEL_HALO_COLOR,
   MACHINE_SUB_LABEL_COLOR,
   MACHINE_UNCONFIGURED_LABEL_COLOR,
   PLUG_PRONG_LENGTH,
@@ -217,10 +216,7 @@ function observableCounterText(state: SimState, observable: ObservableEntity): s
 /** Rasterized past the world container's 2.4x max zoom (see TILE_TEXTURE_RESOLUTION in game-textures.ts) to stay crisp. */
 const LABEL_RESOLUTION = 3;
 
-/** Wide enough to close up between letters at the smallest label size, so the halo reads as one plate behind the word rather than a per-letter fringe. */
-const LABEL_HALO_WIDTH = 3;
-
-function makeLabel(text: string, size: number, color: number, bold = false, halo?: number): Text {
+function makeLabel(text: string, size: number, color: number, bold = false): Text {
   const label = new Text({
     text,
     resolution: LABEL_RESOLUTION,
@@ -229,8 +225,6 @@ function makeLabel(text: string, size: number, color: number, bold = false, halo
       fontSize: size,
       fill: color,
       fontWeight: bold ? '700' : '600',
-      stroke:
-        halo === undefined ? undefined : { color: halo, width: LABEL_HALO_WIDTH, join: 'round' },
       padding: 4,
       align: 'center',
     },
@@ -564,7 +558,6 @@ export class WorldRenderer {
         cellLabelFontSize(def.label, MACHINE_NAME_SIZE, MACHINE_NAME_MIN_SIZE),
         MACHINE_LABEL_COLOR,
         true,
-        MACHINE_LABEL_HALO_COLOR,
       );
       name.position.set(center.x, center.y - 5);
       const subText = machineSubLabel(machine);
@@ -572,8 +565,6 @@ export class WorldRenderer {
         subText,
         cellLabelFontSize(subText),
         isConfigured(machine) ? MACHINE_SUB_LABEL_COLOR : MACHINE_UNCONFIGURED_LABEL_COLOR,
-        false,
-        MACHINE_LABEL_HALO_COLOR,
       );
       sub.position.set(center.x, center.y + 9);
       this.entityLayer.addChild(name, sub);
