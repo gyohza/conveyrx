@@ -26,11 +26,12 @@ Used exactly as RxJS uses them.
 | **Observable**        | The stream itself — what a creation operator returns, and what you subscribe to.              | The tile you place onto a source. `ObservableEntity`, `state.observables`.           |
 | **Creation operator** | A function that _builds_ an Observable: `of()`, `from()`, `interval()`.                       | The toolbar's "Creation" section. `CreationKind`, `CREATION_KINDS`.                  |
 | **Operator**          | A function that transforms a stream inside `.pipe()`: `map()`, `filter()`, `take()`, `zip()`. | The toolbar's "Operators" section. Confusingly still called `MachineEntity` in code. |
-| **Subscriber**        | The consumer at the end of a chain, holding `next` / `error` / `complete` handlers.           | The sell block. `Subscription`, `SubscriberColumn`.                                  |
+| **Subscriber**        | The consumer at the end of a chain, holding `next` / `error` / `complete` handlers.           | The sell block, one column per handler. `Subscription`, `SubscriberColumn`.          |
 | **Subscription**      | The live connection created by `.subscribe()`, torn down by `.unsubscribe()`.                 | The one shared `state.subscribed` switch, and the sub/unsub control.                 |
 | **Emission**          | One value delivered by an Observable.                                                         | One **packet** leaving an Observable tile.                                           |
 | **Completion**        | An Observable signalling it will emit nothing further.                                        | An Observable that has emitted its full count and gone idle.                         |
 | **Error**             | A terminal notification — nothing flows after it, and the subscription is torn down.          | A sell method handed a material it cannot sell. See `subscriptionErrored`.           |
+| **Error handler**     | The `error` callback of an observer — told why a stream died, never able to revive it.        | `AuditService.report()`, installed in the Subscriber's `error` column.               |
 | **Subject**           | Both an Observable and an Observer — something you can publish to and subscribe to.           | A 1×1 tile with no ports, carrying a **signal** and never a packet. `SubjectEntity`. |
 
 ### Matter and information are different things

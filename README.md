@@ -69,7 +69,7 @@ flowchart LR
     Cash -. "funds more building" .-> S
 ```
 
-Seven RxJS lessons are baked into the core loop:
+Eight RxJS lessons are baked into the core loop:
 
 - **Backpressure**: every conveyor cell holds at most one packet, and a machine won't accept a new packet until
   it has produced its output — so if anything downstream is slow, unbuilt, or full, the jam propagates backward
@@ -81,9 +81,14 @@ Seven RxJS lessons are baked into the core loop:
 - **Streams that never complete**: `interval()` is the counterexample to `of()` — it emits on a period you pay
   for and has no last packet, so nothing ever tears it down on its own. `take(n)`, `takeUntil()`, or your own
   `.unsubscribe()` are the only exits, which is what makes the upkeep drain a choice rather than an accident.
-- **Errors are terminal**: a sell method is written for one material and throws on anything else. An unhandled
-  throw in the Subscriber tears the whole subscription down and stops the line — the same thing RxJS does, and
-  the reason `filter()` matters before the packet ever arrives.
+- **Errors are terminal**: a sell method is written for one material and throws on anything else. The throw
+  happens inside the pipe, in the `switchMap` that called the market, and the `error` notification goes
+  straight past everything downstream to the Subscriber — tearing the whole subscription down and stopping the
+  line, the same thing RxJS does, and the reason `filter()` matters before the packet ever arrives.
+- **Handling an error is not saving it**: drag a Subscriber wall open to reveal its `error` column and install
+  `AuditService.report()` there, and the stream still dies — it just tells you why instead of going quiet. The
+  three outcomes are the lesson: nothing installed is terminal _and_ opaque, a handler is terminal but
+  diagnosable, and only catching it upstream keeps the subscription alive.
 - **Filtering**: once a multi-yield source introduces mixed output, `filter` drops unwanted materials —
   teaching that a downstream subscriber only sees what passes the allow-list.
 - **Shutting a stream down from elsewhere**: a **Subject** is a tile with no ports and no belts — it carries a
