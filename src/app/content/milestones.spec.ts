@@ -404,6 +404,30 @@ describe('join milestones', () => {
   });
 });
 
+describe('handle-subscription-error', () => {
+  it('waits for a first error rather than teaching the error column up front', () => {
+    const milestone = findMilestone('handle-subscription-error');
+    const ctx = contextWith(0, 0);
+
+    expect(milestone.isTriggered(ctx)).toBe(false);
+    expect(milestone.isTriggered({ ...ctx, hasSubscriptionErrored: true })).toBe(true);
+  });
+
+  it('completes on a function installed in the error column, whatever next holds', () => {
+    const milestone = findMilestone('handle-subscription-error');
+    const ctx = { ...contextWith(0, 0), hasSubscriptionErrored: true };
+
+    expect(milestone.autoCompleteWhen?.(ctx)).toBe(false);
+
+    ctx.state.subscriber!.functions.error = ['report'];
+    expect(milestone.autoCompleteWhen?.(ctx)).toBe(true);
+  });
+
+  it('leaves the map open, since installing one means dragging a wall out first', () => {
+    expect(findMilestone('handle-subscription-error').spotlight).toBe(false);
+  });
+});
+
 describe('isMilestoneDismissible', () => {
   it('withholds the escape hatch from a scripted step, which must be completed by acting', () => {
     const scriptedStep = MILESTONES.find(

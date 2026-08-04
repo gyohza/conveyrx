@@ -314,6 +314,20 @@ export const MILESTONES: readonly MilestoneDef[] = [
     intensity: 'walkthrough',
   },
   {
+    id: 'handle-subscription-error',
+    title: 'At least ask it why',
+    body:
+      'A Subscriber has three columns and only `next` is open. Drag one of its walls outward to ' +
+      'reveal `error`, then install AuditService.report() there. It will not save the stream — an ' +
+      'error that reaches the Subscriber is already terminal — but it is the difference between a ' +
+      'board that dies in silence and one that tells you what killed it.',
+    isTriggered: ({ hasSubscriptionErrored }) => hasSubscriptionErrored,
+    anchor: subscriberAnchor(),
+    autoCompleteWhen: ({ state }) => (state.subscriber?.functions.error.length ?? 0) > 0,
+    spotlight: false,
+    intensity: 'notice',
+  },
+  {
     id: 'connect-observable-to-subscriber',
     title: 'Wire it up',
     body: 'A full pipe path has to connect your observable to the Subscriber before anything can flow.',
