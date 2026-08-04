@@ -35,7 +35,6 @@ describe('machinePorts', () => {
     const state = emptyState();
 
     expect(machinePorts(state, POS)).toEqual({
-      inSide: null,
       inSides: [],
       outSide: null,
       inCount: 0,
@@ -48,7 +47,6 @@ describe('machinePorts', () => {
     addConveyor(state, { x: 2, y: 3 }, 'east'); // west of the position, pointing east into it
 
     expect(machinePorts(state, POS)).toEqual({
-      inSide: 'west',
       inSides: ['west'],
       outSide: null,
       inCount: 1,
@@ -61,7 +59,6 @@ describe('machinePorts', () => {
     addConveyor(state, { x: 4, y: 3 }, 'east'); // east of the position, pointing further away
 
     expect(machinePorts(state, POS)).toEqual({
-      inSide: null,
       inSides: [],
       outSide: 'east',
       inCount: 0,
@@ -74,7 +71,6 @@ describe('machinePorts', () => {
     addConveyor(state, { x: 4, y: 3 }, 'west'); // east of the position, but pointing back into it
 
     expect(machinePorts(state, POS)).toEqual({
-      inSide: 'east',
       inSides: ['east'],
       outSide: null,
       inCount: 1,
@@ -88,7 +84,6 @@ describe('machinePorts', () => {
     addConveyor(state, { x: 4, y: 3 }, 'east'); // east -> out
 
     expect(machinePorts(state, POS)).toEqual({
-      inSide: 'west',
       inSides: ['west'],
       outSide: 'east',
       inCount: 1,
@@ -101,7 +96,6 @@ describe('machinePorts', () => {
     addObservable(state, { x: 2, y: 3 });
 
     expect(machinePorts(state, POS)).toEqual({
-      inSide: null,
       inSides: [],
       outSide: null,
       inCount: 0,
@@ -115,7 +109,6 @@ describe('machinePorts', () => {
     addConveyor(state, POS, 'east'); // the observable's only outlet, so it flows east into the position
 
     expect(machinePorts(state, POS)).toEqual({
-      inSide: 'west',
       inSides: ['west'],
       outSide: null,
       inCount: 1,
@@ -128,7 +121,7 @@ describe('machinePorts', () => {
     addObservable(state, { x: 2, y: 3 });
     addMachine(state, 'map', POS, undefined, 'east');
 
-    expect(machinePorts(state, POS)).toMatchObject({ inSide: 'west', inCount: 1 });
+    expect(machinePorts(state, POS)).toMatchObject({ inSides: ['west'], inCount: 1 });
   });
 
   it('never counts an observable neighbor as an outlet, since nothing can be delivered into one', () => {
@@ -144,7 +137,7 @@ describe('machinePorts', () => {
     addObservable(state, { x: 2, y: 3 });
     addConveyor(state, POS, 'west'); // pointing back at the observable, so nothing flows out of it
 
-    expect(machinePorts(state, POS)).toMatchObject({ inSide: null, inCount: 0, outCount: 0 });
+    expect(machinePorts(state, POS)).toMatchObject({ inSides: [], inCount: 0, outCount: 0 });
   });
 
   it('counts more than one incoming or outgoing neighbor instead of just picking one', () => {
@@ -165,7 +158,7 @@ describe('machinePorts', () => {
     const machine = addMachine(state, 'map', POS);
     addConveyor(state, { x: 2, y: 3 }, 'east');
 
-    expect(machinePorts(state, machine.position)).toMatchObject({ inSide: 'west' });
+    expect(machinePorts(state, machine.position)).toMatchObject({ inSides: ['west'] });
   });
 
   it('ignores a neighboring machine with no pipeDirection of its own', () => {
@@ -173,7 +166,6 @@ describe('machinePorts', () => {
     addMachine(state, 'map', { x: 2, y: 3 }); // west of the position, no recorded pipeDirection
 
     expect(machinePorts(state, POS)).toEqual({
-      inSide: null,
       inSides: [],
       outSide: null,
       inCount: 0,
@@ -186,7 +178,6 @@ describe('machinePorts', () => {
     addMachine(state, 'map', { x: 2, y: 3 }, undefined, 'east'); // west, flowing east into the position
 
     expect(machinePorts(state, POS)).toEqual({
-      inSide: 'west',
       inSides: ['west'],
       outSide: null,
       inCount: 1,
@@ -199,7 +190,6 @@ describe('machinePorts', () => {
     addMachine(state, 'map', { x: 4, y: 3 }, undefined, 'east'); // east, flowing further east
 
     expect(machinePorts(state, POS)).toEqual({
-      inSide: null,
       inSides: [],
       outSide: 'east',
       inCount: 0,
@@ -213,7 +203,6 @@ describe('machinePorts', () => {
     addMachine(state, 'map', { x: 4, y: 3 }, undefined, 'east'); // east -> out
 
     expect(machinePorts(state, POS)).toEqual({
-      inSide: 'west',
       inSides: ['west'],
       outSide: 'east',
       inCount: 1,
@@ -242,7 +231,7 @@ describe('conveyorInSide', () => {
     addConveyor(state, POS, 'east'); // the exit conveyor, fed by the machine
 
     expect(conveyorInSide(state, POS)).toBe('west');
-    expect(machinePorts(state, POS).inSide).toBeNull(); // machinePorts ignores the machine neighbor
+    expect(machinePorts(state, POS).inSides).toEqual([]); // machinePorts ignores the machine neighbor
   });
 
   it('resolves the incoming side from an observable whose output feeds an existing exit conveyor', () => {

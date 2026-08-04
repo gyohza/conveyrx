@@ -19,7 +19,6 @@ import { DIRECTIONS, samePos, translate } from './types';
 import type { Direction, EntityId, GridPos } from './types';
 
 export interface MachinePorts {
-  inSide: Direction | null;
   /** Every feeding side, in compass sweep order — the index a multi-input machine maps to its input ports. */
   inSides: Direction[];
   outSide: Direction | null;
@@ -57,7 +56,6 @@ function neighborFlow(
 }
 
 function portsAt(state: SimState, position: GridPos, withObservables: boolean): MachinePorts {
-  let inSide: Direction | null = null;
   let outSide: Direction | null = null;
   const inSides: Direction[] = [];
   let outCount = 0;
@@ -71,7 +69,6 @@ function portsAt(state: SimState, position: GridPos, withObservables: boolean): 
     if (flow === undefined) continue;
 
     if (samePos(translate(neighborPos, flow), position)) {
-      inSide = dir;
       inSides.push(dir);
     } else if (neighbor.kind !== 'observable') {
       outSide = dir;
@@ -79,7 +76,7 @@ function portsAt(state: SimState, position: GridPos, withObservables: boolean): 
     }
   }
 
-  return { inSide, inSides, outSide, inCount: inSides.length, outCount };
+  return { inSides, outSide, inCount: inSides.length, outCount };
 }
 
 /**
@@ -400,7 +397,7 @@ function feedsInto(
 }
 
 /**
- * Like {@link machinePorts}'s `inSide`, but also recognizes an observable/machine neighbor whose own
+ * Like {@link machinePorts}'s `inSides`, but also recognizes an observable/machine neighbor whose own
  * output faces `pos` — `machinePorts` only classifies conveyor neighbors, so an exit conveyor
  * sitting directly downstream of a machine otherwise never resolves an incoming side.
  */
