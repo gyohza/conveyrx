@@ -578,6 +578,15 @@ export function isGroupHallmark(id: string): boolean {
 }
 
 /**
+ * A scripted step waits for the action it describes rather than for a click, so it offers no way out
+ * — that is what keeps the setup arc in order. A `notice` never gets that power even when it
+ * auto-completes: what it suggests is optional, and a lightweight toast that cannot be closed is a nag.
+ */
+export function isMilestoneDismissible(milestone: MilestoneDef): boolean {
+  return !milestone.autoCompleteWhen || milestone.intensity === 'notice';
+}
+
+/**
  * True once a milestone's own `autoCompleteWhen` is satisfied, OR — for an `ephemeral` grouped
  * step only — once a *later, non-ephemeral* step in the same group is satisfied (see `ephemeral`'s
  * doc comment for why non-ephemeral steps must never be skipped this way). A later *ephemeral*

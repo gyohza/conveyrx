@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { computeBubblePlacement } from './coach-mark-placement';
 import { buildSpotlightMaskPath, computeSpotlightHoles } from './coach-mark-spotlight';
 import { renderMiniMarkdown } from './mini-markdown';
+import { isMilestoneDismissible } from '@app/content/milestones';
 import type { MilestoneDef, SingleMilestoneAnchor } from '@app/content/milestones';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { OnboardingService } from '@app/core/services/onboarding.service';
@@ -37,7 +38,7 @@ import { OnboardingService } from '@app/core/services/onboarding.service';
                 {{ link.label }} ↗
               </a>
             }
-            @if (!milestone.autoCompleteWhen) {
+            @if (isDismissible(milestone)) {
               <div class="mt-3 flex justify-end">
                 <button
                   type="button"
@@ -95,7 +96,7 @@ import { OnboardingService } from '@app/core/services/onboarding.service';
             class="mt-1 text-sm leading-snug text-slate-300"
             [innerHTML]="renderMarkdown(milestone.body)"
           ></p>
-          @if (!milestone.autoCompleteWhen) {
+          @if (isDismissible(milestone)) {
             <div class="mt-2 flex justify-end">
               <button
                 type="button"
@@ -119,6 +120,8 @@ export class CoachMarkComponent {
   private readonly viewport = inject(GameViewportService);
   protected readonly viewportTick = signal(0);
   protected readonly renderMarkdown = renderMiniMarkdown;
+
+  protected readonly isDismissible = isMilestoneDismissible;
 
   /**
    * Grid/gridRect anchors need the Pixi canvas mounted to resolve a real position — showing them

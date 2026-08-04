@@ -16,6 +16,7 @@ import {
   ZIP_INTRO_GROUP,
   groupContaining,
   isGroupHallmark,
+  isMilestoneDismissible,
 } from './milestones';
 
 function contextWith(cash: number, peakCash: number): MilestoneContext {
@@ -400,5 +401,23 @@ describe('join milestones', () => {
   it('groups the two combineLatest steps the same way', () => {
     expect(groupContaining('combine-latest-unlocked')).toEqual(COMBINE_LATEST_INTRO_GROUP);
     expect(isGroupHallmark('combine-latest-placed')).toBe(true);
+  });
+});
+
+describe('isMilestoneDismissible', () => {
+  it('withholds the escape hatch from a scripted step, which must be completed by acting', () => {
+    const scriptedStep = MILESTONES.find(
+      (milestone) => milestone.intensity === 'walkthrough' && milestone.autoCompleteWhen,
+    );
+
+    expect(isMilestoneDismissible(scriptedStep!)).toBe(false);
+  });
+
+  it('leaves a notice closable even when it auto-completes — what it suggests is optional', () => {
+    const notice = MILESTONES.find(
+      (milestone) => milestone.intensity === 'notice' && milestone.autoCompleteWhen,
+    );
+
+    expect(isMilestoneDismissible(notice!)).toBe(true);
   });
 });
