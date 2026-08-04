@@ -163,7 +163,9 @@ export function conveyorLanes(state: SimState): Record<EntityId, number> {
     const next = nextConveyorInFlow(state, conveyor.position, conveyor.direction);
     if (!next) continue;
     nextOf.set(conveyor.id, next.id);
-    feedersOf.set(next.id, [...(feedersOf.get(next.id) ?? []), conveyor.id]);
+    const feeders = feedersOf.get(next.id);
+    if (feeders) feeders.push(conveyor.id);
+    else feedersOf.set(next.id, [conveyor.id]);
   }
 
   const lanes: Record<EntityId, number> = {};
