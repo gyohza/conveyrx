@@ -123,13 +123,21 @@ export function drawConveyorCurveStubTile(): Graphics {
  */
 export const PLUG_PRONG_LENGTH = 9;
 
-function drawPlugBody(g: Graphics): void {
-  // The plug's head (the block a hand would grip)...
+const PLUG_HEAD_RIGHT_EDGE = 8;
+
+function drawPlugHead(g: Graphics): void {
   g.roundRect(-4, -9, 12, 18, 3).fill({ color: PLUG_COLOR });
-  // ...and its two prongs, flush against the head's own right edge, sticking out toward the outlet
-  // on the Subscriber's own wall (see world-renderer.ts's `drawOutlet`).
-  g.rect(8, -7, PLUG_PRONG_LENGTH, 4).fill({ color: PLUG_COLOR });
-  g.rect(8, 3, PLUG_PRONG_LENGTH, 4).fill({ color: PLUG_COLOR });
+}
+
+/** Flush against the head's own right edge, aimed at the outlet on the Subscriber's wall (see world-renderer.ts's `drawOutlet`). */
+function drawPlugProngs(g: Graphics): void {
+  g.rect(PLUG_HEAD_RIGHT_EDGE, -7, PLUG_PRONG_LENGTH, 4).fill({ color: PLUG_COLOR });
+  g.rect(PLUG_HEAD_RIGHT_EDGE, 3, PLUG_PRONG_LENGTH, 4).fill({ color: PLUG_COLOR });
+}
+
+function drawPlugBody(g: Graphics): void {
+  drawPlugHead(g);
+  drawPlugProngs(g);
 }
 
 /**
