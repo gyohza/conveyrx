@@ -310,6 +310,21 @@ describe('GameCanvasComponent', () => {
     expect(ui.functionPicker()).toEqual({ column: 'next', pos: { x: 5, y: 2 } });
   });
 
+  it('opens the picker on the error column once it has been revealed', async () => {
+    const { handlers } = await mount();
+    const engine = TestBed.inject(SimEngineService);
+    const ui = TestBed.inject(UiStateService);
+    engine.state().economy.cash = 100;
+    engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
+    engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
+    engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
+    handlers.current!.onSubscriberEdgeDrag('east', 1);
+
+    handlers.current!.onSubscriberClick({ x: 6, y: 2 });
+
+    expect(ui.functionPicker()).toEqual({ column: 'error', pos: { x: 6, y: 2 } });
+  });
+
   it('leaves the complete column inert, since nothing is installable there yet', async () => {
     const { handlers } = await mount();
     const engine = TestBed.inject(SimEngineService);
