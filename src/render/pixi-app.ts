@@ -573,18 +573,18 @@ export class PixiGameApp {
         }
         if (observableId !== undefined) {
           this.handlers?.onObservableClick(observableId);
-          return; // never enters the paint-drag flow, so dragging over it can't toggle it
+          return;
         }
         if (this.handlers?.isSubscriberRegion(pos)) {
           this.handlers.onSubscriberClick(pos);
-          return; // never enters the paint-drag flow, so dragging over it can't toggle it
+          return;
         }
       }
       const wall = this.hitWall(point);
       if (wall) {
         this.resizingEdge = wall;
         this.app.canvas.style.cursor = edgeAxis(wall) === 'x' ? 'ew-resize' : 'ns-resize';
-        return; // never enters the paint-drag flow either
+        return;
       }
       if (!pos) return;
       if (this.handlers?.isEmptyCell(pos)) {
@@ -602,14 +602,14 @@ export class PixiGameApp {
         this.updateCursor(this.lastHoveredCell, null);
         return;
       }
+      // A press still pending here never became the drag it was held open for, so it resolves as
+      // the plain click it turned out to be.
       if (this.pendingPan) {
-        // The press never moved — resolve it as the plain click it turned out to be.
         const { pos } = this.pendingPan;
         this.pendingPan = null;
         this.handlers?.onPaint(pos, null, null);
       }
       if (this.pendingPipeStart) {
-        // The press never crossed into a new cell — resolve it as the plain click it turned out to be.
         const { pos, observableId } = this.pendingPipeStart;
         this.pendingPipeStart = null;
         if (observableId !== undefined) this.handlers?.onObservableClick(observableId);

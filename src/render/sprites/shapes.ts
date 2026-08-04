@@ -108,7 +108,6 @@ export function drawConveyorCurveTile(): Graphics {
   return g;
 }
 
-/** The curved counterpart of {@link drawConveyorStubTile}. */
 export function drawConveyorCurveStubTile(): Graphics {
   const g = new Graphics();
   pinBounds(g);
