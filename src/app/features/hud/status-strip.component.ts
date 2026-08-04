@@ -2,7 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { MACHINE_DEFS, isJoinMachine } from '@sim/content/machine-defs';
 import { MATERIALS } from '@sim/content/materials';
 import type { MachineEntity, SourceSpec } from '@sim/core/entities';
-import { findEntityAt } from '@sim/core/grid';
+import { findEntityAt, findSource } from '@sim/core/grid';
 import { BuildToolService } from '@app/core/services/build-tool.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
@@ -77,12 +77,7 @@ export class StatusStripComponent {
   protected readonly hoveredSource = computed(() => {
     const pos = this.ui.hoveredPos();
     if (!pos) return null;
-    return (
-      this.engine
-        .state()
-        .sources.find((source) => source.position.x === pos.x && source.position.y === pos.y) ??
-      null
-    );
+    return findSource(this.engine.state(), pos) ?? null;
   });
 
   protected hasByproduct(source: SourceSpec): boolean {
