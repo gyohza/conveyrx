@@ -53,7 +53,6 @@ export class StatusStripComponent {
   private readonly ui = inject(UiStateService);
   private readonly engine = inject(SimEngineService);
   private readonly tools = inject(BuildToolService);
-  protected readonly MATERIALS = MATERIALS;
   protected readonly MACHINE_DEFS = MACHINE_DEFS;
 
   protected readonly selectedMachine = computed<MachineEntity | null>(() => {
