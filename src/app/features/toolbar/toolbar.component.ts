@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
+import type { MachineKind } from '@sim/core/entities';
 import { CREATION_KINDS, isCreationKind } from '@sim/content/creation-kinds';
 import { SUBJECT_DEF } from '@sim/content/subject-kind';
 import type { BuildKind } from '@sim/content/subject-kind';
@@ -116,7 +117,7 @@ export class ToolbarComponent {
 
   protected readonly operatorButtons = computed<ToolButton[]>(() => {
     const state = this.engine.state();
-    return (['map', 'filter', 'take', 'takeUntil', 'zip', 'combineLatest'] as const)
+    return (Object.keys(MACHINE_DEFS) as MachineKind[])
       .map((kind) => {
         const def = MACHINE_DEFS[kind];
         return {

@@ -11,6 +11,7 @@ import type { PixiGameApp } from '@render/pixi-app';
 import type { GridPos } from '@sim/core/types';
 import { SETUP_HALLMARK_ID } from '@app/content/milestones';
 import { MACHINE_DEFS } from '@sim/content/machine-defs';
+import type { MachineKind } from '@sim/core/entities';
 import { OF_PLACEMENT_COST } from '@sim/content/economy';
 import { RECIPES } from '@sim/content/recipes';
 import { CREATION_KINDS } from '@sim/content/creation-kinds';
@@ -116,6 +117,22 @@ describe('ToolbarComponent', () => {
   });
 
   describe('progressive operator unlock', () => {
+    it('offers a button for every operator kind the game defines', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const fixture = TestBed.createComponent(ToolbarComponent);
+      const state = engine.state();
+      state.economy.peakCash = 100000;
+      state.economy.cash = 100000;
+      state.economy.materialSaleCounts.slag = FILTER_UNLOCK_SLAG_SALE_COUNT;
+      state.flags.everPlacedSubject = true;
+      fixture.detectChanges();
+
+      const element = fixture.nativeElement as HTMLElement;
+      for (const kind of Object.keys(MACHINE_DEFS)) {
+        expect(element.textContent).toContain(MACHINE_DEFS[kind as MachineKind].label);
+      }
+    });
+
     it('hides an operator the player has never been able to afford', () => {
       const fixture = TestBed.createComponent(ToolbarComponent);
       fixture.detectChanges();
