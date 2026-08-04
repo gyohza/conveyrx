@@ -8,6 +8,7 @@ import { SubscriberDestroyControlComponent } from './features/onboarding/subscri
 import { TutorialLogComponent } from './features/onboarding/tutorial-log.component';
 import { FooterComponent } from './features/hud/footer.component';
 import { StatusStripComponent } from './features/hud/status-strip.component';
+import { SubscriptionErrorBannerComponent } from './features/hud/subscription-error-banner.component';
 import { TopBarComponent } from './features/hud/top-bar.component';
 import { ZoomControlsComponent } from './features/hud/zoom-controls.component';
 import { RecipesModalComponent } from './features/recipes/recipes-modal.component';
@@ -30,6 +31,7 @@ import { UiStateService } from './core/services/ui-state.service';
     StatusStripComponent,
     RxSidebarComponent,
     SubscriberDestroyControlComponent,
+    SubscriptionErrorBannerComponent,
     ToolbarComponent,
     TopBarComponent,
     TutorialLogComponent,
