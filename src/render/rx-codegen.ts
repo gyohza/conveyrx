@@ -7,7 +7,6 @@ import type {
   JoinMachineEntity,
   MachineEntity,
   SourceYield,
-  SinkEntity,
   ObservableEntity,
 } from '@sim/core/entities';
 import { observableAtInput, traceObservableChain } from '@sim/core/routing';
@@ -123,8 +122,23 @@ function joinedExpression(
   );
 }
 
-function sinkConsumer(sink: SinkEntity): string {
-  return sink.sinkType === 'cash' ? 'subscriber.sell(value)' : 'research(value)';
+/**
+ * The observer, built from whatever the player actually installed in the Subscriber's columns. The
+ * object form appears only once `error` holds something: `.subscribe(fn)` and `.subscribe({ next: fn })`
+ * are the same subscription, and the shorthand is the one the player will meet everywhere until
+ * there is a second callback to pass.
+ *
+ * Which sink the proceeds land in is deliberately absent — `deposit` routes cash and research
+ * itself, so naming the destination here would invent a distinction the installed method doesn't make.
+ */
+function observerArg(state: SimState): string {
+  const box = state.subscriber;
+  const next = box?.functions.next[0];
+  const error = box?.functions.error[0];
+  const nextArg = next ? `value => TreasuryService.${next}(value)` : null;
+  if (!error) return nextArg ?? '';
+  const nextEntry = nextArg ? `next: ${nextArg}, ` : '';
+  return `{ ${nextEntry}error: err => AuditService.${error}(err) }`;
 }
 
 /** No kind settles on its materials before it emits them, so naming always reads `yields`. */
@@ -168,7 +182,7 @@ function oddsSummary(yields: SourceYield[]): string {
  * its resolved materials into a local, then reads each slot off *that* — the player bought or
  * drew the slot, they didn't build the lookup themselves, but they can still see it was fetched
  * from somewhere real. `sourceService` and the object it returns are never declared anywhere in
- * the generated code, same idiom as `subscriber.sell(value)` in `sinkConsumer()`.
+ * the generated code, same idiom as `TreasuryService` in {@link observerArg}.
  *
  * The lookup key is the observable's grid position, not its (material-derived, display-only)
  * variable name — two different physical observables that happen to produce the same material must
@@ -257,7 +271,7 @@ export function subscribeStatement(
   first: boolean,
 ): string {
   const { sink } = traceObservableChain(state, observable);
-  const arg = sink ? `value => ${sinkConsumer(sink)}` : '';
+  const arg = sink ? observerArg(state) : '';
   const keyword = first ? 'let ' : '';
   return `${keyword}${subName} = ${varName}.subscribe(${arg});`;
 }

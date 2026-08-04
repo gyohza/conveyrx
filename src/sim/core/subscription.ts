@@ -1,6 +1,8 @@
+import { AuditService } from '../content/audit';
 import type { MaterialId } from '../content/materials';
 import type { SimEvent } from './events';
 import { releaseMachinePackets } from './machine-packets';
+import type { PacketMaterial } from './packet';
 import type { SimState } from './state';
 import type { PacketId } from './types';
 
@@ -62,12 +64,31 @@ export function toggleSubscribe(state: SimState): SimEvent[] {
   return [];
 }
 
+/** The packet that threw, already off whatever port it was taken from by the time it did. */
+export interface SubscriptionFailure {
+  packetId: PacketId;
+  material: PacketMaterial;
+  message: string;
+}
+
 /**
- * An unhandled throw inside the Subscriber ends the subscription exactly the way `unsubscribe()`
- * does: RxJS delivers at most one terminal notification, and nothing flows after it.
+ * A throw anywhere in the stream ends the subscription exactly the way `unsubscribe()` does: RxJS
+ * delivers at most one terminal notification, and nothing flows after it.
+ *
+ * The `error` column changes none of that — it is terminal whether or not anything is listening. It
+ * changes only whether the failure gets reported: the notification goes straight to the subscriber,
+ * skipping everything downstream of wherever it was raised, and with no handler installed it has
+ * nowhere to land, so the stream dies without saying why.
  */
-export function errorSubscription(state: SimState): SimEvent[] {
-  return tearDown(state);
+export function errorSubscription(state: SimState, failure: SubscriptionFailure): SimEvent[] {
+  const handler = state.subscriber?.functions.error[0];
+  const report = handler ? AuditService[handler](failure.message) : null;
+  delete state.packets[failure.packetId];
+  return [
+    { type: 'subscriptionErrored', ...failure, report },
+    { type: 'packetDespawned', packetId: failure.packetId },
+    ...tearDown(state),
+  ];
 }
 
 function tearDown(state: SimState): SimEvent[] {

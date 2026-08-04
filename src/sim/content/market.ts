@@ -3,16 +3,48 @@ import { isMaterial, materialText } from '../core/packet';
 import type { Packet, PacketMaterial } from '../core/packet';
 import type { SinkEntity } from '../core/entities';
 import type { SimState } from '../core/state';
-import { TreasuryService } from './treasury';
+import type { SubscriberColumn } from '../core/subscriber';
+import { REPORT_METHOD_NAME } from './audit';
+import type { AuditMethodName } from './audit';
+import { DEPOSIT_METHOD_NAME, TreasuryService } from './treasury';
 import type { TreasuryMethodName } from './treasury';
 
 export type SellMethodName = `sell${Capitalize<MaterialId>}`;
 
 /**
- * Everything the player can install in the Subscriber's `next` column. Just the treasury: selling
- * happens inside the pipe now, so a packet that reaches a Subscriber is already proceeds.
+ * What the Subscriber's `next` column can be built from. Just the treasury: selling happens inside
+ * the pipe now, so a packet that reaches a Subscriber is already proceeds.
  */
-export type SubscriberMethodName = TreasuryMethodName;
+export type SubscriberNextMethodName = TreasuryMethodName;
+
+/** What the `error` column can be built from — a failure is filed, never banked. */
+export type SubscriberErrorMethodName = AuditMethodName;
+
+export type SubscriberMethodName = SubscriberNextMethodName | SubscriberErrorMethodName;
+
+export interface SubscriberService {
+  name: string;
+  methods: readonly SubscriberMethodName[];
+}
+
+/**
+ * Which services each column of the Subscriber offers. A column takes one kind of notification only
+ * — `next` a value, `error` a failure — so their menus have nothing in common, and this is the one
+ * place that says so: the picker renders from it and `addSubscriberFunction` refuses anything
+ * outside it. `complete` offers nothing yet, so the column reveals but stays unfillable.
+ */
+export const SUBSCRIBER_SERVICES: Record<SubscriberColumn, readonly SubscriberService[]> = {
+  next: [{ name: 'TreasuryService', methods: [DEPOSIT_METHOD_NAME] }],
+  error: [{ name: 'AuditService', methods: [REPORT_METHOD_NAME] }],
+  complete: [],
+};
+
+export function isMethodInstallableIn(
+  column: SubscriberColumn,
+  method: SubscriberMethodName,
+): boolean {
+  return SUBSCRIBER_SERVICES[column].some((service) => service.methods.includes(method));
+}
 
 export function sellMethodName(material: MaterialId): SellMethodName {
   return `sell${material.charAt(0).toUpperCase()}${material.slice(1)}` as SellMethodName;
@@ -88,7 +120,7 @@ export function applySubscriberFunction(
   state: SimState,
   sink: SinkEntity,
   packet: Packet,
-  installed: readonly SubscriberMethodName[],
+  installed: readonly SubscriberNextMethodName[],
 ): number {
   return TreasuryService[installed[0]](state, sink, packet);
 }

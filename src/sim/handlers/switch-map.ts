@@ -101,15 +101,13 @@ export const switchMapHandler: MachineHandler = {
       };
     } catch (error) {
       tryTakeFromPort(inputPort);
-      events.push({
-        type: 'subscriptionErrored',
-        packetId: waitingId,
-        material: packet.material,
-        message: error instanceof Error ? error.message : String(error),
-      });
-      delete state.packets[waitingId];
-      events.push({ type: 'packetDespawned', packetId: waitingId });
-      events.push(...errorSubscription(state));
+      events.push(
+        ...errorSubscription(state, {
+          packetId: waitingId,
+          material: packet.material,
+          message: error instanceof Error ? error.message : String(error),
+        }),
+      );
     }
 
     return events;

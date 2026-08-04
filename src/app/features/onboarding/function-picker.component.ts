@@ -2,8 +2,8 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
-import { sellMethodLabel, type SubscriberMethodName } from '@sim/content/market';
-import { DEPOSIT_METHOD_NAME } from '@sim/content/treasury';
+import { SUBSCRIBER_SERVICES, sellMethodLabel } from '@sim/content/market';
+import type { SubscriberMethodName, SubscriberService } from '@sim/content/market';
 import {
   computeMenuPlacement,
   computeSubmenuOffset,
@@ -28,7 +28,7 @@ import {
         [style.left.px]="placement().left"
         (mouseleave)="closeSubmenu()"
       >
-        @for (service of services; track service.name) {
+        @for (service of services(); track service.name) {
           <div class="relative" role="none">
             <button
               type="button"
@@ -76,16 +76,15 @@ export class FunctionPickerComponent {
   private readonly ui = inject(UiStateService);
   private readonly engine = inject(SimEngineService);
   private readonly viewport = inject(GameViewportService);
-  /**
-   * Only the treasury. Selling is an operator's job now — the market is called from inside the pipe,
-   * so nothing reaching a Subscriber is still for sale by the time it arrives.
-   */
-  protected readonly services: readonly {
-    name: string;
-    methods: readonly SubscriberMethodName[];
-  }[] = [{ name: 'TreasuryService', methods: [DEPOSIT_METHOD_NAME] }];
   protected readonly sellMethodLabel = sellMethodLabel;
   protected readonly target = this.ui.functionPicker;
+
+  /** A column takes one kind of notification only, so each offers its own services and no others. */
+  protected readonly services = computed<readonly SubscriberService[]>(() => {
+    const t = this.target();
+    return t ? SUBSCRIBER_SERVICES[t.column] : [];
+  });
+
   protected readonly openService = signal<string | null>(null);
   protected readonly viewportTick = signal(0);
 
@@ -97,7 +96,7 @@ export class FunctionPickerComponent {
   protected readonly placement = computed(() => {
     const t = this.target();
     const rect = t ? this.viewport.gridCellRect(t.pos) : null;
-    return computeMenuPlacement(rect, this.viewportSize(), this.services.length);
+    return computeMenuPlacement(rect, this.viewportSize(), this.services().length);
   });
 
   protected submenuOffset(index: number, methodCount: number): number {

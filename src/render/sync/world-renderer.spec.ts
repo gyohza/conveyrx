@@ -766,6 +766,7 @@ describe('WorldRenderer', () => {
       packetId: 1,
       material: 'sand',
       message: 'sellIron cannot sell a sand packet',
+      report: null,
     } as const;
 
     function buildBasedRenderer() {

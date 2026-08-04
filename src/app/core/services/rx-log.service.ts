@@ -10,13 +10,19 @@ import {
 import type { EntityId } from '@sim/core/types';
 import { SimEngineService } from './sim-engine.service';
 
+/** Why a subscription ended, latched between the tick that raised it and the teardown it explains. */
+interface TeardownReason {
+  message: string;
+  report: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class RxLogService {
   private readonly engine = inject(SimEngineService);
   private readonly declarationsSignal = signal('');
   private readonly activitySignal = signal<string[]>([]);
   private readonly everSubscribed = new Set<EntityId>();
-  private erroredWith: string | null = null;
+  private erroredWith: TeardownReason | null = null;
 
   readonly code = computed(() => {
     const activity = this.activitySignal();
@@ -38,7 +44,7 @@ export class RxLogService {
   private latchTeardownReason(): void {
     this.engine.events.subscribe((events) => {
       const errored = events.find((event) => event.type === 'subscriptionErrored');
-      if (errored) this.erroredWith = errored.message;
+      if (errored) this.erroredWith = { message: errored.message, report: errored.report };
     });
   }
 
@@ -81,22 +87,32 @@ export class RxLogService {
     this.activitySignal.update((prev) => [...prev, ...lines]);
   }
 
-  private takeTeardownReason(): string | null {
+  private takeTeardownReason(): TeardownReason | null {
     const reason = this.erroredWith;
     this.erroredWith = null;
     return reason;
   }
 
   /**
-   * A subscription that ended because `next` threw never had `unsubscribe()` called on it, and
+   * A subscription that ended because something threw never had `unsubscribe()` called on it, and
    * logging one would teach the player the opposite of what happened — that they, rather than a
    * terminal error, ended the stream.
+   *
+   * An unreported failure logs as *uncaught*, which `ts-highlight` renders apart from an ordinary
+   * comment: with nothing in the `error` column this line is the only account of the teardown the
+   * player gets, so it has to read as the fault it is rather than as commentary.
    */
-  private logError(message: string): void {
-    this.activitySignal.update((prev) => [
-      ...prev,
-      `// Uncaught Error: ${message}`,
-      '// an error is terminal: RxJS tore the subscription down, and nothing flows after it',
-    ]);
+  private logError(failure: TeardownReason): void {
+    const lines =
+      failure.report === null
+        ? [
+            `// Uncaught Error: ${failure.message}`,
+            '// an error is terminal: RxJS tore the subscription down, and nothing flows after it',
+          ]
+        : [
+            `// error: ${failure.report}`,
+            '// AuditService.report(err) told you why — an error is terminal either way',
+          ];
+    this.activitySignal.update((prev) => [...prev, ...lines]);
   }
 }

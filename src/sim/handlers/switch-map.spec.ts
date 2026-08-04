@@ -145,6 +145,7 @@ describe('switchMapHandler', () => {
       packetId,
       material: 'sand',
       message: 'sellIron cannot sell a sand packet',
+      report: null,
     });
     expect(state.subscribed).toBe(false);
     expect(state.packets[packetId]).toBeUndefined();

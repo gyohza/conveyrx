@@ -17,7 +17,7 @@ import {
   subscriberSlotInfo,
   subscriberSlotState,
 } from './subscriber';
-import type { SubscriberFunctionKind } from './subscriber';
+import type { SubscriberNextMethodName } from '../content/market';
 import type { Direction } from './types';
 import { oppositeDirection, translate } from './types';
 import { addConveyor, addObservable, emptyState } from '../testing/state-builder';
@@ -237,7 +237,7 @@ describe('growSubscription / isEdgeGrowable', () => {
   it('refuses to collapse an occupied outermost column', () => {
     const state = stateWithBox({ x: 5, y: 5 }, null);
     growSubscription(state, 'east', 1); // reveals 'error'
-    addSubscriberFunction(state, 'error', 'deposit');
+    addSubscriberFunction(state, 'error', 'report');
 
     const collapsed = growSubscription(state, 'east', -1);
 
@@ -366,9 +366,28 @@ describe('addSubscriberFunction', () => {
   it('refuses to add to a column that is not revealed', () => {
     const state = stateWithBaseAt(4, [2, 2]);
 
-    const added = addSubscriberFunction(state, 'error', 'deposit');
+    const added = addSubscriberFunction(state, 'error', 'report');
 
     expect(added).toBe(false);
+  });
+
+  it('installs an error function once the error column has been revealed', () => {
+    const state = stateWithBaseAt(4, [2, 2]);
+    state.subscriber!.revealedColumns = ['next', 'error'];
+
+    const added = addSubscriberFunction(state, 'error', 'report');
+
+    expect(added).toBe(true);
+    expect(state.subscriber?.functions.error).toEqual(['report']);
+  });
+
+  it('refuses a method the column cannot take — an error is not a value to bank', () => {
+    const state = stateWithBaseAt(4, [2, 2]);
+    state.subscriber!.revealedColumns = ['next', 'error'];
+
+    expect(addSubscriberFunction(state, 'error', 'deposit')).toBe(false);
+    expect(addSubscriberFunction(state, 'next', 'report')).toBe(false);
+    expect(state.subscriber?.functions).toEqual({ next: [], error: [], complete: [] });
   });
 
   it('keys capacity off the x-extent, not the y-extent, once committed vertically', () => {
@@ -497,7 +516,7 @@ describe('isSubscriptionEmpty', () => {
 
   it('is false once any column holds a function', () => {
     const box = createSubscription();
-    box.functions.error = ['deposit'];
+    box.functions.error = ['report'];
 
     expect(isSubscriptionEmpty(box)).toBe(false);
   });
@@ -608,7 +627,7 @@ describe('isSubscriberRegion — the two subscription CTAs', () => {
 });
 
 describe('replaceSubscriberFunction', () => {
-  function stateWithInstalled(...installed: SubscriberFunctionKind[]) {
+  function stateWithInstalled(...installed: SubscriberNextMethodName[]) {
     const state = emptyState(8, installed.length || 1);
     state.base = { min: { x: 2, y: 0 }, max: { x: 2, y: Math.max(installed.length - 1, 0) } };
     state.subscriber = createSubscription();
@@ -646,7 +665,14 @@ describe('replaceSubscriberFunction', () => {
   it('refuses a column that has never been revealed', () => {
     const state = stateWithInstalled('deposit');
 
-    expect(replaceSubscriberFunction(state, 'error', 0, 'deposit')).toBe(false);
+    expect(replaceSubscriberFunction(state, 'error', 0, 'report')).toBe(false);
+  });
+
+  it('refuses to swap in a method the column cannot take', () => {
+    const state = stateWithInstalled('deposit');
+
+    expect(replaceSubscriberFunction(state, 'next', 0, 'report')).toBe(false);
+    expect(state.subscriber?.functions.next).toEqual(['deposit']);
   });
 });
 

@@ -268,7 +268,7 @@ describe('subscribeStatement / unsubscribeStatement', () => {
 
     const line = subscribeStatement(state, observable, 'carbon$', 'sub', true);
 
-    expect(line).toBe('let sub = carbon$.subscribe(value => subscriber.sell(value));');
+    expect(line).toBe('let sub = carbon$.subscribe(value => TreasuryService.deposit(value));');
   });
 
   it('reassigns without `let` on subsequent subscriptions', () => {
@@ -287,6 +287,46 @@ describe('subscribeStatement / unsubscribeStatement', () => {
     const line = subscribeStatement(state, observable, 'carbon$', 'sub', true);
 
     expect(line).toBe('let sub = carbon$.subscribe();');
+  });
+
+  it('switches to the observer object once an error handler is installed alongside next', () => {
+    const state = emptyState();
+    const observable = addObservable(state, { x: 0, y: 0 }, { sequence: carbons(1) });
+    addConveyor(state, { x: 1, y: 0 }, 'east');
+    addSink(state, { x: 2, y: 0 });
+    state.subscriber!.functions.error = ['report'];
+
+    const line = subscribeStatement(state, observable, 'carbon$', 'sub', true);
+
+    expect(line).toBe(
+      'let sub = carbon$.subscribe({ next: value => TreasuryService.deposit(value), ' +
+        'error: err => AuditService.report(err) });',
+    );
+  });
+
+  it('passes the error handler alone when nothing is installed in next', () => {
+    const state = emptyState();
+    const observable = addObservable(state, { x: 0, y: 0 }, { sequence: carbons(1) });
+    addConveyor(state, { x: 1, y: 0 }, 'east');
+    addSink(state, { x: 2, y: 0 });
+    state.subscriber!.functions.next = [];
+    state.subscriber!.functions.error = ['report'];
+
+    const line = subscribeStatement(state, observable, 'carbon$', 'sub', true);
+
+    expect(line).toBe('let sub = carbon$.subscribe({ error: err => AuditService.report(err) });');
+  });
+
+  it('subscribes with no observer at all while both columns are empty', () => {
+    const state = emptyState();
+    const observable = addObservable(state, { x: 0, y: 0 }, { sequence: carbons(1) });
+    addConveyor(state, { x: 1, y: 0 }, 'east');
+    addSink(state, { x: 2, y: 0 });
+    state.subscriber!.functions.next = [];
+
+    expect(subscribeStatement(state, observable, 'carbon$', 'sub', true)).toBe(
+      'let sub = carbon$.subscribe();',
+    );
   });
 
   it('renders the unsubscribe call against the given subscription variable', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toggleSubscribe } from './subscription';
+import { errorSubscription, toggleSubscribe } from './subscription';
 import {
   addConveyor,
   addMachine,
@@ -113,5 +113,67 @@ describe('toggleSubscribe', () => {
     expect(conveyor.slot).toBe(packet.id);
     expect(state.packets[packet.id]).toBe(packet);
     expect(events).toEqual([]);
+  });
+});
+
+describe('errorSubscription', () => {
+  it('reports no cause when the error column is empty — the stream dies without saying why', () => {
+    const state = emptyState();
+    const packet = addPacket(state, 'sand');
+
+    const events = errorSubscription(state, {
+      packetId: packet.id,
+      material: 'sand',
+      message: 'sellIron cannot sell a sand packet',
+    });
+
+    expect(events[0]).toEqual({
+      type: 'subscriptionErrored',
+      packetId: packet.id,
+      material: 'sand',
+      message: 'sellIron cannot sell a sand packet',
+      report: null,
+    });
+  });
+
+  it('runs the installed error function, whose return is what the player gets told', () => {
+    const state = emptyState();
+    state.subscriber!.functions.error = ['report'];
+    const packet = addPacket(state, 'sand');
+
+    const events = errorSubscription(state, {
+      packetId: packet.id,
+      material: 'sand',
+      message: 'sellIron cannot sell a sand packet',
+    });
+
+    expect(events[0]).toMatchObject({ report: 'sellIron cannot sell a sand packet' });
+  });
+
+  it('still tears the whole subscription down with a handler installed — errors are terminal', () => {
+    const state = emptyState();
+    state.subscriber!.functions.error = ['report'];
+    const conveyor = addConveyor(state, { x: 1, y: 0 }, 'east');
+    conveyor.slot = addPacket(state).id;
+    const packet = addPacket(state, 'sand');
+
+    errorSubscription(state, { packetId: packet.id, material: 'sand', message: 'boom' });
+
+    expect(state.subscribed).toBe(false);
+    expect(conveyor.slot).toBeNull();
+  });
+
+  it('despawns the packet that threw, which was already off its port when it did', () => {
+    const state = emptyState();
+    const packet = addPacket(state, 'sand');
+
+    const events = errorSubscription(state, {
+      packetId: packet.id,
+      material: 'sand',
+      message: 'boom',
+    });
+
+    expect(state.packets[packet.id]).toBeUndefined();
+    expect(events[1]).toEqual({ type: 'packetDespawned', packetId: packet.id });
   });
 });

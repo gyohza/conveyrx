@@ -7,7 +7,7 @@ const THROWN = 'sellIron cannot sell a sand packet';
 
 function raise(engine: SimEngineService): void {
   engine.events.next([
-    { type: 'subscriptionErrored', packetId: 1, material: 'sand', message: THROWN },
+    { type: 'subscriptionErrored', packetId: 1, material: 'sand', message: THROWN, report: THROWN },
   ]);
 }
 

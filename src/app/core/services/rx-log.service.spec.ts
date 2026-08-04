@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { RxLogService } from './rx-log.service';
 import { SimEngineService } from './sim-engine.service';
 import { STAGE1_SINK_POS, STAGE1_SOURCES } from '@sim/content/stage1-layout';
+import type { SubscriberErrorMethodName } from '@sim/content/market';
 import { createPort } from '@sim/core/port';
 
 describe('RxLogService', () => {
@@ -146,7 +147,10 @@ describe('RxLogService', () => {
   });
 
   describe('an errored subscription', () => {
-    function buildErroringRig(engine: SimEngineService): void {
+    function buildErroringRig(
+      engine: SimEngineService,
+      errorColumn: SubscriberErrorMethodName[] = [],
+    ): void {
       engine.state().economy.cash = 1000;
       engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
       engine.place(
@@ -155,6 +159,7 @@ describe('RxLogService', () => {
       );
       engine.place({ type: 'subscriber' }, STAGE1_SINK_POS);
       engine.addSubscriberFunction('next', 'deposit');
+      engine.state().subscriber!.functions.error = [...errorColumn];
       engine.toggleSubscribe();
 
       const state = engine.state();
@@ -173,6 +178,28 @@ describe('RxLogService', () => {
 
       expect(log.code()).toContain('deposit cannot accept a sand packet');
       expect(log.code()).not.toContain('sub.unsubscribe();');
+    });
+
+    it('calls a failure nobody was listening for uncaught, which is what it is', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const log = TestBed.inject(RxLogService);
+      buildErroringRig(engine);
+
+      engine.tick();
+
+      expect(log.code()).toContain('// Uncaught Error: deposit cannot accept a sand packet');
+    });
+
+    it('credits the installed handler instead, once the error column has one', () => {
+      const engine = TestBed.inject(SimEngineService);
+      const log = TestBed.inject(RxLogService);
+      buildErroringRig(engine, ['report']);
+
+      engine.tick();
+
+      expect(log.code()).toContain('// error: deposit cannot accept a sand packet');
+      expect(log.code()).toContain('AuditService.report(err)');
+      expect(log.code()).not.toContain('Uncaught');
     });
 
     it('logs a plain unsubscribe again once the player restarts the stream by hand', () => {

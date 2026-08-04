@@ -6,7 +6,15 @@ import { SimEngineService } from './sim-engine.service';
 const THROWN = 'sellIron cannot sell a sand packet';
 
 function raise(engine: SimEngineService, message = THROWN): void {
-  engine.events.next([{ type: 'subscriptionErrored', packetId: 1, material: 'sand', message }]);
+  engine.events.next([
+    { type: 'subscriptionErrored', packetId: 1, material: 'sand', message, report: message },
+  ]);
+}
+
+function raiseUnhandled(engine: SimEngineService): void {
+  engine.events.next([
+    { type: 'subscriptionErrored', packetId: 1, material: 'sand', message: THROWN, report: null },
+  ]);
 }
 
 describe('SubscriptionErrorService', () => {
@@ -83,5 +91,15 @@ describe('SubscriptionErrorService', () => {
 
     expect(errors.bannerVisible()).toBe(true);
     expect(errors.message()).toBe('sellSand cannot sell an iron packet');
+  });
+
+  it('stays silent for a failure nothing was installed to report', () => {
+    const engine = TestBed.inject(SimEngineService);
+    const errors = TestBed.inject(SubscriptionErrorService);
+
+    raiseUnhandled(engine);
+
+    expect(errors.message()).toBeNull();
+    expect(errors.bannerVisible()).toBe(false);
   });
 });

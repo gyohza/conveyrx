@@ -300,6 +300,7 @@ describe('OnboardingService', () => {
         packetId: 1,
         material: 'sand',
         message: 'sellIron cannot sell a sand packet',
+        report: null,
       },
     ]);
     TestBed.flushEffects();

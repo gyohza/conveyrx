@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   SALE_SETTLE_BASE_TICKS,
+  SUBSCRIBER_SERVICES,
   applySubscriberFunction,
+  isMethodInstallableIn,
   quoteSale,
   sellMethodName,
 } from './market';
@@ -116,5 +118,25 @@ describe('applySubscriberFunction', () => {
     expect(() =>
       applySubscriberFunction(state, sink, addPacket(state, 'iron'), ['deposit']),
     ).toThrow('deposit cannot accept a iron packet');
+  });
+});
+
+describe('SUBSCRIBER_SERVICES', () => {
+  it('offers the treasury on next and the audit on error, and nothing on complete', () => {
+    expect(SUBSCRIBER_SERVICES.next).toEqual([{ name: 'TreasuryService', methods: ['deposit'] }]);
+    expect(SUBSCRIBER_SERVICES.error).toEqual([{ name: 'AuditService', methods: ['report'] }]);
+    expect(SUBSCRIBER_SERVICES.complete).toEqual([]);
+  });
+});
+
+describe('isMethodInstallableIn', () => {
+  it('accepts a method its own column offers', () => {
+    expect(isMethodInstallableIn('next', 'deposit')).toBe(true);
+    expect(isMethodInstallableIn('error', 'report')).toBe(true);
+  });
+
+  it('rejects one belonging to another column — a notification carries only its own kind', () => {
+    expect(isMethodInstallableIn('error', 'deposit')).toBe(false);
+    expect(isMethodInstallableIn('next', 'report')).toBe(false);
   });
 });

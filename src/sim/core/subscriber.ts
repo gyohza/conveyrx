@@ -6,7 +6,12 @@ import {
   isInsideBase,
   stepBaseEdge,
 } from './base';
-import type { SubscriberMethodName } from '../content/market';
+import { isMethodInstallableIn } from '../content/market';
+import type {
+  SubscriberErrorMethodName,
+  SubscriberMethodName,
+  SubscriberNextMethodName,
+} from '../content/market';
 import type { ConveyorEntity } from './entities';
 import { findEntityAt, inBounds } from './grid';
 import { reachableFromObservables } from './routing';
@@ -20,8 +25,19 @@ export type SubscriberFunctionKind = SubscriberMethodName;
 /** Display order, left to right — independent of the order columns were revealed in. */
 export const SUBSCRIBER_COLUMNS: readonly SubscriberColumn[] = ['next', 'error', 'complete'];
 
+/**
+ * Typed a column at a time rather than as one shared union, because each column's methods come from
+ * its own service (see `SUBSCRIBER_SERVICES`) — which is what lets `stepSink` read `next` already
+ * narrowed to something it can call, and `errorSubscription` read `error` the same way.
+ */
+export interface SubscriberFunctions {
+  next: SubscriberNextMethodName[];
+  error: SubscriberErrorMethodName[];
+  complete: never[];
+}
+
 export interface Subscription {
-  functions: Record<SubscriberColumn, SubscriberFunctionKind[]>;
+  functions: SubscriberFunctions;
   /** Columns 'error' and 'complete' start hidden; 'next' is always present. */
   revealedColumns: SubscriberColumn[];
   /**
@@ -287,6 +303,15 @@ export function isSubscriberSlotFrozen(state: SimState, pos: GridPos): boolean {
 }
 
 /**
+ * The widened view of a column, for the callers that only learn which column they are working on at
+ * runtime. Writing through it is safe because {@link isMethodInstallableIn} has already refused
+ * anything the column does not offer.
+ */
+function columnFunctions(box: Subscription, column: SubscriberColumn): SubscriberFunctionKind[] {
+  return box.functions[column];
+}
+
+/**
  * Appends a function to `column`, within its current capacity along the axis orthogonal to the
  * subscription's reveal axis (see {@link subscriberLayout}) — e.g. subscription height for an east/west commitment,
  * subscription width for a north/south one. That axis never grows once a direction is committed (see
@@ -301,10 +326,12 @@ export function addSubscriberFunction(
   const base = state.base;
   if (!box || !base || !canEditSubscription(state)) return false;
   if (!box.revealedColumns.includes(column)) return false;
+  if (!isMethodInstallableIn(column, kind)) return false;
   const { capacityAxis } = subscriberLayout(box, base);
   const capacity = base.max[capacityAxis] - base.min[capacityAxis] + 1;
-  if (box.functions[column].length >= capacity) return false;
-  box.functions[column].push(kind);
+  const installed = columnFunctions(box, column);
+  if (installed.length >= capacity) return false;
+  installed.push(kind);
   return true;
 }
 
@@ -323,7 +350,9 @@ export function replaceSubscriberFunction(
   const box = state.subscriber;
   if (!box || !canEditSubscription(state)) return false;
   if (!box.revealedColumns.includes(column)) return false;
-  if (row < 0 || row >= box.functions[column].length) return false;
-  box.functions[column][row] = kind;
+  if (!isMethodInstallableIn(column, kind)) return false;
+  const installed = columnFunctions(box, column);
+  if (row < 0 || row >= installed.length) return false;
+  installed[row] = kind;
   return true;
 }

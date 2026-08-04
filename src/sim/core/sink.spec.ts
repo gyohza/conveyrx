@@ -93,6 +93,7 @@ describe('stepSink', () => {
       packetId: carbon.id,
       material: 'carbon',
       message: 'deposit cannot accept a carbon packet',
+      report: null,
     });
     expect(state.subscribed).toBe(false);
     expect(state.packets[carbon.id]).toBeUndefined();
@@ -114,6 +115,7 @@ describe('stepSink', () => {
       packetId: pair.id,
       material: ['iron', 'carbon'],
       message: 'deposit cannot accept a [iron, carbon] packet',
+      report: null,
     });
     expect(state.subscribed).toBe(false);
     expect(state.economy.cash).toBe(100);

@@ -11,12 +11,15 @@ import { SubscriptionErrorService } from '@app/core/services/subscription-error.
       >
         <span aria-hidden="true" class="text-lg leading-none text-rose-300">&#9888;</span>
         <div class="flex flex-col gap-1 text-xs">
-          <p class="text-sm font-semibold text-rose-100">Uncaught error — your subscription died</p>
+          <p class="text-sm font-semibold text-rose-100">
+            AuditService.report() — your subscription died
+          </p>
           <p class="font-mono text-rose-200">{{ errors.message() }}</p>
           <p class="text-rose-300">
-            An unhandled error is terminal in RxJS: the whole subscription is torn down and nothing
-            flows again. Keep that material away from the method that threw — with a
-            <code>filter()</code>, or a Subscriber method that handles it — then subscribe again.
+            <code>error</code> is a terminal notification: RxJS delivers it instead of any further
+            value, and the subscription is over either way. Handling it is how you find out why.
+            Keep that material away from the method that threw — with a <code>filter()</code> — then
+            subscribe again.
           </p>
         </div>
         <button

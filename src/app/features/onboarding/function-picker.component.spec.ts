@@ -31,6 +31,31 @@ describe('FunctionPickerComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('[role="menuitem"]')).toHaveLength(1);
   });
 
+  it('offers the audit rather than the treasury on the error column', () => {
+    const ui = TestBed.inject(UiStateService);
+    ui.functionPicker.set({ column: 'error', pos: { x: 2, y: 2 } });
+    const fixture = TestBed.createComponent(FunctionPickerComponent);
+    fixture.detectChanges();
+
+    const trigger: HTMLButtonElement = fixture.nativeElement.querySelector('[role="menuitem"]');
+    expect(trigger.textContent).toContain('AuditService');
+    trigger.click();
+    fixture.detectChanges();
+
+    const menus = fixture.nativeElement.querySelectorAll('[role="menu"]');
+    expect(menus[1].textContent).toContain('report()');
+    expect(menus[1].textContent).not.toContain('deposit()');
+  });
+
+  it('offers nothing on the complete column, which has no methods yet', () => {
+    const ui = TestBed.inject(UiStateService);
+    ui.functionPicker.set({ column: 'complete', pos: { x: 2, y: 2 } });
+    const fixture = TestBed.createComponent(FunctionPickerComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('[role="menuitem"]')).toHaveLength(0);
+  });
+
   it('opens a submenu offering deposit when TreasuryService is hovered or clicked', () => {
     const ui = TestBed.inject(UiStateService);
     ui.functionPicker.set({ column: 'next', pos: { x: 2, y: 2 } });

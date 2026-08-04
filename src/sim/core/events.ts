@@ -16,7 +16,16 @@ export type SimEvent =
   // so the loss can be shown, since a cancellation is otherwise indistinguishable from a packet
   // that simply never existed.
   | { type: 'saleCancelled'; packetId: PacketId; amount: number }
-  | { type: 'subscriptionErrored'; packetId: PacketId; material: PacketMaterial; message: string }
+  // `report` is what the function installed in the Subscriber's `error` column made of the failure,
+  // and `null` when nothing was installed there. The teardown is identical either way — the field
+  // says only whether anything was listening when the notification arrived.
+  | {
+      type: 'subscriptionErrored';
+      packetId: PacketId;
+      material: PacketMaterial;
+      message: string;
+      report: string | null;
+    }
   // `packetId` is the packet that completed the count, so the renderer can outline it on its way
   // to the subscriber. Absent when nothing was in flight — a `takeUntil` fires on a world event,
   // not on a packet.

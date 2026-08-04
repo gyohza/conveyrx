@@ -27,15 +27,13 @@ export function stepSink(state: SimState, sink: SinkEntity): SimEvent[] {
     try {
       applySubscriberFunction(state, sink, packet, installed);
     } catch (error) {
-      delete state.packets[packetId];
-      events.push({
-        type: 'subscriptionErrored',
-        packetId,
-        material: packet.material,
-        message: error instanceof Error ? error.message : String(error),
-      });
-      events.push({ type: 'packetDespawned', packetId });
-      events.push(...errorSubscription(state));
+      events.push(
+        ...errorSubscription(state, {
+          packetId,
+          material: packet.material,
+          message: error instanceof Error ? error.message : String(error),
+        }),
+      );
       break;
     }
 
