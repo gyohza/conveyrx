@@ -1,6 +1,7 @@
 import { Application, Container, Graphics } from 'pixi.js';
 import type { FederatedPointerEvent } from 'pixi.js';
 import type { BuildKind } from '@sim/content/subject-kind';
+import { samePos } from '@sim/core/types';
 import type { Direction, EntityId, GridRect } from '@sim/core/types';
 import type { SimEvent } from '@sim/core/events';
 import type { SimState } from '@sim/core/state';
@@ -631,7 +632,7 @@ export class PixiGameApp {
   }
 
   private isSameAsLastPainted(pos: GridPos): boolean {
-    return this.lastPaintedCell?.x === pos.x && this.lastPaintedCell?.y === pos.y;
+    return this.lastPaintedCell !== null && samePos(this.lastPaintedCell, pos);
   }
 
   private updateCursor(pos: GridPos | null, hoveredWall: Direction | null): void {

@@ -4,6 +4,7 @@ import type { SimEvent } from './events';
 import { tryPushToPort } from './port';
 import { machineInputPort } from './routing';
 import type { SimState } from './state';
+import { samePos } from './types';
 import type { GridPos, PacketId } from './types';
 
 /**
@@ -20,9 +21,7 @@ export function tryDeliverTo(
 ): boolean {
   if (isInsideBase(state.base, targetPos)) {
     const entry = findBaseEntryConveyor(state);
-    if (!entry || !fromPos || entry.position.x !== fromPos.x || entry.position.y !== fromPos.y) {
-      return false;
-    }
+    if (!entry || !fromPos || !samePos(entry.position, fromPos)) return false;
     const sink = Object.values(state.sinks)[0];
     if (!sink || !tryPushToPort(sink.input, packetId)) return false;
     events.push({ type: 'packetMoved', packetId, position: sink.position });

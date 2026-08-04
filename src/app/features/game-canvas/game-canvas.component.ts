@@ -26,10 +26,16 @@ import { findBaseEntryConveyor } from '@sim/core/base';
 import { findEntityAt } from '@sim/core/grid';
 import { feederDirection, inferConveyorDirection, machinePorts } from '@sim/core/routing';
 import type { SubscriberColumn } from '@sim/core/subscriber';
+import { samePos } from '@sim/core/types';
 import type { Direction, GridPos } from '@sim/core/types';
 
 /** Matches how world-renderer.ts aims a tile with no resolved outlet of its own. */
 const DEFAULT_GHOST_DIRECTION: Direction = 'east';
+
+/** Identity of a cell in {@link GameCanvasComponent.pipeDragPath}, which needs value equality a `GridPos` object cannot give a `Set`. */
+function cellKey(pos: GridPos): string {
+  return `${pos.x},${pos.y}`;
+}
 
 type SubscriberClickAction =
   { kind: 'place' } | { kind: 'toggle' } | { kind: 'pick'; column: SubscriberColumn; row?: number };
@@ -169,14 +175,12 @@ export class GameCanvasComponent {
       if (previousCell && this.pipeDragStart === null) {
         this.pipeDragStart = previousCell;
       }
-      const key = `${pos.x},${pos.y}`;
+      const key = cellKey(pos);
       const backtracking =
         this.pipeDragPath.has(key) ||
-        (this.pipeDragStart !== null &&
-          pos.x === this.pipeDragStart.x &&
-          pos.y === this.pipeDragStart.y);
+        (this.pipeDragStart !== null && samePos(pos, this.pipeDragStart));
       if (backtracking && previousCell) {
-        const prevKey = `${previousCell.x},${previousCell.y}`;
+        const prevKey = cellKey(previousCell);
         if (this.pipeDragPath.has(prevKey)) {
           this.engine.erase(previousCell);
           this.pipeDragPath.delete(prevKey);
@@ -209,7 +213,7 @@ export class GameCanvasComponent {
     const state = this.engine.state();
     if (state.base === null) return { kind: 'place' };
     const entry = findBaseEntryConveyor(state);
-    if (entry && entry.position.x === pos.x && entry.position.y === pos.y) {
+    if (entry && samePos(entry.position, pos)) {
       return this.onboarding.canSubscribe() ? { kind: 'toggle' } : null;
     }
     if (!this.engine.canEditSubscription()) return null;
@@ -278,7 +282,7 @@ export class GameCanvasComponent {
     const pos = this.hoveredCell;
     if (!pos) return null;
     if (this.layingPipe) {
-      if (this.pipeDragPath.has(`${pos.x},${pos.y}`)) {
+      if (this.pipeDragPath.has(cellKey(pos))) {
         return { kind: 'erase', pos, valid: true };
       }
       const state = this.engine.state();

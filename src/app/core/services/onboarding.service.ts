@@ -15,6 +15,7 @@ import type {
 } from '@app/content/milestones';
 import { isInsideBase } from '@sim/core/base';
 import { isObservableConnectedToBase } from '@sim/core/routing';
+import { samePos } from '@sim/core/types';
 import type { GridPos } from '@sim/core/types';
 import { DebugModeService } from './debug-mode.service';
 import { clearSeenIds, loadSeenIds, saveSeenIds } from './onboarding-save';
@@ -166,7 +167,7 @@ export class OnboardingService {
       return rect !== null && isInsideBase(rect, pos);
     }
     const target = anchor.pos(this.context());
-    return target !== null && target.x === pos.x && target.y === pos.y;
+    return target !== null && samePos(target, pos);
   }
 
   dismiss(id: string): void {
