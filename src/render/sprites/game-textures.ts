@@ -41,7 +41,7 @@ export interface GameTextures {
   omnidirectionalGhost: Texture;
 }
 
-/** Rasterized past the world container's 2.4x max zoom (see `layout()` in pixi-app.ts) to stay crisp. */
+/** Rasterized past the world container's `MAX_ZOOM` (applied by `layout()` in pixi-app.ts) to stay crisp. */
 const TILE_TEXTURE_RESOLUTION = 3;
 
 export function warmGameTextures(renderer: Renderer): GameTextures {

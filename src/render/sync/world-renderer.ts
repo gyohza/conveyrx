@@ -257,7 +257,7 @@ function observableCounterText(state: SimState, observable: ObservableEntity): s
   return String(remainingOf(state, observable));
 }
 
-/** Rasterized past the world container's 2.4x max zoom (see TILE_TEXTURE_RESOLUTION in game-textures.ts) to stay crisp. */
+/** Rasterized past the world container's `MAX_ZOOM`, matching TILE_TEXTURE_RESOLUTION in game-textures.ts. */
 const LABEL_RESOLUTION = 3;
 
 function makeLabel(text: string, size: number, color: number, bold = false): Text {
