@@ -133,6 +133,11 @@ const HULL_SEAM = 0x475569;
 const BUS_COLOR = 0x38bdf8;
 const BUS_PAD_COLOR = 0xa5f3fc;
 
+const HULL_ERROR_COLOR = 0xef4444;
+/** Pixi's own child names, the only way to tell the glow layer's base graphics apart. */
+export const BASE_GLOW_LABEL = 'base-glow';
+export const BASE_ERROR_LABEL = 'base-error';
+
 /** Green/red/blue for next/error/complete — the RxJS `subscribe(onNext, onError, onComplete)` triad. */
 const COLUMN_TINT: Record<SubscriberColumn, number> = {
   next: 0x22c55e,
@@ -434,6 +439,8 @@ export class WorldRenderer {
   private readonly observableCounters = new Map<EntityId, { label: Text; remaining: number }>();
   private readonly conveyorGlowSprites = new Map<EntityId, Sprite>();
   private baseGlow: Graphics | null = null;
+  private baseErrorWash: Graphics | null = null;
+  private errored = false;
   private subscriptionCtaLabel: Text | null = null;
   private subscriptionPlugSprite: Sprite | null = null;
   private subscriptionPlugPositions: {
@@ -481,6 +488,8 @@ export class WorldRenderer {
 
     this.gridLayer.addChild(this.drawGridBackground(state));
     this.baseGlow = null;
+    this.baseErrorWash = null;
+    this.errored = false;
     this.subscriptionPlugSprite = null;
     this.subscriptionPlugPositions = null;
     const terminalConveyor = state.base ? findBaseEntryConveyor(state) : danglingConveyor(state);
@@ -628,9 +637,21 @@ export class WorldRenderer {
     this.pendingUnsubscribePacketId = null;
   }
 
+  /**
+   * Washes the whole subscription box red for as long as an unhandled throw has it torn down. The
+   * teardown itself is indistinguishable from a hand-pulled plug on the board, so without this the
+   * only thing marking a dead rig apart from an idle one is a line in the code panel.
+   */
+  private setErrored(errored: boolean): void {
+    this.errored = errored;
+    if (this.baseErrorWash) this.baseErrorWash.visible = errored;
+  }
+
   setSubscribed(state: SimState, subscribed: boolean): void {
-    if (subscribed) this.clearCompleting();
-    else if (this.pendingUnsubscribePacketId !== null) return;
+    if (subscribed) {
+      this.setErrored(false);
+      this.clearCompleting();
+    } else if (this.pendingUnsubscribePacketId !== null) return;
     for (const [observableId, sprite] of this.observableSprites) {
       sprite.tint = subscribed ? SUBSCRIBED_TINT : UNSUBSCRIBED_TINT;
       const observable = state.observables[observableId];
@@ -684,6 +705,9 @@ export class WorldRenderer {
         case 'observableUnsubscribed':
           if (event.packetId === undefined) this.setSubscribed(state, false);
           else this.markCompleting(event.packetId);
+          break;
+        case 'subscriptionErrored':
+          this.setErrored(true);
           break;
       }
     }
@@ -881,8 +905,18 @@ export class WorldRenderer {
       .roundRect(x0, y0, width, height, radius)
       .stroke({ color: 0xecfeff, width: 5, alpha: 0.95 });
     glow.alpha = 0;
+    glow.label = BASE_GLOW_LABEL;
     this.glowLayer.addChild(glow);
     this.baseGlow = glow;
+
+    const wash = new Graphics();
+    wash.roundRect(x0, y0, width, height, radius).fill({ color: HULL_ERROR_COLOR, alpha: 0.3 });
+    wash.roundRect(x0, y0, width, height, radius).stroke({ color: HULL_ERROR_COLOR, width: 6 });
+    wash.label = BASE_ERROR_LABEL;
+    wash.visible = this.errored;
+    if (clip) wash.mask = clip;
+    this.glowLayer.addChild(wash);
+    this.baseErrorWash = wash;
 
     const label = makeLabel('subscription', 11, HULL_SEAM, true);
     label.position.set(x0 + width / 2, y0 - 9);

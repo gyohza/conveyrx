@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { GameTextures } from '../sprites/game-textures';
 import { MACHINE_UNCONFIGURED_LABEL_COLOR, PLUG_PRONG_LENGTH } from '../sprites/shapes';
 import {
+  BASE_ERROR_LABEL,
+  BASE_GLOW_LABEL,
   CELL_SIZE,
   LABEL_MAX_WIDTH,
   MACHINE_NAME_MIN_SIZE,
@@ -747,14 +749,81 @@ describe('WorldRenderer', () => {
       addConveyor(state, entryPos, 'east');
 
       renderer.buildStatic(state);
-      const baseGlow = () =>
-        renderer.glowLayer.children.find((c): c is Graphics => c instanceof Graphics)!;
+      const baseGlow = () => renderer.glowLayer.children.find((c) => c.label === BASE_GLOW_LABEL)!;
       expect(baseGlow().alpha).toBe(0);
 
       toggleSubscribe(state);
       renderer.setSubscribed(state, true);
 
       expect(baseGlow().alpha).toBeGreaterThan(0);
+    });
+  });
+
+  describe('an errored subscription', () => {
+    const THREW = {
+      type: 'subscriptionErrored',
+      packetId: 1,
+      material: 'sand',
+      message: 'sellIron cannot sell a sand packet',
+    } as const;
+
+    function buildBasedRenderer() {
+      const { renderer } = buildRenderer();
+      const state = createStage1State();
+      state.base = {
+        min: { x: 4, y: STAGE1_SOURCES[0].position.y - 1 },
+        max: { x: 6, y: STAGE1_SOURCES[0].position.y + 1 },
+      };
+      state.subscriber = createSubscription();
+      const entryPos = { x: state.base.min.x - 1, y: STAGE1_SOURCES[0].position.y };
+      addObservable(state, { x: entryPos.x - 1, y: entryPos.y });
+      addConveyor(state, entryPos, 'east');
+      renderer.buildStatic(state);
+      const errorTint = renderer.glowLayer.children.find((c) => c.label === BASE_ERROR_LABEL)!;
+      return { renderer, state, errorTint };
+    }
+
+    it('leaves the subscription box untinted while nothing has thrown', () => {
+      const { errorTint } = buildBasedRenderer();
+
+      expect(errorTint.visible).toBe(false);
+    });
+
+    it('tints the whole subscription box red when an unhandled throw tears it down', () => {
+      const { renderer, state, errorTint } = buildBasedRenderer();
+
+      renderer.applyEvents(state, [THREW]);
+
+      expect(errorTint.visible).toBe(true);
+    });
+
+    it('clears the tint once the player subscribes again', () => {
+      const { renderer, state, errorTint } = buildBasedRenderer();
+      renderer.applyEvents(state, [THREW]);
+
+      toggleSubscribe(state);
+      renderer.setSubscribed(state, true);
+
+      expect(errorTint.visible).toBe(false);
+    });
+
+    it('keeps the tint through the teardown its own error announces', () => {
+      const { renderer, state, errorTint } = buildBasedRenderer();
+
+      renderer.applyEvents(state, [THREW]);
+      renderer.setSubscribed(state, false);
+
+      expect(errorTint.visible).toBe(true);
+    });
+
+    it('clears the tint once the player edits the layout to fix the cause', () => {
+      const { renderer, state } = buildBasedRenderer();
+      renderer.applyEvents(state, [THREW]);
+
+      renderer.buildStatic(state);
+
+      const errorTint = renderer.glowLayer.children.find((c) => c.label === BASE_ERROR_LABEL)!;
+      expect(errorTint.visible).toBe(false);
     });
   });
 
