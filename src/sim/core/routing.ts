@@ -200,11 +200,11 @@ export function conveyorLanes(state: SimState): Record<EntityId, number> {
 /** Conveyor IDs on active paths from subscribed observables — the subset of `activeEntityIds` that are conveyors. */
 export function poweredConveyors(state: SimState): Set<EntityId> {
   const active = activeEntityIds(state);
-  const powered = new Set<EntityId>();
-  for (const id of Object.keys(state.conveyors)) {
-    if (active.has(Number(id))) powered.add(Number(id));
-  }
-  return powered;
+  return new Set(
+    Object.values(state.conveyors)
+      .map((conveyor) => conveyor.id)
+      .filter((id) => active.has(id)),
+  );
 }
 
 /**
