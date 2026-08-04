@@ -187,14 +187,14 @@ export function cellCenter(pos: GridPos): { x: number; y: number } {
   return { x: (pos.x + 0.5) * CELL_SIZE, y: (pos.y + 0.5) * CELL_SIZE };
 }
 
-/** What sits under a machine's name: its arguments only, never the name again — the tile already
- * carries `take()` above, so repeating it in `take 3` just spends the cell's width twice. */
 /** A join takes its arguments as the streams wired into its sides, so it is never waiting on a menu
  * the way every other operator is — it reads as configured from the moment it is placed. */
 function isConfigured(machine: MachineEntity): boolean {
   return isJoinMachine(machine) || machine.config !== null;
 }
 
+/** What sits under a machine's name: its arguments only, never the name again — the tile already
+ * carries `take()` above, so repeating it in `take 3` just spends the cell's width twice. */
 function machineSubLabel(machine: MachineEntity, subjectName?: string): string {
   if (isJoinMachine(machine)) return '';
   if (machine.kind === 'takeUntil') return machine.config ? (subjectName ?? '?') : 'set args';
