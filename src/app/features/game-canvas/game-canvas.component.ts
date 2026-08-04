@@ -21,6 +21,7 @@ import type { ToolbarDrag } from '@app/core/services/ui-state.service';
 import type { PixiGameApp } from '@render/pixi-app';
 import { TILE_CREATION_KINDS, TILE_MACHINE_KINDS } from '@render/sprites/tile-registry';
 import type { Preview } from '@render/sync/world-renderer';
+import { columnOffersMethods } from '@sim/content/market';
 import { findBaseEntryConveyor } from '@sim/core/base';
 import { findEntityAt } from '@sim/core/grid';
 import { feederDirection, inferConveyorDirection, machinePorts } from '@sim/core/routing';
@@ -213,6 +214,7 @@ export class GameCanvasComponent {
     }
     if (!this.engine.canEditSubscription()) return null;
     const slot = this.engine.subscriberSlotInfo(pos);
+    if (slot && !columnOffersMethods(slot.column)) return null;
     if (slot?.state === 'next-empty') return { kind: 'pick', column: slot.column };
     if (slot?.state === 'filled') return { kind: 'pick', column: slot.column, row: slot.row };
     return null;

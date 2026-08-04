@@ -39,6 +39,11 @@ export const SUBSCRIBER_SERVICES: Record<SubscriberColumn, readonly SubscriberSe
   complete: [],
 };
 
+/** False for a column that reveals but cannot yet be filled, so its slots never offer a click. */
+export function columnOffersMethods(column: SubscriberColumn): boolean {
+  return SUBSCRIBER_SERVICES[column].length > 0;
+}
+
 export function isMethodInstallableIn(
   column: SubscriberColumn,
   method: SubscriberMethodName,
