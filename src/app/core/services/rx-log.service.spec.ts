@@ -154,7 +154,7 @@ describe('RxLogService', () => {
         { x: STAGE1_SINK_POS.x - 1, y: STAGE1_SINK_POS.y },
       );
       engine.place({ type: 'subscriber' }, STAGE1_SINK_POS);
-      engine.addSubscriberFunction('next', 'sellIron');
+      engine.addSubscriberFunction('next', 'deposit');
       engine.toggleSubscribe();
 
       const state = engine.state();
@@ -171,7 +171,7 @@ describe('RxLogService', () => {
 
       engine.tick();
 
-      expect(log.code()).toContain('sellIron cannot sell a sand packet');
+      expect(log.code()).toContain('deposit cannot accept a sand packet');
       expect(log.code()).not.toContain('sub.unsubscribe();');
     });
 

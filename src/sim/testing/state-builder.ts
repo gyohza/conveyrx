@@ -17,7 +17,8 @@ import type { SimState } from '../core/state';
 import type { Direction, GridPos } from '../core/types';
 import type { Packet, PacketMaterial } from '../core/packet';
 import type { MaterialId } from '../content/materials';
-import { SELL_METHOD_NAMES } from '../content/market';
+import { DEPOSIT_METHOD_NAME } from '../content/treasury';
+import type { SellMethodName } from '../content/market';
 import type { RecipeId } from '../content/recipes';
 import type { CreationKind } from '../content/creation-kinds';
 
@@ -46,7 +47,7 @@ export function emptyState(width = 8, height = 4, cash = 100): SimState {
     evalOrder: [],
     base: { min: { x: 0, y: 0 }, max: { x: 0, y: 0 } },
     subscriber: {
-      functions: { next: [...SELL_METHOD_NAMES], error: [], complete: [] },
+      functions: { next: [DEPOSIT_METHOD_NAME], error: [], complete: [] },
       revealedColumns: ['next'],
       committedDirection: null,
     },
@@ -127,7 +128,7 @@ export function addMachine(
   state: SimState,
   kind: MachineKind,
   pos: GridPos,
-  config?: RecipeId | MaterialId[] | number | null,
+  config?: RecipeId | SellMethodName | MaterialId[] | number | null,
   pipeDirection?: Direction,
 ): MachineEntity {
   const id = state.nextEntityId++;
@@ -159,6 +160,13 @@ export function addMachine(
       kind,
       config:
         config === null ? null : ({ recipeId: (config as RecipeId) ?? 'makeGlass' } as MapConfig),
+    };
+  } else if (kind === 'switchMap') {
+    machine = {
+      ...base,
+      kind,
+      config: typeof config === 'string' ? { method: config as SellMethodName } : null,
+      internal: { pending: null },
     };
   } else if (kind === 'takeUntil') {
     machine = {

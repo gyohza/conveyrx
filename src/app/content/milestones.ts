@@ -293,8 +293,8 @@ export const MILESTONES: readonly MilestoneDef[] = [
     id: 'add-sell-function',
     title: 'Give it something to do',
     body:
-      'Click the + and pick a MarketService sell method — packets need somewhere to go once ' +
-      'they arrive, and only the material you pick will sell.',
+      'Click the + and pick TreasuryService.deposit() — a Subscriber is where a stream finally ' +
+      'causes something, and this one books whatever the pipe paid out into your balance.',
     isTriggered: ({ state }) => state.base !== null,
     anchor: subscriberAnchor(),
     autoCompleteWhen: ({ state }) => (state.subscriber?.functions.next.length ?? 0) > 0,
@@ -305,9 +305,9 @@ export const MILESTONES: readonly MilestoneDef[] = [
     title: 'Your subscription errored',
     body:
       'A packet reached a sell method that was not written to handle it, so the method threw. An ' +
-      'unhandled error in a subscriber is terminal in RxJS — it tears the whole subscription ' +
-      'down, and nothing flows again until you fix the cause. Either send that method only the ' +
-      'material it accepts, or `filter()` the rest out before the Subscriber.',
+      'unhandled error is terminal in RxJS — it tears the whole subscription down, and nothing ' +
+      'flows again until you fix the cause. Either send that `switchMap()` only the material its ' +
+      'method accepts, or `filter()` the rest out upstream of it.',
     isTriggered: ({ hasSubscriptionErrored }) => hasSubscriptionErrored,
     anchor: { kind: 'none' },
     link: { label: 'Error handling in RxJS', url: 'https://rxjs.dev/guide/observable' },
@@ -320,6 +320,23 @@ export const MILESTONES: readonly MilestoneDef[] = [
     isTriggered: () => true,
     anchor: observableAnchor(),
     autoCompleteWhen: ({ state }) => isObservableConnectedToSubscriber(state),
+    spotlight: false,
+    intensity: 'walkthrough',
+  },
+  {
+    id: 'place-selling-operator',
+    title: 'Nothing sells itself',
+    body:
+      'deposit() books proceeds — but nothing upstream has made any yet. Drop a `switchMap()` onto ' +
+      'your pipe and give it a MarketService sell method: the market is only reachable from inside ' +
+      'a stream, so goods go in and proceeds come out on the way past.',
+    isTriggered: ({ state }) => (state.subscriber?.functions.next.length ?? 0) > 0,
+    // Anchored, never a bare splash: this step is only satisfiable by dragging the tile out of the
+    // toolbar, and a walkthrough with no anchor renders as a blocking splash over the very map the
+    // player has to reach.
+    anchor: multiAnchor(domAnchor('[data-coachmark="tool-switchMap"]'), pipePathAnchor()),
+    autoCompleteWhen: ({ state }) =>
+      Object.values(state.machines).some((machine) => machine.kind === 'switchMap'),
     spotlight: false,
     intensity: 'walkthrough',
   },
@@ -344,7 +361,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'first-cash',
     title: 'First sale',
-    body: 'Sold! Every payout from the Subscriber lands in your balance up top.',
+    body: 'Sold! The pipe turned goods into proceeds, and deposit() booked them into your balance up top.',
     isTriggered: ({ state }) => state.economy.saleCount > 0,
     anchor: cashReadoutAnchor,
     intensity: 'walkthrough',
@@ -412,7 +429,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'slag-reaches-subscriber',
     title: 'That one was worthless',
-    body: 'Slag sells for less than nothing — it just cost you cash. `filter()` can drop it before it ever reaches the Subscriber.',
+    body: 'Slag sells for less than nothing — it just cost you cash. `filter()` can drop it before it ever reaches the `switchMap()` that sells it.',
     isTriggered: ({ hasSlagReachedSubscriber }) => hasSlagReachedSubscriber,
     anchor: cashReadoutAnchor,
     intensity: 'notice',
@@ -460,7 +477,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'coal-seam-arrived',
     title: 'A second seam',
-    body: 'More ground, and a coal seam on it — pure carbon, nothing to filter out. Run it alongside your iron and both streams have to share one pipe into the Subscriber, arriving in whatever order they happen to turn up.',
+    body: 'More ground, and a coal seam on it — pure carbon, nothing to filter out. Run it alongside your iron and both streams have to share one pipe, arriving in whatever order they happen to turn up.',
     isTriggered: ({ state }) => state.appliedExpansions.includes(COAL_SEAM_EXPANSION_ID),
     anchor: newestSourceAnchor(),
     intensity: 'notice',
@@ -477,7 +494,7 @@ export const MILESTONES: readonly MilestoneDef[] = [
   {
     id: 'zip-placed',
     title: 'It needs both halves',
-    body: 'Until a packet is waiting on each input, `zip()` holds what it has and the pipe backs up behind it. What comes out is a pair, not a product — `zip()` transforms nothing and never looks at what it packs. Put a `map()` behind it with a recipe that takes the pair, or the Subscriber gets a pair it cannot sell and the subscription errors out.',
+    body: 'Until a packet is waiting on each input, `zip()` holds what it has and the pipe backs up behind it. What comes out is a pair, not a product — `zip()` transforms nothing and never looks at what it packs. Put a `map()` behind it with a recipe that takes the pair, or the `switchMap()` downstream is handed a pair no sell method will quote and the subscription errors out.',
     isTriggered: ({ state }) => Object.values(state.machines).some((m) => m.kind === 'zip'),
     anchor: unwiredJoinAnchor('zip'),
     autoCompleteWhen: ({ state }) =>
@@ -525,6 +542,7 @@ export const SETUP_GROUP = [
   'place-subscriber',
   'add-sell-function',
   'connect-observable-to-subscriber',
+  'place-selling-operator',
   'observable-subscribed',
 ] as const;
 

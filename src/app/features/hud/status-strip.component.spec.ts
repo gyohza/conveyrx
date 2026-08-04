@@ -150,7 +150,7 @@ describe('StatusStripComponent', () => {
       engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
       engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
       engine.place({ type: 'subscriber' }, pos);
-      engine.addSubscriberFunction('next', 'sellSand');
+      engine.addSubscriberFunction('next', 'deposit');
       engine.toggleSubscribe();
       return pos;
     }

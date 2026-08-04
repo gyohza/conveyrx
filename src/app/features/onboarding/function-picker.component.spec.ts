@@ -5,8 +5,7 @@ import { GameViewportService } from '@app/core/services/game-viewport.service';
 import { SimEngineService } from '@app/core/services/sim-engine.service';
 import { UiStateService } from '@app/core/services/ui-state.service';
 import type { PixiGameApp } from '@render/pixi-app';
-import { SELL_METHOD_NAMES } from '@sim/content/market';
-import { submenuHeight } from './function-picker-placement';
+import { menuRowTop, submenuHeight } from './function-picker-placement';
 
 describe('FunctionPickerComponent', () => {
   beforeEach(() => {
@@ -20,18 +19,19 @@ describe('FunctionPickerComponent', () => {
     expect(fixture.nativeElement.querySelector('[role="menu"]')).toBeNull();
   });
 
-  it('shows exactly one top-level entry, MarketService, with no methods visible yet', () => {
+  it('shows only the treasury, with no methods visible yet', () => {
     const ui = TestBed.inject(UiStateService);
     ui.functionPicker.set({ column: 'next', pos: { x: 2, y: 2 } });
     const fixture = TestBed.createComponent(FunctionPickerComponent);
     fixture.detectChanges();
 
     const menu = fixture.nativeElement.querySelector('[role="menu"]');
-    expect(menu.textContent).toContain('MarketService');
+    expect(menu.textContent).toContain('TreasuryService');
+    expect(menu.textContent).not.toContain('MarketService');
     expect(fixture.nativeElement.querySelectorAll('[role="menuitem"]')).toHaveLength(1);
   });
 
-  it('opens a submenu of sell methods when MarketService is hovered or clicked', () => {
+  it('opens a submenu offering deposit when TreasuryService is hovered or clicked', () => {
     const ui = TestBed.inject(UiStateService);
     ui.functionPicker.set({ column: 'next', pos: { x: 2, y: 2 } });
     const fixture = TestBed.createComponent(FunctionPickerComponent);
@@ -43,8 +43,8 @@ describe('FunctionPickerComponent', () => {
 
     const menus = fixture.nativeElement.querySelectorAll('[role="menu"]');
     expect(menus).toHaveLength(2);
-    expect(menus[1].textContent).toContain('sellSand');
-    expect(menus[1].textContent).toContain('sellRover');
+    expect(menus[1].textContent).toContain('deposit()');
+    expect(menus[1].textContent).not.toContain('sellSand');
   });
 
   it('adds the picked method to the target column and closes', () => {
@@ -64,7 +64,7 @@ describe('FunctionPickerComponent', () => {
       fixture.nativeElement.querySelectorAll('[role="menuitem"]');
     items[1].click();
 
-    expect(engine.state().subscriber?.functions.next).toEqual(['sellSand']);
+    expect(engine.state().subscriber?.functions.next).toEqual(['deposit']);
     expect(ui.functionPicker()).toBeNull();
   });
 
@@ -74,7 +74,7 @@ describe('FunctionPickerComponent', () => {
     engine.state().economy.cash = 100;
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
-    engine.addSubscriberFunction('next', 'sellIron');
+    engine.addSubscriberFunction('next', 'deposit');
     ui.functionPicker.set({ column: 'next', row: 0, pos: { x: 5, y: 2 } });
     const fixture = TestBed.createComponent(FunctionPickerComponent);
     fixture.detectChanges();
@@ -86,7 +86,7 @@ describe('FunctionPickerComponent', () => {
       fixture.nativeElement.querySelectorAll('[role="menuitem"]');
     items[1].click();
 
-    expect(engine.state().subscriber?.functions.next).toEqual(['sellSand']);
+    expect(engine.state().subscriber?.functions.next).toEqual(['deposit']);
     expect(ui.functionPicker()).toBeNull();
   });
 
@@ -127,7 +127,7 @@ describe('FunctionPickerComponent', () => {
     expect(parseFloat(menu.style.top)).toBeLessThan(rect.top);
   });
 
-  it('lifts the submenu so its methods stay on screen near the bottom of the map', () => {
+  it('anchors the submenu to its own row and keeps it on screen near the bottom of the map', () => {
     const ui = TestBed.inject(UiStateService);
     const viewport = TestBed.inject(GameViewportService);
     const rect = new DOMRect(100, window.innerHeight - 120, 40, 40);
@@ -142,11 +142,9 @@ describe('FunctionPickerComponent', () => {
 
     const menus: NodeListOf<HTMLElement> = fixture.nativeElement.querySelectorAll('[role="menu"]');
     const menuTop = parseFloat(menus[0].style.top);
-    const submenuTop = menuTop + parseFloat(menus[1].style.top);
-    expect(submenuTop).toBeLessThan(menuTop);
-    expect(submenuTop + submenuHeight(SELL_METHOD_NAMES.length)).toBeLessThanOrEqual(
-      window.innerHeight,
-    );
+    const submenuTop = menuRowTop(menuTop, 0) + parseFloat(menus[1].style.top);
+    expect(submenuTop).toBeGreaterThanOrEqual(menuTop);
+    expect(submenuTop + submenuHeight(1)).toBeLessThanOrEqual(window.innerHeight);
   });
 
   it('keeps the submenu level with the menu when the whole list fits below', () => {

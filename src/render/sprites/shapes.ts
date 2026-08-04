@@ -223,6 +223,7 @@ export const MACHINE_TILE_PALETTE: Record<MachineKind, MachineTilePalette> = {
   filter: { fill: 0x0d9488, edge: 0x115e59, glyph: 0x042f2e, notch: 0x5eead4 },
   take: { fill: 0xbe123c, edge: 0x7f1d1d, glyph: 0x3f0413, notch: 0xfda4af },
   takeUntil: { fill: 0xbe123c, edge: 0x7f1d1d, glyph: 0x3f0413, notch: 0xfda4af },
+  switchMap: { fill: 0x15803d, edge: 0x14532d, glyph: 0x052e16, notch: 0x86efac },
   zip: { fill: 0xa16207, edge: 0x713f12, glyph: 0x422006, notch: 0xfde68a },
   combineLatest: { fill: 0x9333ea, edge: 0x6b21a8, glyph: 0x3b0764, notch: 0xe9d5ff },
 };
@@ -258,6 +259,17 @@ function drawTakeUntilGlyph(g: Graphics, color: number): void {
   g.rect(6, -9, 3.5, 18).fill({ color });
 }
 
+/**
+ * One strand entering and abruptly switching to a second, the first left hanging as a stub — the
+ * abandoned inner subscription, which is the only thing about `switchMap` a player must see coming.
+ */
+function drawSwitchMapGlyph(g: Graphics, color: number): void {
+  const stroke = { color, width: 2.5 };
+  g.moveTo(-11, 6).lineTo(-2, 6).lineTo(4, -6).lineTo(11, -6).stroke(stroke);
+  g.moveTo(-2, 6).lineTo(6, 6).stroke({ color, width: 2.5, alpha: 0.45 });
+  g.circle(8.5, 6, 2).fill({ color });
+}
+
 /** Two strands running in and leaving as one — the only glyph that has to read as a merge. */
 function drawZipGlyph(g: Graphics, color: number): void {
   const stroke = { color, width: 2.5 };
@@ -283,6 +295,7 @@ function paintMachineGlyph(g: Graphics, kind: MachineKind): void {
   else if (kind === 'filter') drawFilterGlyph(g, glyph);
   else if (kind === 'take') drawTakeGlyph(g, glyph);
   else if (kind === 'takeUntil') drawTakeUntilGlyph(g, glyph);
+  else if (kind === 'switchMap') drawSwitchMapGlyph(g, glyph);
   else if (kind === 'zip') drawZipGlyph(g, glyph);
   else if (kind === 'combineLatest') drawCombineLatestGlyph(g, glyph);
 }

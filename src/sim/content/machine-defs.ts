@@ -1,5 +1,11 @@
 import type { JoinMachineEntity, MachineEntity, MachineKind } from '../core/entities';
-import { COMBINE_LATEST_COST, FILTER_COST, TAKE_UNTIL_COST, ZIP_COST } from './economy';
+import {
+  COMBINE_LATEST_COST,
+  FILTER_COST,
+  SWITCH_MAP_COST,
+  TAKE_UNTIL_COST,
+  ZIP_COST,
+} from './economy';
 import { MATERIALS } from './materials';
 import type { MaterialId } from './materials';
 import type { RecipeId } from './recipes';
@@ -14,6 +20,8 @@ export interface MachineDef {
   docsUrl: string;
   availableRecipes?: RecipeId[];
   filterableMaterials?: MaterialId[];
+  /** Which materials this operator offers a `MarketService` sell method for. */
+  sellableMaterials?: MaterialId[];
   availableCounts?: number[];
   /** Defaults to 1 — see {@link machineInputCount}. */
   inputs?: number;
@@ -69,6 +77,17 @@ export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
       'Passes every packet through untouched until the Observable you hand it emits, and then completes — the canonical way an endless stream is shut down without anyone having to remember to unsubscribe. Its argument is a Subject, not a count, so what ends the stream is something that happens elsewhere on the board.',
     docsUrl: 'https://rxjs.dev/api/index/function/takeUntil',
     nameSplit: ['take', 'Until()'],
+  },
+  switchMap: {
+    kind: 'switchMap',
+    label: 'switchMap()',
+    cost: SWITCH_MAP_COST,
+    description: 'sells through the market, one sale at a time',
+    expandedDescription:
+      'Calls a MarketService sell method for every packet, and that method returns a stream of its own: a sale that takes time to settle before it emits what the goods fetched. switchMap subscribes to the newest sale and unsubscribes from the one before it, so a packet arriving while a sale is still in flight cancels it outright and that value is gone. Feed it slower than a sale takes to settle and nothing is ever lost.',
+    docsUrl: 'https://rxjs.dev/api/index/function/switchMap',
+    sellableMaterials: Object.keys(MATERIALS) as MaterialId[],
+    nameSplit: ['switch', 'Map()'],
   },
   zip: {
     kind: 'zip',

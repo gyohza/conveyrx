@@ -12,7 +12,7 @@ import type {
   ObservableEntity,
 } from './entities';
 import { isTuple } from './packet';
-import type { MaterialTuple, PacketMaterial } from './packet';
+import type { MaterialTuple, Matter } from './packet';
 import type { Port } from './port';
 import type { SimState } from './state';
 import { DIRECTIONS, samePos, translate } from './types';
@@ -484,7 +484,7 @@ function mergeReachable(branches: ReachablePackets[]): ReachablePackets {
 }
 
 /** Every packet shape a branch can put on the pipe, tuples included, as `recipeAccepts` reads them. */
-function arrivals(reachable: ReachablePackets): PacketMaterial[] {
+function arrivals(reachable: ReachablePackets): Matter[] {
   return [...reachable.materials, ...reachable.tuples];
 }
 

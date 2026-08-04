@@ -21,6 +21,13 @@ export const COMBINE_LATEST_COST = 480;
  */
 export const SUBJECT_COST = 40;
 
+/**
+ * The cheapest operator in the game, because nothing earns anything until one is placed: the market
+ * is only reachable from inside a pipe, so this is the tile that turns goods into money. Pricing it
+ * like a luxury would deadlock the opening — there would be no way to afford the only way to earn.
+ */
+export const SWITCH_MAP_COST = 25;
+
 export const SUBSCRIBER_COST = 5;
 export const START_CASH = 55;
 

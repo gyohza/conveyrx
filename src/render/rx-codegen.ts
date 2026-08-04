@@ -64,6 +64,10 @@ function operatorFor(state: SimState, machine: Exclude<MachineEntity, JoinMachin
     const subject = machine.config && state.subjects[machine.config.subjectId];
     return subject ? `takeUntil(${subject.name})` : 'takeUntil(/* choose a Subject */)';
   }
+  if (machine.kind === 'switchMap') {
+    if (!machine.config) return 'switchMap(/* choose a sell method */)';
+    return `switchMap(value => marketService.${machine.config.method}(value))`;
+  }
   if (!machine.config) return 'take(/* choose a count */)';
   return `take(${machine.config.count})`;
 }

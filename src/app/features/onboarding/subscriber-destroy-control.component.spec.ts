@@ -103,7 +103,7 @@ describe('SubscriberDestroyControlComponent', () => {
     const viewport = TestBed.inject(GameViewportService);
     registerGridMock(viewport);
     placeSubscriberAt(engine, { x: 5, y: 2 });
-    engine.addSubscriberFunction('next', 'sellSand');
+    engine.addSubscriberFunction('next', 'deposit');
     const fixture = TestBed.createComponent(SubscriberDestroyControlComponent);
     fixture.detectChanges();
 
@@ -122,7 +122,7 @@ describe('SubscriberDestroyControlComponent', () => {
     const viewport = TestBed.inject(GameViewportService);
     registerGridMock(viewport);
     placeSubscriberAt(engine, { x: 5, y: 2 });
-    engine.addSubscriberFunction('next', 'sellSand');
+    engine.addSubscriberFunction('next', 'deposit');
     const fixture = TestBed.createComponent(SubscriberDestroyControlComponent);
     fixture.detectChanges();
     (
@@ -144,7 +144,7 @@ describe('SubscriberDestroyControlComponent', () => {
     const viewport = TestBed.inject(GameViewportService);
     registerGridMock(viewport);
     placeSubscriberAt(engine, { x: 5, y: 2 });
-    engine.addSubscriberFunction('next', 'sellSand');
+    engine.addSubscriberFunction('next', 'deposit');
     const fixture = TestBed.createComponent(SubscriberDestroyControlComponent);
     fixture.detectChanges();
     (
@@ -165,7 +165,7 @@ describe('SubscriberDestroyControlComponent', () => {
     const viewport = TestBed.inject(GameViewportService);
     registerGridMock(viewport);
     placeSubscriberAt(engine, { x: 5, y: 2 });
-    engine.addSubscriberFunction('next', 'sellSand');
+    engine.addSubscriberFunction('next', 'deposit');
     const fixture = TestBed.createComponent(SubscriberDestroyControlComponent);
     fixture.detectChanges();
     (

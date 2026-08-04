@@ -1,4 +1,4 @@
-import { sellThroughSubscriber } from '../content/market';
+import { applySubscriberFunction } from '../content/market';
 import type { SinkEntity } from './entities';
 import type { SimEvent } from './events';
 import { peekPort, tryTakeFromPort } from './port';
@@ -8,7 +8,7 @@ import { errorSubscription } from './subscription';
 /**
  * A Subscriber with nothing installed in `next` consumes nothing, so packets back up at the port —
  * the same backpressure every other full port already shows. Once a method *is* installed, every
- * arriving packet is handed to it: one it cannot sell throws, and an unhandled throw in `next`
+ * arriving packet is handed to it: one it cannot accept throws, and an unhandled throw in `next`
  * terminates the whole subscription rather than quietly stalling the line.
  */
 export function stepSink(state: SimState, sink: SinkEntity): SimEvent[] {
@@ -25,7 +25,7 @@ export function stepSink(state: SimState, sink: SinkEntity): SimEvent[] {
     if (!packet) continue;
 
     try {
-      sellThroughSubscriber(state, sink, packet, installed);
+      applySubscriberFunction(state, sink, packet, installed);
     } catch (error) {
       delete state.packets[packetId];
       events.push({

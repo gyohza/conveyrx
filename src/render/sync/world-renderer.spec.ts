@@ -51,6 +51,7 @@ function buildTextures(): GameTextures {
       filter: distinctTexture(),
       take: distinctTexture(),
       takeUntil: distinctTexture(),
+      switchMap: distinctTexture(),
       zip: distinctTexture(),
       combineLatest: distinctTexture(),
     },
@@ -234,12 +235,12 @@ describe('WorldRenderer', () => {
       const state = createStage1State();
       state.base = { min: { x: 2, y: 2 }, max: { x: 2, y: 2 } };
       const box = createSubscription();
-      box.functions.next = ['sellIron'];
+      box.functions.next = ['deposit'];
       state.subscriber = box;
 
       renderer.buildStatic(state);
 
-      expect(labelsIn(renderer.gridLayer)).toContain(sellMethodTileLabel('sellIron'));
+      expect(labelsIn(renderer.gridLayer)).toContain(sellMethodTileLabel('deposit'));
     });
 
     it('sizes a filled slot label to fit the cell rather than spilling out of the box', () => {
@@ -247,13 +248,13 @@ describe('WorldRenderer', () => {
       const state = createStage1State();
       state.base = { min: { x: 2, y: 2 }, max: { x: 2, y: 2 } };
       const box = createSubscription();
-      box.functions.next = ['sellSolarPanel'];
+      box.functions.next = ['deposit'];
       state.subscriber = box;
 
       renderer.buildStatic(state);
 
-      expect(textAt(renderer.gridLayer, sellMethodTileLabel('sellSolarPanel')).style.fontSize).toBe(
-        cellLabelFontSize(sellMethodTileLabel('sellSolarPanel')),
+      expect(textAt(renderer.gridLayer, sellMethodTileLabel('deposit')).style.fontSize).toBe(
+        cellLabelFontSize(sellMethodTileLabel('deposit')),
       );
     });
 
@@ -278,12 +279,12 @@ describe('WorldRenderer', () => {
       const box = createSubscription();
       box.revealedColumns = ['next', 'error'];
       box.committedDirection = 'west';
-      box.functions.next = ['sellIron'];
+      box.functions.next = ['deposit'];
       state.subscriber = box;
 
       renderer.buildStatic(state);
 
-      expect(textAt(renderer.gridLayer, sellMethodTileLabel('sellIron')).position).toMatchObject(
+      expect(textAt(renderer.gridLayer, sellMethodTileLabel('deposit')).position).toMatchObject(
         cellCenter({ x: 3, y: 2 }),
       );
       expect(textAt(renderer.gridLayer, '+').position).toMatchObject(cellCenter({ x: 2, y: 2 }));
@@ -296,12 +297,12 @@ describe('WorldRenderer', () => {
       const box = createSubscription();
       box.revealedColumns = ['next', 'error'];
       box.committedDirection = 'south';
-      box.functions.next = ['sellIron'];
+      box.functions.next = ['deposit'];
       state.subscriber = box;
 
       renderer.buildStatic(state);
 
-      expect(textAt(renderer.gridLayer, sellMethodTileLabel('sellIron')).position).toMatchObject(
+      expect(textAt(renderer.gridLayer, sellMethodTileLabel('deposit')).position).toMatchObject(
         cellCenter({ x: 2, y: 2 }),
       );
       expect(textAt(renderer.gridLayer, '+').position).toMatchObject(cellCenter({ x: 2, y: 3 }));
@@ -314,12 +315,12 @@ describe('WorldRenderer', () => {
       const box = createSubscription();
       box.revealedColumns = ['next', 'error'];
       box.committedDirection = 'north';
-      box.functions.next = ['sellIron'];
+      box.functions.next = ['deposit'];
       state.subscriber = box;
 
       renderer.buildStatic(state);
 
-      expect(textAt(renderer.gridLayer, sellMethodTileLabel('sellIron')).position).toMatchObject(
+      expect(textAt(renderer.gridLayer, sellMethodTileLabel('deposit')).position).toMatchObject(
         cellCenter({ x: 2, y: 2 }),
       );
       expect(textAt(renderer.gridLayer, '+').position).toMatchObject(cellCenter({ x: 2, y: 1 }));

@@ -47,6 +47,10 @@ export function unlockGateFor(toolKind: UnlockableToolKind): GateCondition {
       return { kind: 'flag', flag: 'everPlacedSubject' };
     case 'filter':
       return { kind: 'production', material: 'slag', count: FILTER_UNLOCK_SLAG_SALE_COUNT };
+    // Ungated on purpose, and the only operator that is: selling happens inside the pipe now, so a
+    // player with no way to place one has no way to earn anything at all.
+    case 'switchMap':
+      return { kind: 'cash', threshold: 0 };
     case 'zip':
       return {
         kind: 'any',

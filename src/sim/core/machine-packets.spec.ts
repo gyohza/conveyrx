@@ -47,3 +47,22 @@ describe('a packet a machine is holding', () => {
     expect(state.packets[held]).toBeUndefined();
   });
 });
+
+describe('releaseMachinePackets with a sale in flight', () => {
+  it('releases the packet a switchMap is holding outside its ports', () => {
+    const state = emptyState();
+    const machine = addMachine(state, 'switchMap', { x: 2, y: 0 }, 'sellIron');
+    const packet = addPacket(state, 'iron');
+    if (machine.kind === 'switchMap') {
+      machine.internal.pending = {
+        packetId: packet.id,
+        material: 'iron',
+        amount: 4,
+        ticksRemaining: 3,
+      };
+    }
+
+    expect(releaseMachinePackets(machine)).toContain(packet.id);
+    expect(machine.kind === 'switchMap' && machine.internal.pending).toBeNull();
+  });
+});

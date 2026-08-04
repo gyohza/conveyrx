@@ -2,7 +2,7 @@ import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import { MACHINE_DEFS, isJoinMachine } from '@sim/content/machine-defs';
 import { MATERIALS } from '@sim/content/materials';
 import { RECIPES } from '@sim/content/recipes';
-import { isTuple } from '@sim/core/packet';
+import { cashText, isCash, isTuple } from '@sim/core/packet';
 import type { PacketMaterial } from '@sim/core/packet';
 import { TICK_MS } from '@sim/content/timing';
 import { SUBSCRIBER_COST } from '@sim/content/economy';
@@ -95,14 +95,19 @@ interface PacketView {
  */
 const TUPLE_TINT = 0xe2e8f0;
 
+/** Proceeds ride in a green shell rather than any material's colour — the pipe is carrying a number. */
+const CASH_TINT = 0x4ade80;
+
 function packetTint(material: PacketMaterial): number {
-  return isTuple(material) ? TUPLE_TINT : MATERIALS[material].color;
+  if (isTuple(material)) return TUPLE_TINT;
+  if (isCash(material)) return CASH_TINT;
+  return MATERIALS[material].color;
 }
 
 function packetLabel(material: PacketMaterial): string {
-  return isTuple(material)
-    ? material.map((part) => MATERIALS[part].shortLabel).join('+')
-    : MATERIALS[material].shortLabel;
+  if (isTuple(material)) return material.map((part) => MATERIALS[part].shortLabel).join('+');
+  if (isCash(material)) return cashText(material.cash);
+  return MATERIALS[material].shortLabel;
 }
 
 const SUBSCRIBED_TINT = 0x4ade80;
@@ -202,6 +207,7 @@ function machineSubLabel(machine: MachineEntity, subjectName?: string): string {
   if (machine.kind === 'filter') {
     return `pass ${machine.config.allow.map((m) => MATERIALS[m].shortLabel).join('')}`;
   }
+  if (machine.kind === 'switchMap') return machine.config.method;
   return `n = ${machine.config.count}`;
 }
 

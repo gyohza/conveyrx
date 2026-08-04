@@ -1,11 +1,13 @@
 import type { MaterialId } from '../content/materials';
 import type { RecipeId } from '../content/recipes';
+import type { SellMethodName } from '../content/market';
 import type { CreationKind } from '../content/creation-kinds';
 import type { Direction, EntityId, GridPos, PacketId } from './types';
-import type { PacketMaterial } from './packet';
+import type { Matter } from './packet';
 import type { Port } from './port';
 
-export type MachineKind = 'map' | 'filter' | 'take' | 'takeUntil' | 'zip' | 'combineLatest';
+export type MachineKind =
+  'map' | 'filter' | 'take' | 'takeUntil' | 'switchMap' | 'zip' | 'combineLatest';
 
 export interface SourceYield {
   material: MaterialId;
@@ -45,6 +47,28 @@ export interface TakeUntilConfig {
   subjectId: EntityId;
 }
 
+/** Which sell method the operator calls the market with — the function the player hands `switchMap`. */
+export interface SwitchMapConfig {
+  method: SellMethodName;
+}
+
+/**
+ * A sale the market has not answered yet. `packetId` stays alive and un-despawned while it settles,
+ * so the packet is visibly parked on the tile rather than vanishing into a buffer — and so a
+ * cancellation has something concrete to destroy.
+ */
+export interface PendingSale {
+  packetId: PacketId;
+  /** Kept so the settled sale can credit a production gate — proceeds alone have forgotten it. */
+  material: MaterialId;
+  amount: number;
+  ticksRemaining: number;
+}
+
+export interface SwitchMapInternal {
+  pending: PendingSale | null;
+}
+
 export interface TakeInternal {
   passed: number;
   observableWasSubscribed: boolean;
@@ -57,7 +81,7 @@ export interface TakeInternal {
  * steel forever across runs, which is one exploit past the "nothing is consumed" lesson.
  */
 export interface CombineLatestInternal {
-  latest: (PacketMaterial | null)[];
+  latest: (Matter | null)[];
   nextPort: number;
   wasSubscribed: boolean;
 }
@@ -126,11 +150,24 @@ export interface CombineLatestMachineEntity extends Omit<MachineEntityBase, 'int
 
 export type JoinMachineEntity = ZipMachineEntity | CombineLatestMachineEntity;
 
+/**
+ * The first operator whose argument returns a stream of its own rather than a value, and so the
+ * first with anything to decide about overlap: a packet arriving while a sale is still in flight
+ * cancels that sale outright. What the cancelled packet was worth is simply gone, which is the
+ * lesson — `switchMap` is unsafe for work that must not be abandoned halfway.
+ */
+export interface SwitchMapMachineEntity extends Omit<MachineEntityBase, 'internal'> {
+  kind: 'switchMap';
+  config: SwitchMapConfig | null;
+  internal: SwitchMapInternal;
+}
+
 export type MachineEntity =
   | MapMachineEntity
   | FilterMachineEntity
   | TakeMachineEntity
   | TakeUntilMachineEntity
+  | SwitchMapMachineEntity
   | JoinMachineEntity;
 
 /**

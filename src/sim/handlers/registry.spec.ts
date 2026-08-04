@@ -8,6 +8,7 @@ describe('handler registry', () => {
     const filterHandler: MachineHandler = { kind: 'filter', step: () => [] };
     const takeHandler: MachineHandler = { kind: 'take', step: () => [] };
     const takeUntilHandler: MachineHandler = { kind: 'takeUntil', step: () => [] };
+    const switchMapHandler: MachineHandler = { kind: 'switchMap', step: () => [] };
     const zipHandler: MachineHandler = { kind: 'zip', step: () => [] };
     const combineLatestHandler: MachineHandler = { kind: 'combineLatest', step: () => [] };
 
@@ -16,6 +17,7 @@ describe('handler registry', () => {
       filter: filterHandler,
       take: takeHandler,
       takeUntil: takeUntilHandler,
+      switchMap: switchMapHandler,
       zip: zipHandler,
       combineLatest: combineLatestHandler,
     });

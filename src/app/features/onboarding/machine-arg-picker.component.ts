@@ -3,6 +3,7 @@ import { takeCost } from '@sim/content/economy';
 import { MACHINE_DEFS, isJoinMachine } from '@sim/content/machine-defs';
 import { MATERIALS } from '@sim/content/materials';
 import type { MaterialId } from '@sim/content/materials';
+import { sellMethodLabel, sellMethodName } from '@sim/content/market';
 import { RECIPES } from '@sim/content/recipes';
 import type { RecipeId } from '@sim/content/recipes';
 import { machineCost } from '@sim/core/editing';
@@ -105,6 +106,24 @@ interface PickerTarget {
             <span class="text-[11px] text-slate-400">build a Subject to listen to</span>
           }
         }
+        @if (t.machine.kind === 'switchMap') {
+          @for (material of MACHINE_DEFS.switchMap.sellableMaterials; track material) {
+            <button
+              type="button"
+              [class]="CHIP_BASE"
+              [class.border-emerald-500]="isSellMethod(t.machine, material)"
+              [class.bg-emerald-950]="isSellMethod(t.machine, material)"
+              [class.text-emerald-300]="isSellMethod(t.machine, material)"
+              [class.border-slate-700]="!isSellMethod(t.machine, material)"
+              [class.text-slate-300]="!isSellMethod(t.machine, material)"
+              [attr.aria-pressed]="isSellMethod(t.machine, material)"
+              (click)="pickSellMethod(t.pos, material)"
+            >
+              <app-material-icon [material]="material" [size]="16" />
+              {{ sellMethodLabel(sellMethodName(material)) }}
+            </button>
+          }
+        }
         @if (t.machine.kind === 'take') {
           @for (n of MACHINE_DEFS.take.availableCounts; track n) {
             <button
@@ -137,6 +156,8 @@ export class MachineArgPickerComponent {
   private readonly onboarding = inject(OnboardingService);
   protected readonly MACHINE_DEFS = MACHINE_DEFS;
   protected readonly MATERIALS = MATERIALS;
+  protected readonly sellMethodLabel = sellMethodLabel;
+  protected readonly sellMethodName = sellMethodName;
   protected readonly RECIPES = RECIPES;
   protected readonly takeCost = takeCost;
   protected readonly CHIP_BASE = CHIP_BASE;
@@ -175,6 +196,14 @@ export class MachineArgPickerComponent {
 
   protected isListenedChannel(machine: MachineEntity, subjectId: EntityId): boolean {
     return machine.kind === 'takeUntil' && machine.config?.subjectId === subjectId;
+  }
+
+  protected isSellMethod(machine: MachineEntity, material: MaterialId): boolean {
+    return machine.kind === 'switchMap' && machine.config?.method === sellMethodName(material);
+  }
+
+  protected pickSellMethod(pos: GridPos, material: MaterialId): void {
+    this.engine.reconfigureMachine(pos, { kind: 'switchMap', method: sellMethodName(material) });
   }
 
   protected pickSubject(pos: GridPos, subjectId: EntityId): void {

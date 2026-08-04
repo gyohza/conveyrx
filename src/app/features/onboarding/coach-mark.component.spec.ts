@@ -108,7 +108,16 @@ describe('CoachMarkComponent', () => {
       TestBed.flushEffects();
       engine.place({ type: 'subscriber' }, { x: STAGE1_SINK_POS.x, y: observablePos.y });
       TestBed.flushEffects();
-      engine.addSubscriberFunction('next', 'sellSand');
+      engine.addSubscriberFunction('next', 'deposit');
+      TestBed.flushEffects();
+      engine.place(
+        { type: 'machine', kind: 'switchMap' },
+        { x: observablePos.x + 1, y: observablePos.y },
+      );
+      engine.reconfigureMachine(
+        { x: observablePos.x + 1, y: observablePos.y },
+        { kind: 'switchMap', method: 'sellSand' },
+      );
       TestBed.flushEffects();
       engine.toggleSubscribe();
       TestBed.flushEffects();
@@ -244,7 +253,16 @@ describe('CoachMarkComponent', () => {
       TestBed.flushEffects();
       engine.place({ type: 'subscriber' }, { x: STAGE1_SINK_POS.x, y: observablePos.y });
       TestBed.flushEffects();
-      engine.addSubscriberFunction('next', 'sellSand');
+      engine.addSubscriberFunction('next', 'deposit');
+      TestBed.flushEffects();
+      engine.place(
+        { type: 'machine', kind: 'switchMap' },
+        { x: observablePos.x + 1, y: observablePos.y },
+      );
+      engine.reconfigureMachine(
+        { x: observablePos.x + 1, y: observablePos.y },
+        { kind: 'switchMap', method: 'sellSand' },
+      );
       TestBed.flushEffects();
       engine.toggleSubscribe();
       TestBed.flushEffects();
@@ -258,13 +276,19 @@ describe('CoachMarkComponent', () => {
       onboarding.dismiss('operator-hallmark');
       // The cash this helper grants also opens the take and expansion notices; they are not what
       // these tests are about, so clear them out of the way first.
-      onboarding.dismiss('take-unlocked');
-      onboarding.dismiss('world-expanded');
       engine.place(
         { type: 'machine', kind: 'filter' },
         { x: observablePos.x + 2, y: observablePos.y },
       );
       TestBed.flushEffects();
+      // Selling happens in the pipe now, so this run actually earns — which opens several unlock
+      // notices that are not what these tests are about.
+      for (let i = 0; i < 20; i++) {
+        const active = onboarding.active();
+        if (!active || active.id === 'filter-placed') break;
+        onboarding.dismiss(active.id);
+        TestBed.flushEffects();
+      }
       expect(onboarding.active()?.id).toBe('filter-placed');
       expect(onboarding.active()?.intensity).toBe('notice');
     }
@@ -319,7 +343,7 @@ describe('CoachMarkComponent', () => {
     TestBed.flushEffects();
     engine.place({ type: 'subscriber' }, strayPos);
     TestBed.flushEffects();
-    engine.addSubscriberFunction('next', 'sellSand');
+    engine.addSubscriberFunction('next', 'deposit');
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('connect-observable-to-subscriber');
 

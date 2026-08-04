@@ -244,7 +244,7 @@ describe('SimEngineService', () => {
       engine.place({ type: 'machine', kind: 'take' }, takePos);
       engine.reconfigureMachine(takePos, { kind: 'take', count: 1 });
       engine.place({ type: 'subscriber' }, { x: STAGE1_SINK_POS.x, y });
-      engine.addSubscriberFunction('next', 'sellSand');
+      engine.addSubscriberFunction('next', 'deposit');
       const subscriptionChanges: unknown[] = [];
       engine.subscriptionChanged.subscribe((change) => subscriptionChanges.push(change));
       engine.toggleSubscribe();
@@ -371,10 +371,10 @@ describe('SimEngineService', () => {
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      const added = engine.addSubscriberFunction('next', 'sellSand');
+      const added = engine.addSubscriberFunction('next', 'deposit');
 
       expect(added).toBe(true);
-      expect(engine.state().subscriber?.functions.next).toEqual(['sellSand']);
+      expect(engine.state().subscriber?.functions.next).toEqual(['deposit']);
       expect(layoutSpy).toHaveBeenCalledTimes(1);
     });
 
@@ -384,7 +384,7 @@ describe('SimEngineService', () => {
       const layoutSpy = vi.fn();
       engine.layoutChanged.subscribe(layoutSpy);
 
-      expect(engine.addSubscriberFunction('error', 'sellSand')).toBe(false);
+      expect(engine.addSubscriberFunction('error', 'deposit')).toBe(false);
       expect(layoutSpy).not.toHaveBeenCalled();
     });
 
@@ -392,8 +392,8 @@ describe('SimEngineService', () => {
       const engine = TestBed.inject(SimEngineService);
       placeSubscriberAt(engine, { x: 5, y: 2 });
 
-      engine.addSubscriberFunction('next', 'sellSand');
-      expect(engine.state().subscriber?.functions.next).toEqual(['sellSand']);
+      engine.addSubscriberFunction('next', 'deposit');
+      expect(engine.state().subscriber?.functions.next).toEqual(['deposit']);
 
       engine.undo();
       expect(engine.state().subscriber?.functions.next).toEqual([]);
@@ -529,7 +529,7 @@ describe('SimEngineService', () => {
 
       expect(engine.isSubscriptionEmpty()).toBe(true);
 
-      engine.addSubscriberFunction('next', 'sellSand');
+      engine.addSubscriberFunction('next', 'deposit');
 
       expect(engine.isSubscriptionEmpty()).toBe(false);
     });

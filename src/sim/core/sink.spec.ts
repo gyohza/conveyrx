@@ -1,63 +1,49 @@
 import { describe, expect, it } from 'vitest';
 import { stepSink } from './sink';
 import { addConveyor, addPacket, addSink, emptyState } from '../testing/state-builder';
-import { MATERIALS } from '../content/materials';
 
 describe('stepSink', () => {
-  it("converts every queued packet into cash at its material's sell price and removes it from the world", () => {
+  it('deposits every queued proceeds packet and removes it from the world', () => {
     const state = emptyState();
     const sink = addSink(state, { x: 0, y: 0 });
-    const carbon = addPacket(state, 'carbon');
-    const iron = addPacket(state, 'iron');
-    sink.input.queue.push(carbon.id, iron.id);
+    const first = addPacket(state, { cash: 4 });
+    const second = addPacket(state, { cash: 22 });
+    sink.input.queue.push(first.id, second.id);
 
     const events = stepSink(state, sink);
 
-    expect(state.economy.cash).toBe(100 + MATERIALS.carbon.sellPrice + MATERIALS.iron.sellPrice);
-    expect(state.packets[carbon.id]).toBeUndefined();
+    expect(state.economy.cash).toBe(126);
+    expect(state.packets[first.id]).toBeUndefined();
     expect(sink.input.queue).toEqual([]);
     expect(events).toEqual([
-      { type: 'packetSold', packetId: carbon.id, material: 'carbon' },
-      { type: 'packetDespawned', packetId: carbon.id },
-      { type: 'packetSold', packetId: iron.id, material: 'iron' },
-      { type: 'packetDespawned', packetId: iron.id },
+      { type: 'packetSold', packetId: first.id, material: { cash: 4 } },
+      { type: 'packetDespawned', packetId: first.id },
+      { type: 'packetSold', packetId: second.id, material: { cash: 22 } },
+      { type: 'packetDespawned', packetId: second.id },
     ]);
     expect(state.economy.saleCount).toBe(2);
-    expect(state.economy.materialSaleCounts).toEqual({ carbon: 1, iron: 1 });
   });
 
-  it('routes packets to research instead of cash for a research sink, without counting it as a sale', () => {
+  it('routes proceeds to research instead of cash for a research sink, without counting a sale', () => {
     const state = emptyState();
     const sink = addSink(state, { x: 0, y: 0 }, { sinkType: 'research' });
-    sink.input.queue.push(addPacket(state, 'iron').id);
+    sink.input.queue.push(addPacket(state, { cash: 4 }).id);
 
     stepSink(state, sink);
 
-    expect(state.economy.research).toBe(MATERIALS.iron.sellPrice);
+    expect(state.economy.research).toBe(4);
     expect(state.economy.cash).toBe(100);
     expect(state.economy.saleCount).toBe(0);
   });
 
-  it('still counts a research-sink sale in materialSaleCounts — a gate cares that it sold, not where', () => {
-    const state = emptyState();
-    const sink = addSink(state, { x: 0, y: 0 }, { sinkType: 'research' });
-    sink.input.queue.push(addPacket(state, 'iron').id);
-
-    stepSink(state, sink);
-
-    expect(state.economy.materialSaleCounts).toEqual({ iron: 1 });
-  });
-
-  it('accumulates repeat sales of the same material across calls', () => {
+  it('records no material against a deposit — proceeds have forgotten what they were', () => {
     const state = emptyState();
     const sink = addSink(state, { x: 0, y: 0 });
-    sink.input.queue.push(addPacket(state, 'slag').id);
-    stepSink(state, sink);
-    sink.input.queue.push(addPacket(state, 'slag').id);
+    sink.input.queue.push(addPacket(state, { cash: 4 }).id);
 
     stepSink(state, sink);
 
-    expect(state.economy.materialSaleCounts.slag).toBe(2);
+    expect(state.economy.materialSaleCounts).toEqual({});
   });
 
   it('does nothing when the input port is empty', () => {
@@ -93,9 +79,9 @@ describe('stepSink', () => {
     expect(state.economy.cash).toBe(100);
   });
 
-  it('errors the subscription when a packet reaches a sell method that cannot sell it', () => {
+  it('errors the subscription when a packet that is not proceeds reaches it', () => {
     const state = emptyState();
-    state.subscriber!.functions.next = ['sellIron'];
+    state.subscriber!.functions.next = ['deposit'];
     const sink = addSink(state, { x: 0, y: 0 });
     const carbon = addPacket(state, 'carbon');
     sink.input.queue.push(carbon.id);
@@ -106,7 +92,7 @@ describe('stepSink', () => {
       type: 'subscriptionErrored',
       packetId: carbon.id,
       material: 'carbon',
-      message: 'sellIron cannot sell a carbon packet',
+      message: 'deposit cannot accept a carbon packet',
     });
     expect(state.subscribed).toBe(false);
     expect(state.packets[carbon.id]).toBeUndefined();
@@ -116,7 +102,7 @@ describe('stepSink', () => {
 
   it('errors on a tuple that reached it with no map behind the join to turn it into a product', () => {
     const state = emptyState();
-    state.subscriber!.functions.next = ['sellSteel'];
+    state.subscriber!.functions.next = ['deposit'];
     const sink = addSink(state, { x: 0, y: 0 });
     const pair = addPacket(state, ['iron', 'carbon']);
     sink.input.queue.push(pair.id);
@@ -127,34 +113,34 @@ describe('stepSink', () => {
       type: 'subscriptionErrored',
       packetId: pair.id,
       material: ['iron', 'carbon'],
-      message: 'sellSteel cannot sell a [iron, carbon] packet',
+      message: 'deposit cannot accept a [iron, carbon] packet',
     });
     expect(state.subscribed).toBe(false);
     expect(state.economy.cash).toBe(100);
   });
 
-  it('sells what it can before the unsellable packet, then errors on that one', () => {
+  it('deposits what it can before the unusable packet, then errors on that one', () => {
     const state = emptyState();
-    state.subscriber!.functions.next = ['sellIron'];
+    state.subscriber!.functions.next = ['deposit'];
     const sink = addSink(state, { x: 0, y: 0 });
-    const iron = addPacket(state, 'iron');
+    const proceeds = addPacket(state, { cash: 4 });
     const carbon = addPacket(state, 'carbon');
-    sink.input.queue.push(iron.id, carbon.id);
+    sink.input.queue.push(proceeds.id, carbon.id);
 
     const events = stepSink(state, sink);
 
     expect(events.slice(0, 2)).toEqual([
-      { type: 'packetSold', packetId: iron.id, material: 'iron' },
-      { type: 'packetDespawned', packetId: iron.id },
+      { type: 'packetSold', packetId: proceeds.id, material: { cash: 4 } },
+      { type: 'packetDespawned', packetId: proceeds.id },
     ]);
     expect(events.some((e) => e.type === 'subscriptionErrored')).toBe(true);
-    expect(state.economy.cash).toBe(100 + MATERIALS.iron.sellPrice);
+    expect(state.economy.cash).toBe(104);
     expect(state.subscribed).toBe(false);
   });
 
-  it('stops selling once the subscription has errored, even with packets still queued', () => {
+  it('stops depositing once the subscription has errored, even with packets still queued', () => {
     const state = emptyState();
-    state.subscriber!.functions.next = ['sellIron'];
+    state.subscriber!.functions.next = ['deposit'];
     const sink = addSink(state, { x: 0, y: 0 });
     sink.input.queue.push(addPacket(state, 'carbon').id, addPacket(state, 'iron').id);
 
@@ -166,7 +152,7 @@ describe('stepSink', () => {
 
   it('tears down packets still in flight elsewhere, the same way unsubscribing does', () => {
     const state = emptyState();
-    state.subscriber!.functions.next = ['sellIron'];
+    state.subscriber!.functions.next = ['deposit'];
     const sink = addSink(state, { x: 0, y: 0 });
     const conveyor = addConveyor(state, { x: 2, y: 0 }, 'east');
     const inFlight = addPacket(state, 'sand');

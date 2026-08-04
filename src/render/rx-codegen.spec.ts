@@ -149,6 +149,26 @@ describe('declareAllObservables', () => {
     expect(declareAllObservables(state)).toContain('takeUntil(/* choose a Subject */)');
   });
 
+  it('represents a switchMap machine as a call to the sell method it was given', () => {
+    const state = emptyState();
+    addObservable(state, { x: 0, y: 0 }, { sequence: ['iron'] });
+    addConveyor(state, { x: 1, y: 0 }, 'east');
+    addMachine(state, 'switchMap', { x: 2, y: 0 }, 'sellIron');
+
+    expect(declareAllObservables(state)).toContain(
+      'switchMap(value => marketService.sellIron(value))',
+    );
+  });
+
+  it('shows a placeholder comment in place of an unconfigured switchMap machine', () => {
+    const state = emptyState();
+    addObservable(state, { x: 0, y: 0 }, { sequence: ['iron'] });
+    addConveyor(state, { x: 1, y: 0 }, 'east');
+    addMachine(state, 'switchMap', { x: 2, y: 0 }, null);
+
+    expect(declareAllObservables(state)).toContain('switchMap(/* choose a sell method */)');
+  });
+
   it('represents a filter machine as a filter() predicate', () => {
     const state = emptyState();
     addObservable(state, { x: 0, y: 0 }, { sequence: ['carbon', 'slag'] });

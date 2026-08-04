@@ -1,5 +1,5 @@
 import type { SimEvent } from '../core/events';
-import { isTuple } from '../core/packet';
+import { isMatter, isTuple } from '../core/packet';
 import type { MaterialTuple } from '../core/packet';
 import { peekPort, portHasRoom, singleOutput, tryPushToPort, tryTakeFromPort } from '../core/port';
 import type { PacketId } from '../core/types';
@@ -18,6 +18,9 @@ import type { MachineHandler } from './registry';
  *
  * Zipping a tuple concatenates rather than nesting — the game's tuple is flat, so chaining two joins
  * builds the three-wide tuple a three-input recipe will want, not RxJS's `[[a, b], c]`.
+ *
+ * Cash is the one thing it will not pack, since a tuple is a pair of materials and proceeds are
+ * neither. Such a packet is held at its input the way `map` holds one no recipe consumes.
  */
 export const zipHandler: MachineHandler = {
   kind: 'zip',
@@ -33,12 +36,18 @@ export const zipHandler: MachineHandler = {
     if (waiting.some((packetId) => packetId === undefined)) return events;
 
     const ids = waiting as PacketId[];
-    machine.inputs.forEach((port) => tryTakeFromPort(port));
     const packets = ids.map((packetId) => state.packets[packetId]).filter((packet) => !!packet);
-    if (packets.length < ids.length) return events;
+    if (packets.length < ids.length) {
+      machine.inputs.forEach((port) => tryTakeFromPort(port));
+      return events;
+    }
 
-    const tuple: MaterialTuple = packets.flatMap((packet) =>
-      isTuple(packet.material) ? [...packet.material] : [packet.material],
+    const materials = packets.map((packet) => packet.material);
+    if (!materials.every(isMatter)) return events;
+
+    machine.inputs.forEach((port) => tryTakeFromPort(port));
+    const tuple: MaterialTuple = materials.flatMap((material) =>
+      isTuple(material) ? [...material] : [material],
     );
     const [survivor, ...consumed] = packets;
     survivor.material = tuple;

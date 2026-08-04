@@ -217,7 +217,7 @@ describe('GameCanvasComponent', () => {
     engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
-    engine.addSubscriberFunction('next', 'sellSand');
+    engine.addSubscriberFunction('next', 'deposit');
     completeOnboardingSetup();
 
     handlers.current!.onSubscriberClick({ x: 4, y: 2 });
@@ -233,7 +233,7 @@ describe('GameCanvasComponent', () => {
     engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
-    engine.addSubscriberFunction('next', 'sellSand');
+    engine.addSubscriberFunction('next', 'deposit');
     completeOnboardingSetup();
 
     handlers.current!.onSubscriberClick({ x: 5, y: 2 });
@@ -250,7 +250,7 @@ describe('GameCanvasComponent', () => {
     engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
-    engine.addSubscriberFunction('next', 'sellSand');
+    engine.addSubscriberFunction('next', 'deposit');
     completeOnboardingSetup();
     handlers.current!.onSubscriberClick({ x: 4, y: 2 }); // plug in
 
@@ -267,7 +267,7 @@ describe('GameCanvasComponent', () => {
     engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
-    engine.addSubscriberFunction('next', 'sellSand');
+    engine.addSubscriberFunction('next', 'deposit');
     completeOnboardingSetup();
 
     expect(handlers.current!.isClickable({ x: 5, y: 2 })).toBe(true);
@@ -285,7 +285,7 @@ describe('GameCanvasComponent', () => {
     engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
-    engine.addSubscriberFunction('next', 'sellSand');
+    engine.addSubscriberFunction('next', 'deposit');
     completeOnboardingSetup();
 
     expect(handlers.current!.isRefused({ x: 5, y: 2 })).toBe(false);
@@ -385,7 +385,7 @@ describe('GameCanvasComponent', () => {
     engine.place({ type: 'observable', kind: 'from' }, STAGE1_SOURCES[0].position);
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 4, y: 2 });
     engine.place({ type: 'subscriber' }, { x: 5, y: 2 });
-    engine.addSubscriberFunction('next', 'sellSand');
+    engine.addSubscriberFunction('next', 'deposit');
     completeOnboardingSetup();
 
     expect(handlers.current!.canStartPipeDrag({ x: 4, y: 2 })).toBe(false);

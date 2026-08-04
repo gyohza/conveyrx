@@ -1,6 +1,6 @@
 import type { FilterConfig } from '../core/entities';
 import type { SimEvent } from '../core/events';
-import { isTuple } from '../core/packet';
+import { isMaterial } from '../core/packet';
 import type { PacketMaterial } from '../core/packet';
 import {
   peekPort,
@@ -18,7 +18,7 @@ import type { MachineHandler } from './registry';
  * and is dropped — filter the streams going into a join, not the pairs coming out of it.
  */
 function passes(config: FilterConfig, material: PacketMaterial): boolean {
-  return !isTuple(material) && config.allow.includes(material);
+  return isMaterial(material) && config.allow.includes(material);
 }
 
 export const filterHandler: MachineHandler = {

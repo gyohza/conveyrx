@@ -22,16 +22,21 @@ function buildWorkingLine(): SimState {
   place(state, { type: 'observable', kind: 'from' }, sourcePos);
   const y = sourcePos.y;
   const endX = STAGE1_SINK_POS.x;
-  const machineX = sourcePos.x + 2;
+  const machineX = sourcePos.x + 1;
+  const sellX = sourcePos.x + 2;
   for (let x = sourcePos.x + 1; x < endX; x++) {
     place(state, { type: 'conveyor', direction: 'east' }, { x, y });
     if (x === machineX) {
       place(state, { type: 'machine', kind: 'map' }, { x, y });
       reconfigureMachine(state, { x, y }, { kind: 'map', recipeId: 'makeGlass' });
     }
+    if (x === sellX) {
+      place(state, { type: 'machine', kind: 'switchMap' }, { x, y });
+      reconfigureMachine(state, { x, y }, { kind: 'switchMap', method: 'sellGlass' });
+    }
   }
   place(state, { type: 'subscriber' }, { x: endX, y });
-  addSubscriberFunction(state, 'next', 'sellGlass');
+  addSubscriberFunction(state, 'next', 'deposit');
   toggleSubscribe(state);
   return state;
 }
@@ -52,7 +57,7 @@ describe('tick / stepN — full player-built pipeline', () => {
     const cashBefore = state.economy.cash;
 
     // The from observable's full emission count plus enough ticks for the last one to transit.
-    stepN(state, CREATION_KINDS.from.rateTicks! * CREATION_KINDS.from.sequenceLength! + 40, {
+    stepN(state, CREATION_KINDS.from.rateTicks! * CREATION_KINDS.from.sequenceLength! + 120, {
       collectEvents: false,
     });
     // Each sale is worth the glass price; the tiny upkeep drain is far smaller than the

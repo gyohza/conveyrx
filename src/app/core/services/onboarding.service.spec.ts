@@ -6,6 +6,16 @@ import { SimEngineService } from './sim-engine.service';
 import { STAGE1_GRID, STAGE1_SOURCES, STAGE1_SINK_POS } from '@sim/content/stage1-layout';
 import { loadSeenIds } from './onboarding-save';
 
+/** Clears whatever notices the run's earnings happen to open, down to the one under test. */
+function dismissUntil(onboarding: OnboardingService, id: string): void {
+  for (let i = 0; i < 20; i++) {
+    const active = onboarding.active();
+    if (!active || active.id === id) return;
+    onboarding.dismiss(active.id);
+    TestBed.flushEffects();
+  }
+}
+
 const SOURCE_POS = STAGE1_SOURCES[0].position;
 /** Where the Subscriber gets dropped once its pipe run reaches this far — same row as the observable. */
 const SUBSCRIBER_POS = { x: STAGE1_SINK_POS.x, y: SOURCE_POS.y };
@@ -22,12 +32,21 @@ function connectObservableToSink(
   }
 }
 
+/** The tile that turns goods into proceeds — without one in the line nothing ever sells. */
+function placeSellingOperator(engine: SimEngineService): void {
+  const pos = { x: SOURCE_POS.x + 1, y: SOURCE_POS.y };
+  engine.place({ type: 'machine', kind: 'switchMap' }, pos);
+  engine.reconfigureMachine(pos, { kind: 'switchMap', method: 'sellSand' });
+  TestBed.flushEffects();
+}
+
 /** Drops the Subscriber onto the empty cell an already-laid pipe run points into, and wires up sell. */
 function placeSubscriber(engine: SimEngineService): void {
   engine.place({ type: 'subscriber' }, SUBSCRIBER_POS);
   TestBed.flushEffects();
-  engine.addSubscriberFunction('next', 'sellSand');
+  engine.addSubscriberFunction('next', 'deposit');
   TestBed.flushEffects();
+  placeSellingOperator(engine);
 }
 
 /**
@@ -51,7 +70,7 @@ function placeDisconnectedSubscriber(engine: SimEngineService): void {
   TestBed.flushEffects();
   engine.place({ type: 'subscriber' }, STRAY_SUBSCRIBER_POS);
   TestBed.flushEffects();
-  engine.addSubscriberFunction('next', 'sellSand');
+  engine.addSubscriberFunction('next', 'deposit');
   TestBed.flushEffects();
 }
 
@@ -59,7 +78,9 @@ function placeDisconnectedSubscriber(engine: SimEngineService): void {
 function runUpToSubscribing(): void {
   const onboarding = TestBed.inject(OnboardingService);
   const engine = TestBed.inject(SimEngineService);
-  engine.state().economy.cash = 40;
+  // Enough for the arc's own build plus the selling operator, and still under map()'s price so the
+  // operator unlocks stay shut.
+  engine.state().economy.cash = 55;
   onboarding.dismiss('welcome');
   engine.place({ type: 'observable', kind: 'of' }, SOURCE_POS);
   engine.buyObservableSlot(SOURCE_POS);
@@ -109,8 +130,11 @@ describe('OnboardingService', () => {
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('add-sell-function');
 
-    engine.addSubscriberFunction('next', 'sellSand');
+    engine.addSubscriberFunction('next', 'deposit');
     TestBed.flushEffects();
+    expect(onboarding.active()?.id).toBe('place-selling-operator');
+
+    placeSellingOperator(engine);
     expect(onboarding.active()?.id).toBe('observable-subscribed');
 
     expect(onboarding.isSetupComplete()).toBe(false);
@@ -367,7 +391,7 @@ describe('OnboardingService', () => {
     TestBed.flushEffects();
     expect(onboarding.active()?.id).toBe('map-unlocked');
 
-    engine.place({ type: 'machine', kind: 'map' }, { x: SOURCE_POS.x + 1, y: SOURCE_POS.y });
+    engine.place({ type: 'machine', kind: 'map' }, { x: SOURCE_POS.x + 2, y: SOURCE_POS.y });
     TestBed.flushEffects();
 
     expect(onboarding.active()?.id).not.toBe('map-unlocked');
@@ -387,7 +411,7 @@ describe('OnboardingService', () => {
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 0, y: 2 });
     TestBed.flushEffects();
 
-    engine.place({ type: 'machine', kind: 'map' }, { x: SOURCE_POS.x + 1, y: SOURCE_POS.y });
+    engine.place({ type: 'machine', kind: 'map' }, { x: SOURCE_POS.x + 2, y: SOURCE_POS.y });
     TestBed.flushEffects();
 
     expect(onboarding.active()?.id).toBe('operator-hallmark');
@@ -507,6 +531,9 @@ describe('OnboardingService', () => {
 
     connectObservableToSink(engine, STRAY_SUBSCRIBER_POS.x);
     TestBed.flushEffects();
+    expect(onboarding.active()?.id).toBe('place-selling-operator');
+
+    placeSellingOperator(engine);
 
     expect(onboarding.active()?.id).toBe('flowing');
   });
@@ -602,16 +629,12 @@ describe('OnboardingService', () => {
     engine.state().economy.peakCash = 500;
     engine.place({ type: 'conveyor', direction: 'east' }, { x: 0, y: 2 });
     TestBed.flushEffects();
-    engine.place({ type: 'machine', kind: 'map' }, { x: SOURCE_POS.x + 1, y: SOURCE_POS.y });
-    TestBed.flushEffects();
     onboarding.dismiss('operator-hallmark');
-    // The cash granted above also opens the take and expansion notices; neither is what this test
-    // is about, so clear them out of the way first.
-    onboarding.dismiss('take-unlocked');
-    onboarding.dismiss('world-expanded');
-
     engine.place({ type: 'machine', kind: 'filter' }, { x: SOURCE_POS.x + 2, y: SOURCE_POS.y });
     TestBed.flushEffects();
+    // Selling happens in the pipe now, so this run actually earns — which opens several unlock
+    // notices that are not what this test is about.
+    dismissUntil(onboarding, 'filter-placed');
     expect(onboarding.active()?.id).toBe('filter-placed');
     expect(onboarding.active()?.intensity).toBe('notice');
 

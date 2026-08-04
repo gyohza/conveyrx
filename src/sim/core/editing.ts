@@ -10,6 +10,7 @@ import {
 import { MACHINE_DEFS, machineInputCount } from '../content/machine-defs';
 import type { MaterialId } from '../content/materials';
 import { RECIPES } from '../content/recipes';
+import type { SellMethodName } from '../content/market';
 import type { RecipeId } from '../content/recipes';
 import { CREATION_KINDS } from '../content/creation-kinds';
 import type { CreationKind } from '../content/creation-kinds';
@@ -58,7 +59,8 @@ export type ConfigUpdate =
   | { kind: 'map'; recipeId: RecipeId }
   | { kind: 'filter'; allow: MaterialId[] }
   | { kind: 'take'; count: number }
-  | { kind: 'takeUntil'; subjectId: EntityId };
+  | { kind: 'takeUntil'; subjectId: EntityId }
+  | { kind: 'switchMap'; method: SellMethodName };
 
 export type ReconfigureResult =
   | { ok: true; costDelta: number }
@@ -90,6 +92,7 @@ type MachineCostInput =
   | { kind: 'filter' }
   | { kind: 'take'; count: number }
   | { kind: 'takeUntil' }
+  | { kind: 'switchMap' }
   | { kind: 'zip' }
   | { kind: 'combineLatest' };
 
@@ -153,6 +156,7 @@ export function reconfigureMachine(
   if (update.kind === 'map') machine.config = { recipeId: update.recipeId };
   else if (update.kind === 'filter') machine.config = { allow: update.allow };
   else if (update.kind === 'takeUntil') machine.config = { subjectId: update.subjectId };
+  else if (update.kind === 'switchMap') machine.config = { method: update.method };
   else machine.config = { count: update.count };
 
   state.economy.cash -= costDelta;
@@ -348,6 +352,14 @@ function createMachineEntity(
         nextPort: 0,
         wasSubscribed: false,
       },
+    };
+  }
+  if (kind === 'switchMap') {
+    return {
+      ...base,
+      kind,
+      config: null,
+      internal: { pending: null },
     };
   }
   if (kind === 'map' || kind === 'filter' || kind === 'zip' || kind === 'takeUntil') {

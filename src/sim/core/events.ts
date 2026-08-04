@@ -12,6 +12,10 @@ export type SimEvent =
   | { type: 'packetTransformed'; packetId: PacketId; material: PacketMaterial }
   | { type: 'packetDespawned'; packetId: PacketId }
   | { type: 'packetSold'; packetId: PacketId; material: PacketMaterial }
+  // A sale `switchMap` abandoned mid-flight. `amount` is what it would have settled for — reported
+  // so the loss can be shown, since a cancellation is otherwise indistinguishable from a packet
+  // that simply never existed.
+  | { type: 'saleCancelled'; packetId: PacketId; amount: number }
   | { type: 'subscriptionErrored'; packetId: PacketId; material: PacketMaterial; message: string }
   // `packetId` is the packet that completed the count, so the renderer can outline it on its way
   // to the subscriber. Absent when nothing was in flight — a `takeUntil` fires on a world event,

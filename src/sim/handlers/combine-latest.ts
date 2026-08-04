@@ -1,7 +1,7 @@
 import type { CombineLatestInternal } from '../core/entities';
 import type { SimEvent } from '../core/events';
-import { isTuple } from '../core/packet';
-import type { MaterialTuple, PacketMaterial } from '../core/packet';
+import { isMatter, isTuple } from '../core/packet';
+import type { MaterialTuple, Matter } from '../core/packet';
 import { peekPort, portHasRoom, singleOutput, tryPushToPort, tryTakeFromPort } from '../core/port';
 import type { Port } from '../core/port';
 import { drainOutput } from './shared';
@@ -17,11 +17,11 @@ function nextReadyPort(inputs: Port[], from: number): number {
   return -1;
 }
 
-function flatten(materials: PacketMaterial[]): MaterialTuple {
+function flatten(materials: Matter[]): MaterialTuple {
   return materials.flatMap((material) => (isTuple(material) ? [...material] : [material]));
 }
 
-function isComplete(latest: (PacketMaterial | null)[]): latest is PacketMaterial[] {
+function isComplete(latest: (Matter | null)[]): latest is Matter[] {
   return latest.every((material) => material !== null);
 }
 
@@ -61,11 +61,14 @@ export const combineLatestHandler: MachineHandler = {
     const portIndex = nextReadyPort(machine.inputs, internal.nextPort);
     if (portIndex === -1) return events;
 
-    const packetId = tryTakeFromPort(machine.inputs[portIndex])!;
-    const packet = state.packets[packetId];
-    if (!packet) return events;
+    const inputPort = machine.inputs[portIndex];
+    const arriving = state.packets[peekPort(inputPort)!]?.material;
+    if (arriving !== undefined && !isMatter(arriving)) return events;
 
-    internal.latest[portIndex] = packet.material;
+    const packetId = tryTakeFromPort(inputPort)!;
+    if (arriving === undefined) return events;
+
+    internal.latest[portIndex] = arriving;
     internal.nextPort = (portIndex + 1) % machine.inputs.length;
 
     if (!isComplete(internal.latest)) {
@@ -75,7 +78,7 @@ export const combineLatestHandler: MachineHandler = {
     }
 
     const tuple = flatten(internal.latest);
-    packet.material = tuple;
+    state.packets[packetId].material = tuple;
     events.push({ type: 'packetTransformed', packetId, material: tuple });
     tryPushToPort(outputPort, packetId);
     return events;

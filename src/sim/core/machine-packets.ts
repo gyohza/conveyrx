@@ -9,5 +9,9 @@ import type { PacketId } from './types';
  * flight.
  */
 export function releaseMachinePackets(machine: MachineEntity): PacketId[] {
-  return [...machine.inputs, ...machine.outputs].flatMap((port) => port.queue.splice(0));
+  const inPorts = [...machine.inputs, ...machine.outputs].flatMap((port) => port.queue.splice(0));
+  if (machine.kind !== 'switchMap' || !machine.internal.pending) return inPorts;
+  const { packetId } = machine.internal.pending;
+  machine.internal.pending = null;
+  return [...inPorts, packetId];
 }

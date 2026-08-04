@@ -6,7 +6,7 @@ export const SAVE_KEY = 'conveyrx.save.v1';
  * save restores `state.subjects` as `undefined`, and every walk over it throws before the first
  * tick. Discarded rather than migrated, same precedent as every prior bump.
  */
-const SAVE_VERSION = 19;
+const SAVE_VERSION = 20;
 
 interface SavePayload {
   version: number;

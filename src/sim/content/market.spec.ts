@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { MarketService, sellMethodName, sellThroughSubscriber } from './market';
+import {
+  SALE_SETTLE_BASE_TICKS,
+  applySubscriberFunction,
+  quoteSale,
+  sellMethodName,
+} from './market';
+import { TreasuryService } from './treasury';
 import { MATERIALS } from './materials';
-import type { Packet } from '../core/packet';
 import { addPacket, addSink, emptyState } from '../testing/state-builder';
 
 describe('sellMethodName', () => {
@@ -14,109 +19,102 @@ describe('sellMethodName', () => {
   });
 });
 
-describe('MarketService', () => {
-  it('has one static sell method per material', () => {
-    for (const id of Object.keys(MATERIALS)) {
-      expect(MarketService[sellMethodName(id as keyof typeof MATERIALS)]).toBeTypeOf('function');
-    }
+describe('quoteSale', () => {
+  it('prices a matching packet at its list price', () => {
+    expect(quoteSale('sellIron', 'iron').amount).toBe(MATERIALS.iron.sellPrice);
   });
 
-  it('adds the sell price to cash and bumps saleCount for a cash sink', () => {
+  it('banks nothing — pricing in a pipe is pure', () => {
     const state = emptyState();
-    const sink = addSink(state, { x: 0, y: 0 });
-    const packet = addPacket(state, 'iron');
-
-    const amount = MarketService.sellIron(state, sink, packet);
-
-    expect(amount).toBe(MATERIALS.iron.sellPrice);
-    expect(state.economy.cash).toBe(100 + MATERIALS.iron.sellPrice);
-    expect(state.economy.saleCount).toBe(1);
-  });
-
-  it('routes the sell price to research instead of cash for a research sink', () => {
-    const state = emptyState();
-    const sink = addSink(state, { x: 0, y: 0 }, { sinkType: 'research' });
-    const packet = addPacket(state, 'iron');
-
-    MarketService.sellIron(state, sink, packet);
-
-    expect(state.economy.research).toBe(MATERIALS.iron.sellPrice);
+    quoteSale('sellSteel', 'steel');
     expect(state.economy.cash).toBe(100);
-    expect(state.economy.saleCount).toBe(0);
   });
 
-  it('bumps materialSaleCounts for the sold material regardless of sink type', () => {
-    const state = emptyState();
-    const sink = addSink(state, { x: 0, y: 0 }, { sinkType: 'research' });
-    const packet = addPacket(state, 'slag');
-
-    MarketService.sellSlag(state, sink, packet);
-
-    expect(state.economy.materialSaleCounts).toEqual({ slag: 1 });
+  it('takes longer to settle the dearer the goods are', () => {
+    expect(quoteSale('sellRover', 'rover').settleTicks).toBeGreaterThan(
+      quoteSale('sellSand', 'sand').settleTicks,
+    );
   });
 
-  it('accumulates repeat sales of the same material across calls', () => {
-    const state = emptyState();
-    const sink = addSink(state, { x: 0, y: 0 });
-
-    MarketService.sellSand(state, sink, addPacket(state, 'sand'));
-    MarketService.sellSand(state, sink, addPacket(state, 'sand'));
-
-    expect(state.economy.materialSaleCounts.sand).toBe(2);
-    expect(state.economy.cash).toBe(100 + MATERIALS.sand.sellPrice * 2);
+  it('never settles faster than the base delay, even at a negative price', () => {
+    expect(quoteSale('sellSlag', 'slag').settleTicks).toBe(SALE_SETTLE_BASE_TICKS);
   });
 
-  it('subtracts from cash for a negative-value material like slag', () => {
-    const state = emptyState();
-    const sink = addSink(state, { x: 0, y: 0 });
-    const packet = addPacket(state, 'slag');
-
-    MarketService.sellSlag(state, sink, packet);
-
-    expect(state.economy.cash).toBe(100 + MATERIALS.slag.sellPrice);
+  it('throws the same message the Subscriber would for a material it cannot sell', () => {
+    expect(() => quoteSale('sellIron', 'sand')).toThrow('sellIron cannot sell a sand packet');
   });
 
-  it('throws when a sell method receives a packet of the wrong material', () => {
-    const state = emptyState();
-    const sink = addSink(state, { x: 0, y: 0 });
-    const packet = addPacket(state, 'sand');
-    const mismatched = packet as unknown as Packet & { material: 'carbon' };
+  it('throws for a tuple, which is a pair of materials rather than a product', () => {
+    expect(() => quoteSale('sellSteel', ['iron', 'carbon'])).toThrow(
+      'sellSteel cannot sell a [iron, carbon] packet',
+    );
+  });
 
-    expect(() => MarketService.sellCarbon(state, sink, mismatched)).toThrow(/sellCarbon/);
-    expect(state.economy.cash).toBe(100);
+  it('throws for cash, which has already been sold once', () => {
+    expect(() => quoteSale('sellIron', { cash: 4 })).toThrow('sellIron cannot sell a $4 packet');
   });
 });
 
-describe('sellThroughSubscriber', () => {
-  it('dispatches to whichever installed method matches the packet material', () => {
+describe('TreasuryService.deposit', () => {
+  it('adds a cash packet to the till', () => {
     const state = emptyState();
     const sink = addSink(state, { x: 0, y: 0 });
-    const packet = addPacket(state, 'iron');
 
-    const amount = sellThroughSubscriber(state, sink, packet, ['sellSand', 'sellIron']);
+    const amount = TreasuryService.deposit(state, sink, addPacket(state, { cash: 22 }));
 
-    expect(amount).toBe(MATERIALS.iron.sellPrice);
-    expect(state.economy.cash).toBe(100 + MATERIALS.iron.sellPrice);
+    expect(amount).toBe(22);
+    expect(state.economy.cash).toBe(122);
+    expect(state.economy.saleCount).toBe(1);
   });
 
-  it('throws when no installed method can sell the packet', () => {
+  it('routes to research for a research sink', () => {
     const state = emptyState();
-    const sink = addSink(state, { x: 0, y: 0 });
-    const packet = addPacket(state, 'sand');
+    const sink = addSink(state, { x: 0, y: 0 }, { sinkType: 'research' });
 
-    expect(() => sellThroughSubscriber(state, sink, packet, ['sellIron'])).toThrow(/sellIron/);
+    TreasuryService.deposit(state, sink, addPacket(state, { cash: 22 }));
+
+    expect(state.economy.research).toBe(22);
     expect(state.economy.cash).toBe(100);
   });
 
-  it('leaves the balance untouched when the throw happens', () => {
+  it('takes a loss as readily as a gain', () => {
     const state = emptyState();
     const sink = addSink(state, { x: 0, y: 0 });
-    const packet = addPacket(state, 'slag');
 
-    expect(() => sellThroughSubscriber(state, sink, packet, ['sellGlass'])).toThrow();
+    TreasuryService.deposit(state, sink, addPacket(state, { cash: -2 }));
 
-    expect(state.economy.cash).toBe(100);
-    expect(state.economy.saleCount).toBe(0);
-    expect(state.economy.materialSaleCounts).toEqual({});
+    expect(state.economy.cash).toBe(98);
+  });
+
+  it('throws for anything that is not already money', () => {
+    const state = emptyState();
+    const sink = addSink(state, { x: 0, y: 0 });
+
+    expect(() => TreasuryService.deposit(state, sink, addPacket(state, 'iron'))).toThrow(
+      'deposit cannot accept a iron packet',
+    );
+  });
+});
+
+describe('applySubscriberFunction', () => {
+  it('deposits proceeds through the function the player installed', () => {
+    const state = emptyState();
+    const sink = addSink(state, { x: 0, y: 0 });
+
+    const amount = applySubscriberFunction(state, sink, addPacket(state, { cash: 15 }), [
+      'deposit',
+    ]);
+
+    expect(amount).toBe(15);
+    expect(state.economy.cash).toBe(115);
+  });
+
+  it('throws for a packet no operator ever turned into proceeds', () => {
+    const state = emptyState();
+    const sink = addSink(state, { x: 0, y: 0 });
+
+    expect(() =>
+      applySubscriberFunction(state, sink, addPacket(state, 'iron'), ['deposit']),
+    ).toThrow('deposit cannot accept a iron packet');
   });
 });
