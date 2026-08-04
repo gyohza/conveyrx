@@ -6,6 +6,15 @@ import { stepSink } from './sink';
 import { stepObservable } from './observable';
 import type { SimState } from './state';
 
+/** Runs whether or not anything is subscribed, so upkeep can never strand a player below the floor. */
+function regrowTowardCashFloor(state: SimState): void {
+  if (state.economy.cash >= CASH_FLOOR) return;
+  state.economy.cash = Math.min(
+    CASH_FLOOR,
+    roundCents(state.economy.cash + CASH_FLOOR_REGROWTH_PER_TICK),
+  );
+}
+
 export function tick(
   state: SimState,
   random: () => number = Math.random,
@@ -29,13 +38,7 @@ export function tick(
     }
   }
 
-  // Regrows regardless of subscription state.
-  if (state.economy.cash < CASH_FLOOR) {
-    state.economy.cash = Math.min(
-      CASH_FLOOR,
-      roundCents(state.economy.cash + CASH_FLOOR_REGROWTH_PER_TICK),
-    );
-  }
+  regrowTowardCashFloor(state);
 
   state.tick += 1;
   return { state, events };
