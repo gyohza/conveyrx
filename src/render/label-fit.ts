@@ -105,5 +105,10 @@ export function fitFontSize(
 ): number {
   const unitWidth = textWidthAt(text, 1);
   if (unitWidth === 0) return max;
-  return Math.max(min, Math.min(max, maxWidth / unitWidth));
+  const exact = maxWidth / unitWidth;
+  if (exact <= min) return min;
+  if (exact >= max) return max;
+  // Re-multiplying by `unitWidth` can land an ulp above `maxWidth` for a label whose natural width
+  // divides it exactly, which would make the returned size overflow the very bound it solves for.
+  return textWidthAt(text, exact) > maxWidth ? exact * (1 - Number.EPSILON) : exact;
 }

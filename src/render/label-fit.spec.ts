@@ -22,6 +22,12 @@ describe('textWidthAt', () => {
 describe('fitFontSize', () => {
   const bounds = { min: 6, max: 10 };
 
+  it('never returns a size that renders wider than the bound it solves for', () => {
+    const unitWidth = textWidthAt('Map(?)', 1);
+    const size = fitFontSize('Map(?)', unitWidth * 8, { min: 1, max: 40 });
+    expect(textWidthAt('Map(?)', size)).toBeLessThanOrEqual(unitWidth * 8);
+  });
+
   it('keeps the max size for text that already fits', () => {
     expect(fitFontSize('ab', 100, bounds)).toBe(10);
   });
