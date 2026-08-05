@@ -471,6 +471,23 @@ export function redirectConveyor(state: SimState, pos: GridPos, direction: Direc
   return true;
 }
 
+/**
+ * A Subject is named by id from two places nowhere near it on the board — the observable that
+ * publishes to it and the `takeUntil` that listens — and ids are never recycled, so a reference left
+ * behind names nothing for the rest of the game. Worse than useless: the tile still reads as
+ * configured to its handler while reading as unconfigured everywhere the player can see.
+ */
+function dropReferencesToSubject(state: SimState, subjectId: EntityId): void {
+  for (const observable of Object.values(state.observables)) {
+    if (observable.completesTo === subjectId) observable.completesTo = null;
+  }
+  for (const machine of Object.values(state.machines)) {
+    if (machine.kind === 'takeUntil' && machine.config?.subjectId === subjectId) {
+      machine.config = null;
+    }
+  }
+}
+
 function deleteEntity(state: SimState, pos: GridPos): EraseResult {
   const target = findEntityAt(state, pos);
   if (!target) return { ok: false, reason: 'empty' };
@@ -495,9 +512,7 @@ function deleteEntity(state: SimState, pos: GridPos): EraseResult {
     refund = observableCost(observable);
   } else if (target.kind === 'subject') {
     delete state.subjects[target.id];
-    for (const observable of Object.values(state.observables)) {
-      if (observable.completesTo === target.id) observable.completesTo = null;
-    }
+    dropReferencesToSubject(state, target.id);
     refund = SUBJECT_COST;
   } else {
     const machine = state.machines[target.id];
