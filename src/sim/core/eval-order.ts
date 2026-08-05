@@ -2,16 +2,9 @@ import { findEntityAt } from './grid';
 import { machinePorts } from './routing';
 import type { EvalStep, SimState } from './state';
 import { translate } from './types';
-import type { Direction, EntityId, GridPos } from './types';
+import type { Direction, GridPos } from './types';
 
-/** Everything the tick loop steps — which is every entity family except the Subject, whose signals
- * travel by name rather than along the output edges this order is built from. */
-interface TickableRef {
-  kind: EvalStep['kind'];
-  id: EntityId;
-}
-
-function outputHeading(state: SimState, ref: TickableRef): { pos: GridPos; dir: Direction } | null {
+function outputHeading(state: SimState, ref: EvalStep): { pos: GridPos; dir: Direction } | null {
   switch (ref.kind) {
     case 'observable': {
       const e = state.observables[ref.id];
@@ -32,7 +25,11 @@ function outputHeading(state: SimState, ref: TickableRef): { pos: GridPos; dir: 
   }
 }
 
-function downstreamOf(state: SimState, ref: TickableRef): TickableRef | undefined {
+/**
+ * A Subject terminates the walk alongside an observable: its signals travel by name, never along the
+ * output edges this order is built from, so it is not something the tick loop steps.
+ */
+function downstreamOf(state: SimState, ref: EvalStep): EvalStep | undefined {
   const heading = outputHeading(state, ref);
   if (!heading) return undefined;
   const target = findEntityAt(state, translate(heading.pos, heading.dir));
@@ -40,13 +37,13 @@ function downstreamOf(state: SimState, ref: TickableRef): TickableRef | undefine
   return { kind: target.kind, id: target.id };
 }
 
-function allRefs(state: SimState): TickableRef[] {
-  const byId = (a: TickableRef, b: TickableRef) => a.id - b.id;
+function allRefs(state: SimState): EvalStep[] {
+  const byId = (a: EvalStep, b: EvalStep) => a.id - b.id;
   return [
-    ...Object.values(state.sinks).map((e): TickableRef => ({ kind: 'sink', id: e.id })),
-    ...Object.values(state.machines).map((e): TickableRef => ({ kind: 'machine', id: e.id })),
-    ...Object.values(state.conveyors).map((e): TickableRef => ({ kind: 'conveyor', id: e.id })),
-    ...Object.values(state.observables).map((e): TickableRef => ({ kind: 'observable', id: e.id })),
+    ...Object.values(state.sinks).map((e): EvalStep => ({ kind: 'sink', id: e.id })),
+    ...Object.values(state.machines).map((e): EvalStep => ({ kind: 'machine', id: e.id })),
+    ...Object.values(state.conveyors).map((e): EvalStep => ({ kind: 'conveyor', id: e.id })),
+    ...Object.values(state.observables).map((e): EvalStep => ({ kind: 'observable', id: e.id })),
   ].sort(byId);
 }
 
@@ -60,9 +57,9 @@ export function computeEvalOrder(state: SimState): EvalStep[] {
   const order: EvalStep[] = [];
   const visited = new Set<string>();
   const inStack = new Set<string>();
-  const keyOf = (ref: TickableRef) => `${ref.kind}:${ref.id}`;
+  const keyOf = (ref: EvalStep) => `${ref.kind}:${ref.id}`;
 
-  function visit(ref: TickableRef): void {
+  function visit(ref: EvalStep): void {
     const key = keyOf(ref);
     if (visited.has(key) || inStack.has(key)) return;
     inStack.add(key);
@@ -70,7 +67,7 @@ export function computeEvalOrder(state: SimState): EvalStep[] {
     if (downstream) visit(downstream);
     inStack.delete(key);
     visited.add(key);
-    order.push({ kind: ref.kind, id: ref.id });
+    order.push(ref);
   }
 
   for (const ref of allRefs(state)) visit(ref);
