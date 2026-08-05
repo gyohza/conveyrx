@@ -162,15 +162,6 @@ describe('publishing a completion onto a channel', () => {
     expect(subject.fired).toBe(false);
   });
 
-  it('unwires an observable whose channel is erased, rather than leaving a dangling id', () => {
-    const { state, observable, subject } = dryRig();
-    setObservableCompletesTo(state, observable.position, subject.id);
-
-    erase(state, subject.position);
-
-    expect(observable.completesTo).toBeNull();
-  });
-
   it('refuses a channel that is not on the board', () => {
     const { state, observable } = dryRig();
 
@@ -188,6 +179,53 @@ describe('publishing a completion onto a channel', () => {
     expect(setObservableCompletesTo(state, observable.position, null)).toEqual({ ok: true });
 
     expect(observable.completesTo).toBeNull();
+  });
+});
+
+/**
+ * Ids are never recycled, so a stale one can never re-point at a different channel — it just sits
+ * there naming nothing. The damage is that a tile keeps a config the board cannot show: the codegen
+ * and the sub-label both fall back to "unconfigured", while the handler still reads the config as
+ * present and behaves like the configured tile it no longer is.
+ */
+describe('erasing a channel', () => {
+  function wiredRig() {
+    const state = emptyState(10, 6, 1000);
+    const observable = addObservable(state, { x: 0, y: 0 }, { kind: 'of', slots: 0 });
+    const guard = addMachine(state, 'takeUntil', { x: 3, y: 0 }, null);
+    if (guard.kind !== 'takeUntil') throw new Error('the rig built the wrong operator');
+    place(state, SUBJECT, { x: 4, y: 3 });
+    const subject = Object.values(state.subjects)[0];
+    setObservableCompletesTo(state, observable.position, subject.id);
+    reconfigureMachine(state, guard.position, { kind: 'takeUntil', subjectId: subject.id });
+    return { state, observable, guard, subject };
+  }
+
+  it('unwires the observable that published to it, rather than leaving a dangling id', () => {
+    const { state, observable, subject } = wiredRig();
+
+    erase(state, subject.position);
+
+    expect(observable.completesTo).toBeNull();
+  });
+
+  it('unconfigures the takeUntil that listened to it, rather than leaving a dangling id', () => {
+    const { state, guard, subject } = wiredRig();
+
+    erase(state, subject.position);
+
+    expect(guard.config).toBeNull();
+  });
+
+  it('stalls a takeUntil left without a channel, instead of passing packets through unguarded', () => {
+    const { state, guard, subject } = wiredRig();
+    const packet = addPacket(state);
+    guard.inputs[0].queue.push(packet.id);
+
+    erase(state, subject.position);
+    tick(state);
+
+    expect(guard.outputs[0].queue).toEqual([]);
   });
 });
 
