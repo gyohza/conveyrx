@@ -62,36 +62,39 @@ Port count is content, not structure (`MACHINE_DEFS.<kind>.inputs`, read through
   completion of the streams _wired into its own ports_. That, and the Subscriber's `complete`
   column, are the same unbuilt piece, so `forkJoin` should land with Subscriber Phase 2.
 
-### Tier 5 — higher-order flattening (deliberately not scoped)
+### Tier 5 — the rest of the higher-order flattening
 
-**`switchMap`/`mergeMap`/`concatMap`/`exhaustMap`** originate a new inner Observable per input value
-rather than transforming a passing packet. Open questions:
+**`switchMap` has landed**, and it answered the tier's open questions cheaply: the inner Observable is
+a _sale_ returned by a `MarketService` sell method, so it needs no cells of its own, stays 1×1 inside
+the existing 1-in/1-out validation, and needs no new sprite pipeline. Cancelling in-flight inner work
+became a `saleCancelled` event rather than the mooted `PacketDiscarded`.
 
-- Does the inner machine occupy one of the outer machine's cells, or dock alongside it?
-- How does it interact with `machinePorts`' 1-in/1-out validation?
-- Does it need multi-cell sprite/thumbnail handling (today's pipeline bakes one texture per machine
-  kind at a fixed `CELL_SIZE`)?
-- Does `switchMap`'s "cancel the in-progress inner work" need a new `PacketDiscarded` event?
-
-Needs a dedicated design pass. Shares its core unknown — can an entity be larger than 1×1 — with
-Subscriber Phase 2 below; solve that generically once, for both.
+**`mergeMap`/`concatMap`/`exhaustMap`** are now cheap by comparison: same ports, same sprite budget,
+same market seam, differing only in what they do when a packet arrives mid-sale (run both, queue the
+second, drop the second). That difference is the entire lesson, and `switchMap` alone cannot teach it
+— it only shows the loss, never the alternative. The open question is no longer structural but
+economic: what makes a player _want_ the dearer, non-cancelling variant.
 
 ## Other planned features
 
-**Subscriber redesign, Phase 2 — success/error/complete columns + a draggable function palette.**
+**Subscriber redesign, Phase 2 — the `complete` column + a draggable function palette.**
 
-- Extend the endpoint from one sell-everything block into up to 3 independently colored columns, each
-  hosting one dragged-in operator-like function via a new cog/ellipsis-triggered floating palette.
-- No drag-and-drop-a-widget interaction exists yet (the closest precedent, painting pipes in
+- `next` and `error` have landed: three independently coloured columns exist, `next` hosts
+  `TreasuryService.deposit()` and `error` hosts `AuditService.report()`, picked from a cell-anchored
+  menu (`SUBSCRIBER_SERVICES` is the single source of what each column offers). `complete` reveals
+  but stays unfillable, because nothing yet delivers a completion _to the Subscriber_ — an Observable
+  publishes its completion by identity onto a `Subject`, which is a different channel entirely.
+- Packet classification turned out not to be the problem: `error` is not a packet at all but a
+  terminal notification that skips everything downstream, so `errorSubscription` hands it to the
+  column directly. `complete` needs the same treatment, not routing.
+- Still open: replacing the cell-anchored menu with a dragged-in function palette. No
+  drag-and-drop-a-widget interaction exists yet (the closest precedent, painting pipes in
   `pixi-app.ts`'s `bindPointerEvents`, is drag-to-paint) — new plumbing, not reuse.
-- Needs real packet classification: nothing distinguishes success/error/complete once a packet reaches
-  the base. What routes a packet to each column (upstream `filter` conditions? a failed recipe?
-  `take`'s auto-unsubscribe for "complete"?) is unresolved and needs its own design pass first.
-  `MarketService` already exists for per-material dispatch; Phase 2 just calls it once routing exists.
-- Reopens the "no entity bigger than 1×1" limitation flagged for Tier 5 — solve it once, here.
-- The operator-config placement-time modal generalizes `FunctionPickerComponent` from
-  Subscriber-cell-anchored to any-machine-anchored, fed by `traceReachableMaterials`. Natural home for
-  `expandedDescription`/`docsUrl` from `MACHINE_DEFS`.
+- The any-machine-anchored arg picker landed separately, as `MachineArgPickerComponent` and
+  `ObservableArgPickerComponent`, rather than by generalizing `FunctionPickerComponent`; the three
+  still duplicate their anchoring and dismissal logic and are the obvious thing to fold together.
+  They offer each operator's full menu from `MACHINE_DEFS` — `traceReachableMaterials` exists but
+  nothing consumes it, so a picker still offers arguments for materials that cannot reach the tile.
 
 **Subscriber redesign, Phase 3 — movable / multiple instances.** Deferred until Phase 2 is solid.
 Likely reuses the existing "reconfigure something already placed" pattern (`redirectConveyor`,
