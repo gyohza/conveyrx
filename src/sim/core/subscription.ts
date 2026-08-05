@@ -54,9 +54,10 @@ export function unsubscribeAll(state: SimState): void {
 /**
  * One shared switch stands in for a single downstream `.subscribe()` call across every observable.
  * Unsubscribing tears down the whole pipeline immediately, so anything still in flight is
- * discarded rather than left to finish its trip — unlike `unsubscribeAll` on its own, which
- * `take` also calls internally on the packet that completes its count, and which must keep
- * flowing to the subscriber rather than being swept away by its own completion.
+ * discarded rather than left to finish its trip — unlike `unsubscribeAll` on its own, which `take`
+ * and `takeUntil` call internally. Those two let the belt drain: `take`'s last packet is the one
+ * that completed the count and must reach the subscriber rather than be swept away by its own
+ * completion, and `takeUntil` ends the stream on something happening elsewhere entirely.
  */
 export function toggleSubscribe(state: SimState): SimEvent[] {
   if (state.subscribed) return tearDown(state);
