@@ -25,7 +25,7 @@ Rendering is [PixiJS](https://pixijs.com) (procedurally-drawn sprites, no extern
 core — see [Project structure](#project-structure).
 
 This repository implements **Stage 1**: a buildable map that starts with 1 source and grows, 11 materials in
-a dependency graph, 6 operator types (`map`, `filter`, `take`, `takeUntil`, `zip`, `combineLatest`), 3 creation
+a dependency graph, 7 operator types (`map`, `filter`, `take`, `takeUntil`, `switchMap`, `zip`, `combineLatest`), 3 creation
 operators (`of`, `from`, `interval`), Subjects that carry signals rather than packets, a placed Subscriber,
 drag-to-place conveyors, a cost economy, and milestone-driven onboarding — enough to prove the tick
 engine, the editing/backpressure model, the Pixi rendering pipeline, and the Angular integration all work
@@ -64,12 +64,13 @@ then `Delete`/`Backspace` erases it, same refund as the Erase tool.
 ```mermaid
 flowchart LR
     S(["of() observable<br/>on the Sand Dune source<br/>⏻ .subscribe()"]) -- "conveyor ($1)" --> M["map machine<br/>Sand → Glass ($80)"]
-    M -- "conveyor ($1)" --> K(["Subscriber<br/>pays material price"])
+    M -- "conveyor ($1)" --> W["switchMap operator<br/>marketService.sellGlass() ($25)"]
+    W -- "conveyor ($1)" --> K(["Subscriber<br/>TreasuryService.deposit()"])
     K --> Cash["Cash"]
     Cash -. "funds more building" .-> S
 ```
 
-Eight RxJS lessons are baked into the core loop:
+Nine RxJS lessons are baked into the core loop:
 
 - **Backpressure**: every conveyor cell holds at most one packet, and a machine won't accept a new packet until
   it has produced its output — so if anything downstream is slow, unbuilt, or full, the jam propagates backward
@@ -81,6 +82,12 @@ Eight RxJS lessons are baked into the core loop:
 - **Streams that never complete**: `interval()` is the counterexample to `of()` — it emits on a period you pay
   for and has no last packet, so nothing ever tears it down on its own. `take(n)`, `takeUntil()`, or your own
   `.unsubscribe()` are the only exits, which is what makes the upkeep drain a choice rather than an accident.
+- **Inner streams, and what overlap costs**: nothing earns until a `switchMap` is in the pipe — it is the only
+  way to reach the market, and the sell method it calls returns a stream of its own: a sale that takes ticks to
+  settle before it emits what the goods fetched. `switchMap` subscribes to the newest sale and unsubscribes
+  from the one before it, so a packet arriving mid-sale cancels that sale and its value is gone. Feed it slower
+  than a sale settles and it behaves exactly like `concatMap` or `mergeMap` would — the three differ _only_ in
+  what they do about overlap, which is the whole lesson.
 - **Errors are terminal**: a sell method is written for one material and throws on anything else. The throw
   happens inside the pipe, in the `switchMap` that called the market, and the `error` notification goes
   straight past everything downstream to the Subscriber — tearing the whole subscription down and stopping the
@@ -102,10 +109,12 @@ Eight RxJS lessons are baked into the core loop:
   `filter()` upstream stops being optional: hand `zip()` a pair its recipe can't use and the subscription dies.
 
 `map` is deliberately _not_ an arbitrary math operator — it transforms a material using a recipe chosen at
-build time (Sand → Glass or Sand → Silicon). A first playthrough is normally: lay a plain conveyor from your
-Observable to the Subscriber and subscribe to get cash flowing, then place `map` once you can afford it to sell
-refined materials. `zip` works the same way — Iron + Carbon → Steel, both spent.
-Later stages introduce more operators (`scan`, `switchMap`, …), each mirroring the real operator's
+build time (Sand → Glass or Sand → Silicon). A first playthrough is normally: lay a conveyor from your
+Observable to the Subscriber, drop a `switchMap` on it and point it at `sellSand()`, install
+`TreasuryService.deposit()` in the Subscriber's `next` column, and subscribe to get cash flowing — then place
+`map` once you can afford it and re-point the `switchMap` to sell the refined material instead. `zip` works the
+same way — Iron + Carbon → Steel, both spent.
+Later stages introduce more operators (`scan`, `mergeMap`, `concatMap`, …), each mirroring the real operator's
 semantics — see [ROADMAP.md](./ROADMAP.md) for the full progression.
 
 ## Project structure (developer's perspective)
@@ -117,8 +126,8 @@ imports from rendering or the app layer, and rendering never imports from the ap
 flowchart TD
     subgraph sim["src/sim/ — pure TypeScript, framework-agnostic, deterministic"]
         core["core/<br/>grid, delivery (backpressure),<br/>conveyor/observable/sink/subject, subscription (⏻/leak upkeep),<br/>editing (place/erase), eval-order, tick(), state"]
-        handlers["handlers/<br/>per-machine-kind strategy<br/>(registry.ts, map.ts, filter.ts,<br/>take.ts, take-until.ts, zip.ts)"]
-        content["content/<br/>materials.ts (11 materials), recipes.ts,<br/>creation-kinds.ts, stage1-layout.ts,<br/>machine-defs.ts, economy.ts"]
+        handlers["handlers/<br/>per-machine-kind strategy<br/>(registry.ts, map.ts, filter.ts, take.ts,<br/>take-until.ts, switch-map.ts, zip.ts, combine-latest.ts)"]
+        content["content/<br/>materials.ts (11 materials), recipes.ts,<br/>creation-kinds.ts, stage1-layout.ts, machine-defs.ts,<br/>market.ts (sells), treasury.ts (banks), audit.ts (reports), economy.ts"]
         core --> handlers
         content --> core
     end
