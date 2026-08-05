@@ -225,11 +225,20 @@ export interface MachineTilePalette {
   notch: number;
 }
 
+/** Both operators end a subscription, so they read as one family on the board and are told apart by
+ * their glyphs alone — which only holds if a tweak to either colour reaches both. */
+const TAKE_FAMILY_PALETTE: MachineTilePalette = {
+  fill: 0xbe123c,
+  edge: 0x7f1d1d,
+  glyph: 0x3f0413,
+  notch: 0xfda4af,
+};
+
 export const MACHINE_TILE_PALETTE: Record<MachineKind, MachineTilePalette> = {
   map: { fill: 0x4f46e5, edge: 0x3730a3, glyph: 0x1e1b4b, notch: 0xa5b4fc },
   filter: { fill: 0x0d9488, edge: 0x115e59, glyph: 0x042f2e, notch: 0x5eead4 },
-  take: { fill: 0xbe123c, edge: 0x7f1d1d, glyph: 0x3f0413, notch: 0xfda4af },
-  takeUntil: { fill: 0xbe123c, edge: 0x7f1d1d, glyph: 0x3f0413, notch: 0xfda4af },
+  take: TAKE_FAMILY_PALETTE,
+  takeUntil: TAKE_FAMILY_PALETTE,
   switchMap: { fill: 0x15803d, edge: 0x14532d, glyph: 0x052e16, notch: 0x86efac },
   zip: { fill: 0xa16207, edge: 0x713f12, glyph: 0x422006, notch: 0xfde68a },
   combineLatest: { fill: 0x9333ea, edge: 0x6b21a8, glyph: 0x3b0764, notch: 0xe9d5ff },
