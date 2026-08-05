@@ -3,7 +3,7 @@ import type { SinkEntity } from './entities';
 import type { SimEvent } from './events';
 import { peekPort, tryTakeFromPort } from './port';
 import type { SimState } from './state';
-import { errorSubscription } from './subscription';
+import { errorSubscription, thrownMessage } from './subscription';
 
 /**
  * A Subscriber with nothing installed in `next` consumes nothing, so packets back up at the port —
@@ -31,7 +31,7 @@ export function stepSink(state: SimState, sink: SinkEntity): SimEvent[] {
         ...errorSubscription(state, {
           packetId,
           material: packet.material,
-          message: error instanceof Error ? error.message : String(error),
+          message: thrownMessage(error),
         }),
       );
       break;

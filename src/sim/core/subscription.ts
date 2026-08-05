@@ -71,6 +71,12 @@ export interface SubscriptionFailure {
   message: string;
 }
 
+/** Everything the game throws is an `Error`, but `catch` is untyped and reporting a failure must not
+ * itself become one. */
+export function thrownMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /**
  * A throw anywhere in the stream ends the subscription exactly the way `unsubscribe()` does: RxJS
  * delivers at most one terminal notification, and nothing flows after it.
