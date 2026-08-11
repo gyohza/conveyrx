@@ -77,4 +77,28 @@ describe('App', () => {
 
     expect((fixture.nativeElement as HTMLElement).querySelector('app-tutorial-log')).toBeTruthy();
   });
+
+  it('shows the recipes modal once opened', async () => {
+    const ui = TestBed.inject(UiStateService);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await loadDeferredOverlays(fixture);
+
+    ui.recipesModalOpen.set(true);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-recipes-modal')).toBeTruthy();
+  });
+
+  it('mounts the map-side pickers, which stay empty until something is selected', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await loadDeferredOverlays(fixture);
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('app-function-picker')).toBeTruthy();
+    expect(compiled.querySelector('app-machine-arg-picker')).toBeTruthy();
+    expect(compiled.querySelector('app-observable-arg-picker')).toBeTruthy();
+    expect(compiled.querySelector('app-subscriber-destroy-control')).toBeTruthy();
+  });
 });
