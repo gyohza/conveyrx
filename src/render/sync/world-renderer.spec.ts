@@ -111,6 +111,47 @@ const SPAWN = {
 } as const;
 
 describe('WorldRenderer', () => {
+  describe('the ground', () => {
+    it('survives a rebuild, since placing an entity cannot change the terrain', () => {
+      const { renderer } = buildRenderer();
+      const state = createStage1State();
+
+      renderer.buildStatic(state);
+      const ground = [...renderer.backgroundLayer.children];
+      renderer.buildStatic(state);
+
+      expect(renderer.backgroundLayer.children).toEqual(ground);
+    });
+
+    it('is redrawn when the map grows, which is the one thing that does change it', () => {
+      const { renderer } = buildRenderer();
+      const state = createStage1State();
+
+      renderer.buildStatic(state);
+      const ground = [...renderer.backgroundLayer.children];
+      state.grid = { width: state.grid.width + 4, height: state.grid.height + 4 };
+      renderer.buildStatic(state);
+
+      expect(renderer.backgroundLayer.children).not.toEqual(ground);
+    });
+
+    it('still clips the base layer once the ground has been kept across a rebuild', () => {
+      const { renderer } = buildRenderer();
+      const state = createStage1State();
+      state.base = { min: { x: 2, y: 2 }, max: { x: 4, y: 4 } };
+      state.subscriber = createSubscription();
+
+      renderer.buildStatic(state);
+      renderer.buildStatic(state);
+
+      const clips = new Set(renderer.gridLayer.children.map((child) => child.mask));
+      const groundMask = renderer.backgroundLayer.children.find((child) => clips.has(child));
+
+      expect(groundMask).toBeDefined();
+      expect(groundMask?.destroyed).toBe(false);
+    });
+  });
+
   describe('buildStatic', () => {
     it('renders labeled tiles for every entity, including the recipe on machines', () => {
       const { renderer } = buildRenderer();
