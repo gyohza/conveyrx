@@ -1,4 +1,4 @@
-import { Graphics } from 'pixi.js';
+import { Graphics } from '../pixi';
 import { describe, expect, it } from 'vitest';
 import {
   MACHINE_LABEL_COLOR,

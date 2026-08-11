@@ -1,4 +1,4 @@
-import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, Texture } from '../pixi';
 import { describe, expect, it, vi } from 'vitest';
 import type { GameTextures } from '../sprites/game-textures';
 import { MACHINE_UNCONFIGURED_LABEL_COLOR, PLUG_PRONG_LENGTH } from '../sprites/shapes';

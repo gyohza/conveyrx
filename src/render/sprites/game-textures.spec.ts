@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Renderer, Texture } from 'pixi.js';
+import type { Renderer, Texture } from '../pixi';
 import { warmGameTextures } from './game-textures';
 
 function fakeRenderer() {

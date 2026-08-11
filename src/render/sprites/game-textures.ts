@@ -1,4 +1,4 @@
-import type { Graphics, Renderer, Texture } from 'pixi.js';
+import type { Graphics, Renderer, Texture } from '../pixi';
 import type { MachineKind } from '@sim/core/entities';
 import type { CreationKind } from '@sim/content/creation-kinds';
 import { bakeTexture } from './bake';

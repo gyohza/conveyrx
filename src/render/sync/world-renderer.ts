@@ -1,4 +1,4 @@
-import { Container, Graphics, Sprite, Text } from 'pixi.js';
+import { Container, Graphics, Sprite, Text } from '../pixi';
 import { MACHINE_DEFS, isJoinMachine } from '@sim/content/machine-defs';
 import { MATERIALS } from '@sim/content/materials';
 import { RECIPES } from '@sim/content/recipes';

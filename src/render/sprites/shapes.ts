@@ -1,4 +1,4 @@
-import { Graphics } from 'pixi.js';
+import { Graphics } from '../pixi';
 import type { MachineKind } from '@sim/core/entities';
 import type { CreationKind } from '@sim/content/creation-kinds';
 

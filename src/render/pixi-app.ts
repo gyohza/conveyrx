@@ -1,5 +1,5 @@
-import { Application, Container, Graphics } from 'pixi.js';
-import type { FederatedPointerEvent } from 'pixi.js';
+import { Application, Container, Graphics } from './pixi';
+import type { FederatedPointerEvent } from './pixi';
 import type { BuildKind } from '@sim/content/subject-kind';
 import { samePos } from '@sim/core/types';
 import type { Direction, EntityId, GridRect } from '@sim/core/types';
