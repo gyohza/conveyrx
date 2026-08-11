@@ -26,32 +26,32 @@
               }
             ],
             "styles": ["src/styles.css"],
-            "allowedCommonJsDependencies": ["@xmldom/xmldom"]
+            "allowedCommonJsDependencies": ["@xmldom/xmldom"],
+            "budgets": [
+              {
+                "type": "initial",
+                "maximumWarning": "350kB",
+                "maximumError": "450kB"
+              },
+              {
+                "type": "anyComponentStyle",
+                "maximumWarning": "4kB",
+                "maximumError": "8kB"
+              }
+            ]
           },
           "configurations": {
             "production": {
-              "budgets": [
-                {
-                  "type": "initial",
-                  "maximumWarning": "900kB",
-                  "maximumError": "1.5MB"
-                },
-                {
-                  "type": "anyComponentStyle",
-                  "maximumWarning": "4kB",
-                  "maximumError": "8kB"
-                }
-              ],
               "outputHashing": "all"
             },
             "development": {
+              "budgets": [],
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
             },
             "staging": {
-              "optimization": false,
-              "extractLicenses": false,
+              "outputHashing": "all",
               "sourceMap": true
             }
           },
