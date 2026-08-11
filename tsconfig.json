@@ -17,6 +17,7 @@
     "module": "preserve",
     "paths": {
       "@app/*": ["./src/app/*"],
+      "@pixi-lib/*": ["./node_modules/pixi.js/lib/*"],
       "@render/*": ["./src/render/*"],
       "@sim/*": ["./src/sim/*"]
     }
