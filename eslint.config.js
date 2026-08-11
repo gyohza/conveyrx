@@ -94,6 +94,24 @@ module.exports = defineConfig([
     rules: { 'no-restricted-imports': 'off' },
   },
   {
+    files: ['src/app/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@render/pixi-app',
+              allowTypeImports: true,
+              message:
+                'Reach the render layer through PixiAppFactory, which imports it dynamically — a static import drags pixi back into the initial chunk. Type-only imports are fine.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.html'],
     extends: [
       angular.configs.templateRecommended,
