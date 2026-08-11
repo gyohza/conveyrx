@@ -25,7 +25,7 @@ import {
   reachableFromObservables,
 } from '@sim/core/routing';
 import { observableCap } from '@sim/core/observable';
-import type { SimState } from '@sim/core/state';
+import type { GridSize, SimState } from '@sim/core/state';
 import {
   SUBSCRIBER_COLUMNS,
   danglingConveyor,
@@ -428,6 +428,7 @@ function drawSurfaceShading(g: Graphics, width: number, height: number): void {
 }
 
 export class WorldRenderer {
+  readonly backgroundLayer = new Container();
   readonly gridLayer = new Container();
   readonly entityLayer = new Container();
   readonly glowLayer = new Container();
@@ -454,6 +455,7 @@ export class WorldRenderer {
     plugged: { x: number; y: number };
   } | null = null;
   private gridBoundsMask: Graphics | null = null;
+  private groundSize: GridSize | null = null;
   private blinkClock = 0;
 
   constructor(
@@ -461,6 +463,7 @@ export class WorldRenderer {
     private readonly textures: GameTextures,
   ) {
     stage.addChild(
+      this.backgroundLayer,
       this.gridLayer,
       this.entityLayer,
       this.glowLayer,
@@ -492,7 +495,7 @@ export class WorldRenderer {
     this.observableCounters.clear();
     this.conveyorGlowSprites.clear();
 
-    this.gridLayer.addChild(this.drawGridBackground(state));
+    this.drawGroundIfResized(state.grid);
     this.baseGlow = null;
     this.baseErrorWash = null;
     this.errored = false;
@@ -794,9 +797,25 @@ export class WorldRenderer {
     this.selection.position.set(center.x, center.y);
   }
 
-  private drawGridBackground(state: SimState): Graphics {
+  /**
+   * The ground is a pure function of the map's dimensions, and rebuilding it is by far the most
+   * expensive thing `buildStatic` does — at the full map its grain alone is some 15,000 specks,
+   * tessellating to a quarter of a million vertices. `buildStatic` runs on every placement, and a
+   * pipe drag is one placement per cell crossed, so redrawing terrain that cannot have changed is
+   * what makes laying pipe stutter. It lives in its own layer for exactly that reason: the layer
+   * `buildStatic` clears is `gridLayer`, and the ground is not in it.
+   */
+  private drawGroundIfResized(grid: GridSize): void {
+    if (this.groundSize?.width === grid.width && this.groundSize.height === grid.height) return;
+
+    this.backgroundLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
+    this.backgroundLayer.addChild(this.drawGround(grid));
+    this.groundSize = { ...grid };
+  }
+
+  private drawGround(grid: GridSize): Graphics {
     const g = new Graphics();
-    const { width, height } = state.grid;
+    const { width, height } = grid;
     const pixelWidth = width * CELL_SIZE;
     const pixelHeight = height * CELL_SIZE;
 
@@ -830,7 +849,7 @@ export class WorldRenderer {
     // scene graph (not just referenced via .mask) to get a correct transform; added ahead of `g`
     // in the same layer, it stays fully hidden under g's own opaque fill either way.
     const mask = new Graphics().rect(0, 0, width * CELL_SIZE, height * CELL_SIZE).fill(0xffffff);
-    this.gridLayer.addChild(mask);
+    this.backgroundLayer.addChild(mask);
     g.mask = mask;
     // Reused below to clip the base's halo/traces to the same bounds, so nothing they draw can
     // bleed past the play field either — the mask stays invisible either way, hidden under `g`.
@@ -859,7 +878,7 @@ export class WorldRenderer {
 
     // The halo and the pins that poke into the buffer ring can reach past the play field's edge
     // when the base sits flush against it — clip both to the grid bounds (reusing the same mask
-    // drawGridBackground already set up) so nothing bleeds into the surrounding void.
+    // drawGround already set up) so nothing bleeds into the surrounding void.
     const clip = this.gridBoundsMask;
 
     // Always-on, dim — the buffer ring's only geometry, so pipes can dock at any cell in it.
