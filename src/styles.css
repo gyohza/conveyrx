@@ -1,8 +1,10 @@
 /* You can add global styles to this file, and also import other style files */
 
-@import '@fontsource/chakra-petch/400.css';
-@import '@fontsource/chakra-petch/600.css';
-@import '@fontsource/chakra-petch/700.css';
+/* Latin only: the other subsets this family ships — thai, vietnamese, latin-ext — are three
+   quarters of the font payload and cover nothing the game's copy uses. */
+@import '@fontsource/chakra-petch/latin-400.css';
+@import '@fontsource/chakra-petch/latin-600.css';
+@import '@fontsource/chakra-petch/latin-700.css';
 @import 'tailwindcss';
 
 @theme {
