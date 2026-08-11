@@ -6,6 +6,18 @@ const angular = require('angular-eslint');
 const eslintConfigPrettier = require('eslint-config-prettier');
 const eslintPluginPrettierRecommended = require('eslint-plugin-prettier/recommended');
 
+const noPixiBarrel = {
+  name: 'pixi.js',
+  message:
+    "Import from '@render/pixi' instead — pixi's barrel re-exports every renderer backend, which forces all of them into the initial bundle.",
+};
+
+const noPixiInternals = {
+  group: ['@pixi-lib/*'],
+  message:
+    "Only src/render/pixi.ts reaches into pixi's internals — add the export you need there and import it from '@render/pixi'.",
+};
+
 module.exports = defineConfig([
   {
     files: ['**/*.ts'],
@@ -34,6 +46,7 @@ module.exports = defineConfig([
           style: 'kebab-case',
         },
       ],
+      'no-restricted-imports': ['error', { paths: [noPixiBarrel], patterns: [noPixiInternals] }],
     },
   },
   {
@@ -54,6 +67,7 @@ module.exports = defineConfig([
           patterns: [
             { group: ['**/render/*'], message: 'sim/ must not depend on the rendering layer.' },
             { group: ['**/app/*'], message: 'sim/ must not depend on the Angular app layer.' },
+            { group: ['@pixi-lib/*'], message: 'sim/ must not depend on the rendering layer.' },
           ],
         },
       ],
@@ -65,13 +79,19 @@ module.exports = defineConfig([
       'no-restricted-imports': [
         'error',
         {
+          paths: [noPixiBarrel],
           patterns: [
             { group: ['@angular/*'], message: 'render/ must not depend on Angular.' },
             { group: ['**/app/*'], message: 'render/ must not depend on the Angular app layer.' },
+            noPixiInternals,
           ],
         },
       ],
     },
+  },
+  {
+    files: ['src/render/pixi.ts'],
+    rules: { 'no-restricted-imports': 'off' },
   },
   {
     files: ['**/*.html'],
