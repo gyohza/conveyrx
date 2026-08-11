@@ -15,13 +15,19 @@
   <app-footer />
 </div>
 <app-coach-mark />
-<app-function-picker />
-<app-machine-arg-picker />
-<app-observable-arg-picker />
-<app-subscriber-destroy-control />
-@if (ui.tutorialLogOpen()) {
-  <app-tutorial-log />
+@defer (on idle) {
+  <app-function-picker />
+  <app-machine-arg-picker />
+  <app-observable-arg-picker />
+  <app-subscriber-destroy-control />
 }
-@if (ui.recipesModalOpen()) {
-  <app-recipes-modal />
+@defer (on idle) {
+  @if (ui.tutorialLogOpen()) {
+    <app-tutorial-log />
+  }
+}
+@defer (on idle) {
+  @if (ui.recipesModalOpen()) {
+    <app-recipes-modal />
+  }
 }

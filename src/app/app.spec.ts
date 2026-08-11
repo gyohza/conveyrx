@@ -1,9 +1,21 @@
 import { TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { SimClockService } from './core/services/sim-clock.service';
 import { PixiAppFactory } from './core/services/pixi-app-factory.service';
 import { UiStateService } from './core/services/ui-state.service';
+
+/**
+ * The overlays hang off `@defer (on idle)`, and jsdom has no `requestIdleCallback` — Angular falls
+ * back to `setTimeout`, which `whenStable` does not wait on. Yielding a macrotask first lets the
+ * trigger fire, then `whenStable` covers the chunk's own load.
+ */
+async function loadDeferredOverlays(fixture: ComponentFixture<App>): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve));
+  await fixture.whenStable();
+  fixture.detectChanges();
+}
 
 describe('App', () => {
   beforeEach(() => {
@@ -54,10 +66,11 @@ describe('App', () => {
     expect(compiled.querySelector('app-coach-mark')).toBeTruthy();
   });
 
-  it('shows the tutorial log once opened', () => {
+  it('shows the tutorial log once opened', async () => {
     const ui = TestBed.inject(UiStateService);
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
+    await loadDeferredOverlays(fixture);
 
     ui.tutorialLogOpen.set(true);
     fixture.detectChanges();
