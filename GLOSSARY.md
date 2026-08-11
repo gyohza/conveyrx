@@ -181,23 +181,66 @@ is accurate but not obviously so. The code calls the second group `MachineEntity
 word for an RxJS thing — a genuine inconsistency, left alone for now because renaming it would
 collide with "operator" being the player's word for _any_ placed tile.
 
+**"Slot" means three things in code, and one thing to a player.** `of()` has bought argument slots,
+a conveyor cell has a `slot` holding its one packet, and the Subscriber has column/row slots you
+click to install a function. Only the first is the glossary's **slot**; the other two are internal
+field names that never surface in the UI, and prose that says "slot" without qualification means an
+`of()` argument.
+
+**"Capacity" likewise.** A port's capacity is how many packets it may hold, a source's is how many
+it may still hand out this subscription, and a Subscriber column's is how many functions fit in it.
+They share a word because they are all "how many fit", and they are never interchangeable — which
+is why the source-side one is called the **ceiling** everywhere a player can see it.
+
 ---
 
-## Writing rules
+## Where the words collapse into each other
 
-- **Callables read as callables.** Anything that is a function or method shows its parens in the
-  UI: `map()`, `of()`, `sellCarbon()`. A tile's sub-label carries its _arguments only_ — never its
-  own name again.
-- **Never say "mine" for the category.** Say "source". "Mine" is only ever part of a proper name.
-- **Never say "item" or "value" for a packet.** Say "packet".
-- **Never say a join "makes" anything.** `zip()` packs a tuple; the `map()` behind it makes the
-  product. Say "pairs" or "packs", never "combines" or "joins into".
-- **Never say "source" for an Observable**, or vice versa. They are a tile and the ground under it.
-- **Never say a Subject carries a packet.** It carries a **signal**. Nothing physical travels along
-  the dashed wire, which is why it is drawn unlike every conveyor on the board.
-- **Never say the Subscriber sells.** The market sells, reached from a `switchMap()` inside the pipe;
-  the Subscriber **deposits** what the sale returned. Say "sold" only of the operator that called it.
-- **Never say a slot "is" a material.** No creation operator picks what it emits — the source rolls
-  every packet against its yield odds as it emits it. Say "not drawn yet", not "chosen" or "set".
-- **Prefer the RxJS word when teaching, the game word when directing.** "Your subscription errored"
-  teaches; "drag `of()` onto the marked source" directs.
+Every distinction above survives or dies in prose. A handful of them collapse easily, and each
+collapse costs something specific.
+
+**Source and Observable.** The ground, and the tile standing on it. Trade the two and "place an
+Observable onto a source" — the central gesture of the game — stops parsing. "Mine" is the same
+confusion approached from the other side: it belongs to a proper name (Copper Mine), not to the
+category of terrain.
+
+**Packet.** One word for the thing on the belt, precisely because what it carries changes — a
+material, a tuple, the proceeds of a sale — while the thing carrying it does not. "Item" and "value"
+each quietly assert which of those it is.
+
+**Market and treasury.** The market is who you sell to; the treasury is where the money lands.
+Folding them into one "bank" loses the reason the sale sits inside the pipe while the deposit sits
+at the end of it — which is the whole shape of "keep your side effects at the edge".
+
+**Selling and depositing.** The sale happens in a `switchMap()` inside the pipe; the Subscriber
+banks what came back. Saying the Subscriber sells hides the operator that made the call, and that
+operator is the one that can error — which is the lesson the whole error path exists to deliver.
+
+**What a join does.** `zip()` pairs two streams and packs a tuple. The `map()` downstream is what
+turns that tuple into a product. "Combines" reads as if the join did the manufacturing, and then the
+recipe behind it looks like a redundant extra step rather than the point.
+
+**The two joins are opposites.** `zip()` spends both inputs; `combineLatest()` spends neither,
+re-pairing whatever each side delivered last. Calling both "pairs two streams" and stopping there
+hides the only thing worth knowing about them — that one is a recipe and the other, used as one,
+manufactures steel out of a single carbon forever.
+
+**Ceiling and cap.** The ground runs out, and the stream runs out, and they are different limits with
+different fixes: a spent source needs an unsubscribe, a spent `of()` needs another slot bought. One
+word for both turns two distinct dead ends into one mysterious stall.
+
+**Signals, not packets.** A Subject carries the fact that something happened. Nothing physical
+travels the dashed wire, which is why the wire is drawn unlike every conveyor on the board, and why
+a Subject may have many listeners where a conveyor may not.
+
+**A slot has not been drawn yet.** It holds a place in an emission, not a material: no creation
+operator picks what it emits, because the source rolls each packet against its yield odds at the
+moment it emits. "Chosen" or "set" implies a decision that nothing in the simulation ever makes.
+
+**Callables read as callables.** Anything that is a function or a method shows its parens in the
+UI: `map()`, `of()`, `sellCarbon()`. A tile's sub-label carries its arguments alone — repeating the
+name printed directly above it spends the one line a player reads at a glance.
+
+**RxJS words teach; game words direct.** "Your subscription errored" is a lesson. "Drag `of()` onto
+the marked source" is an instruction. Mixed together, lessons start sounding like chores and chores
+like lessons.
